@@ -121,7 +121,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.xs,
   },
   content: {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, ReduceMotion } from 'react-native-reanimated';
 
 import { animations } from '@/src/theme';
 
@@ -11,6 +11,7 @@ type Props = {
 
 const DETAIL_REVEAL = FadeIn
   .duration(animations.micro)
+  .easing(Easing.out(Easing.cubic))
   .reduceMotion(ReduceMotion.System);
 
 export function NoxaDetailReveal({ children, style }: Props) {
