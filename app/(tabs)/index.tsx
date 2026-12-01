@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Image } from "expo-image";
+import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import {
   ActivityIndicator,
   AppState,
   BackHandler,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,6 +23,10 @@ import Animated, {
   FadeOut,
   FadeOutDown,
   ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -420,6 +426,9 @@ function nextEventManeuver(
   }
   return candidate;
 }
+
+const MAP_HEADER_ENTER = FadeIn.duration(animations.step).reduceMotion(ReduceMotion.System);
+const MAP_HEADER_EXIT = FadeOut.duration(animations.fast).reduceMotion(ReduceMotion.System);
 
 const MAP_CONTEXT_ENTER = FadeInDown
   .duration(animations.step)
@@ -967,6 +976,11 @@ export default function LiveMapScreen() {
     useState<LocationVisibilityMode>("ghost");
   const [showGhostToast, setShowGhostToast] = useState(false);
   const [visibilityMenuOpen, setVisibilityMenuOpen] = useState(false);
+  const reduceHeaderMotion = useReducedMotion();
+  const identityScale = useSharedValue(1);
+  const identityMotion = useAnimatedStyle(() => ({
+    transform: [{ scale: reduceHeaderMotion ? 1 : identityScale.value }],
+  }));
   const { fontScale, height: windowHeight } = useWindowDimensions();
   const TAB_BAR_HEIGHT = bottomNavigationHeight(fontScale);
   const [mapHeaderHeight, setMapHeaderHeight] = useState(84);
@@ -2989,12 +3003,14 @@ export default function LiveMapScreen() {
 
       <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
         {!isRouteFocusMode && !driveTogetherNavigation ? (
-          <View
+          <Animated.View
+            entering={MAP_HEADER_ENTER}
+            exiting={MAP_HEADER_EXIT}
             onLayout={({ nativeEvent }) => setMapHeaderHeight(nativeEvent.layout.height)}
             pointerEvents="box-none"
             style={[styles.header, { top: headerTop }]}>
             <View pointerEvents="box-none" style={styles.headerControls}>
-              <TouchableOpacity
+              <Pressable
                 accessibilityLabel={`${
                   currentProfile?.display_name?.trim() ||
                   currentProfile?.username?.trim() ||
@@ -3005,13 +3021,17 @@ export default function LiveMapScreen() {
                 accessibilityHint="Manage who can see your temporary live location"
                 accessibilityRole="button"
                 accessibilityState={{ expanded: visibilityMenuOpen }}
-                activeOpacity={0.8}
-                onPress={() => setVisibilityMenuOpen((current) => !current)}
-                style={[
-                  styles.identityControl,
-                  visibilityMenuOpen && styles.identityControlExpanded,
-                ]}
+                onPressIn={() => {
+                  if (!reduceHeaderMotion) identityScale.value = withSpring(0.96, animations.spring.press);
+                }}
+                onPressOut={() => { identityScale.value = withSpring(1, animations.spring.press); }}
+                onPress={() => {
+                  void Haptics.selectionAsync().catch(() => undefined);
+                  setVisibilityMenuOpen((current) => !current);
+                }}
+                style={styles.identityHitTarget}
               >
+                <Animated.View style={[styles.identityControl, visibilityMenuOpen && styles.identityControlExpanded, identityMotion]}>
                 {currentProfile?.avatar_url ? (
                   <Image
                     contentFit="cover"
@@ -3032,7 +3052,8 @@ export default function LiveMapScreen() {
                   name={visibilityMenuOpen ? "chevron-up" : "chevron-down"}
                   size={13}
                 />
-              </TouchableOpacity>
+                </Animated.View>
+              </Pressable>
 
               <View style={styles.headerActions}>
                 <NoxaIconButton
@@ -3040,18 +3061,24 @@ export default function LiveMapScreen() {
                   accessibilityLabel="Search NOXA"
                   icon="search-outline"
                   iconSize={19}
-                  onPress={() => router.push("/search")}
-                  size={44}
-                  variant="ghost"
+                  onPress={() => {
+                    void Haptics.selectionAsync().catch(() => undefined);
+                    router.push("/search");
+                  }}
+                  size={48}
+                  variant="overlay"
                 />
                 <NoxaIconButton
                   accessibilityHint="Open notifications and invitations"
                   accessibilityLabel="Notifications"
                   icon="notifications-outline"
                   iconSize={19}
-                  onPress={() => router.push("/notifications")}
-                  size={44}
-                  variant="ghost"
+                  onPress={() => {
+                    void Haptics.selectionAsync().catch(() => undefined);
+                    router.push("/notifications");
+                  }}
+                  size={48}
+                  variant="overlay"
                 />
               </View>
             </View>
@@ -3068,7 +3095,7 @@ export default function LiveMapScreen() {
                   : driverLocation ? `${nearbyDrivers.length} nearby` : `${nearbyDrivers.length} active`}
               </Text>
             </View>
-          </View>
+          </Animated.View>
         ) : null}
 
         {!isRouteFocusMode && !driveTogetherNavigation && visibilityMenuOpen ? (
@@ -3393,19 +3420,19 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: spacing.xs,
   },
+  identityHitTarget: { flexShrink: 1, minWidth: 0 },
   identityControl: {
-    flexShrink: 1,
-    minWidth: 0,
     minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
-    borderRadius: radius.lg,
+    borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
+    borderColor: "rgba(255,255,255,0.16)",
+    backgroundColor: colors.glass,
+    ...shadows.control,
   },
   identityControlExpanded: { borderColor: colors.textMuted },
   identityCopy: { flexShrink: 1, minWidth: 0 },
@@ -3419,8 +3446,8 @@ const styles = StyleSheet.create({
     fontSize: typography.caption,
   },
   identityAvatar: {
-    width: 26,
-    height: 26,
+    width: 30,
+    height: 30,
     borderRadius: radius.pill,
   },
   livingPulse: {
@@ -3431,8 +3458,8 @@ const styles = StyleSheet.create({
     gap: spacing.xxs,
     paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xxs,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    backgroundColor: colors.glass,
   },
   livingPulseLabel: {
     flexShrink: 1,
@@ -3444,11 +3471,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     minHeight: 48,
-    paddingHorizontal: spacing.xxs,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
+    gap: spacing.xs,
   },
   driverMarker: {
     width: 36,
