@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import * as Haptics from 'expo-haptics';
 import {
   ActivityIndicator,
   Pressable,
@@ -18,7 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { NoxaCutBackground } from './NoxaSurface';
-import { animations, colors, geometry, spacing } from '@/src/theme';
+import { animations, colors, geometry, radius, spacing } from '@/src/theme';
 
 export type NoxaButtonVariant =
   | 'primary'
@@ -125,7 +126,11 @@ export function NoxaButton({
       accessibilityRole="button"
       accessibilityState={{ busy: loading, disabled: isDisabled }}
       disabled={isDisabled}
-      onPress={onPress}
+      onPress={onPress ? () => {
+        if (isDisabled) return;
+        if (variant === 'primary') void Haptics.selectionAsync().catch(() => undefined);
+        onPress();
+      } : undefined}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       style={[
@@ -144,6 +149,7 @@ export function NoxaButton({
         <NoxaCutBackground
           borderColor={palette.border}
           cut={geometry.cut.sm}
+          roundedRadius={radius.lg}
           fill={palette.fill}
         />
         <View style={styles.content}>
@@ -200,7 +206,7 @@ const styles = StyleSheet.create({
   text: {
     flexShrink: 1,
     textAlign: 'center',
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.15,
   },
   smText: { fontSize: 12, lineHeight: 16 },

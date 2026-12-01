@@ -42,15 +42,16 @@ const styles = StyleSheet.create({
     height: geometry.sheet.handleHeight,
     alignSelf: 'center',
     backgroundColor: colors.neutralStrong,
+    borderRadius: 3,
   },
   header: { gap: spacing.xs },
   title: {
     color: colors.text,
-    fontFamily: typography.fontFamily.display,
+    fontFamily: typography.fontFamily.body,
     fontSize: typography.v2.section.fontSize,
     lineHeight: typography.v2.section.lineHeight,
     letterSpacing: typography.v2.section.letterSpacing,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   subtitle: {
     color: colors.textMuted,
