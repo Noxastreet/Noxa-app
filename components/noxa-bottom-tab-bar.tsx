@@ -7,6 +7,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  Text,
   View,
   type StyleProp,
   type ViewStyle,
@@ -23,7 +24,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NoxaSurface } from '@/src/components/ui';
-import { animations, colors, geometry, spacing } from '@/src/theme';
+import { animations, colors, geometry, radius, spacing } from '@/src/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -110,9 +111,10 @@ function MotionTabItem({
         <Ionicons
           color={focused ? colors.text : colors.textMuted}
           name={focused ? icons.active : icons.inactive}
-          size={23}
+          size={21}
         />
       </Animated.View>
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={[styles.label, focused && styles.labelActive]}>{label}</Text>
       <Animated.View style={[styles.indicator, indicatorMotion]} />
     </Pressable>
   );
@@ -151,6 +153,7 @@ export function NoxaBottomTabBar({
       ]}>
       <NoxaSurface
         cut={geometry.cut.lg}
+        roundedRadius={radius.xxl}
         level="overlay"
         style={styles.bar}>
         {state.routes.map((route, index) => {
@@ -215,11 +218,14 @@ const styles = StyleSheet.create({
     height: 50,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 2,
   },
+  label: { fontSize: 10, fontWeight: '500', color: colors.textMuted },
+  labelActive: { color: colors.text, fontWeight: '700' },
   indicator: {
     width: 18,
     height: 2,
+    borderRadius: 1,
     backgroundColor: colors.primary,
   },
 });

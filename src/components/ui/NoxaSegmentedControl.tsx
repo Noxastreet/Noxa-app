@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -10,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { NoxaCutBackground } from './NoxaSurface';
-import { animations, colors, geometry, spacing, typography } from '@/src/theme';
+import { animations, colors, geometry, radius, spacing, typography } from '@/src/theme';
 
 type SegmentOption<T extends string> = {
   label: string;
@@ -89,7 +90,10 @@ function SegmentItem<T extends string>({
       accessibilityLabel={typeof option.count === 'number' ? `${option.label}, ${option.count}` : option.label}
       accessibilityRole="tab"
       accessibilityState={{ selected }}
-      onPress={() => onChange(option.value)}
+      onPress={() => {
+        if (!selected) void Haptics.selectionAsync().catch(() => undefined);
+        onChange(option.value);
+      }}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       style={styles.segment}>
@@ -97,6 +101,7 @@ function SegmentItem<T extends string>({
         <NoxaCutBackground
           borderColor={colors.borderStrong}
           cut={geometry.cut.sm}
+          roundedRadius={radius.md}
           fill={colors.surfaceRaised}
         />
       </Animated.View>
@@ -131,6 +136,7 @@ export function NoxaSegmentedControl<T extends string>({
       <NoxaCutBackground
         borderColor={colors.border}
         cut={geometry.cut.md}
+        roundedRadius={radius.lg}
         fill={colors.surfaceBase}
       />
       {options.map((option) => (
@@ -174,10 +180,10 @@ const styles = StyleSheet.create({
   label: {
     flexShrink: 1,
     color: colors.textMuted,
-    fontSize: typography.v2.label.fontSize,
-    lineHeight: typography.v2.label.lineHeight,
-    letterSpacing: 0.8,
-    fontWeight: '900',
+    fontSize: typography.caption,
+    lineHeight: typography.lineHeight.caption,
+    letterSpacing: 0,
+    fontWeight: '600',
   },
   labelSelected: { color: colors.text },
   count: {

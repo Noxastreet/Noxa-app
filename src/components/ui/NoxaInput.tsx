@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
 
 import { NoxaCutBackground } from './NoxaSurface';
-import { colors, geometry, spacing, typography } from '@/src/theme';
+import { colors, geometry, radius, spacing, typography } from '@/src/theme';
 
 type NoxaInputProps = TextInputProps & {
   compact?: boolean;
@@ -34,6 +34,7 @@ export function NoxaInput({
         <NoxaCutBackground
           borderColor={error ? colors.borderAccent : focused ? colors.borderStrong : colors.border}
           cut={geometry.cut.sm}
+          roundedRadius={radius.lg}
           fill={focused ? colors.surfaceRaised : colors.surfaceSoft}
         />
         <TextInput
@@ -67,11 +68,9 @@ const styles = StyleSheet.create({
   wrap: { gap: spacing.xs },
   label: {
     color: colors.textQuiet,
-    fontSize: typography.v2.label.fontSize,
-    lineHeight: typography.v2.label.lineHeight,
-    letterSpacing: typography.v2.label.letterSpacing,
-    fontWeight: '800',
-    textTransform: 'uppercase',
+    fontSize: typography.caption,
+    lineHeight: typography.lineHeight.caption,
+    fontWeight: '600',
   },
   shell: {
     position: 'relative',

@@ -35,11 +35,11 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.text,
-    fontFamily: typography.fontFamily.display,
+    fontFamily: typography.fontFamily.body,
     fontSize: typography.v2.hero.fontSize,
     lineHeight: typography.v2.hero.lineHeight,
     letterSpacing: typography.v2.hero.letterSpacing,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   subtitle: {
     marginTop: spacing.xxs,
