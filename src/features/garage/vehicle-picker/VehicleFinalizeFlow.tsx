@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -8,6 +8,7 @@ import {
   getCatalogVehicleMake,
   getCatalogVehicleModel,
 } from '@/src/data/vehicleCatalogRegistry';
+import { NoxaButton } from '@/src/components/ui';
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 import { createVehicleFromPicker, getVehicleQuickAddErrorMessage } from '../vehicleQuickAdd';
@@ -22,6 +23,7 @@ import { vehicleColorOptions, type VehicleColorOption } from './vehicleColors';
 type FinalizeStep = 'color' | 'photo' | 'confirm';
 
 type VehicleFinalizeFlowProps = {
+  quickSetup?: boolean;
   onBackToPicker: () => void;
   onSaved: (vehicleId: string) => void;
   selection: VehiclePickerSelection;
@@ -33,11 +35,12 @@ const progressByStep: Record<FinalizeStep, `${number}%`> = {
   confirm: '100%',
 };
 
-export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: VehicleFinalizeFlowProps) {
+export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSaved, selection }: VehicleFinalizeFlowProps) {
   const [step, setStep] = useState<FinalizeStep>('color');
   const [selectedColor, setSelectedColor] = useState<VehicleColorOption | null>(null);
   const [coverAsset, setCoverAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const saving = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const vehicleType = selection.vehicleType ?? 'car';
@@ -85,6 +88,7 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
   };
 
   const goBack = () => {
+    if (isSaving) return;
     setSaveError(null);
 
     if (step === 'color') {
@@ -101,7 +105,8 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
   };
 
   const saveVehicle = async () => {
-    if (!selectedColor || isSaving) return;
+    if (!selectedColor || saving.current) return;
+    saving.current = true;
 
     setIsSaving(true);
     setSaveError(null);
@@ -114,10 +119,31 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
       });
       onSaved(vehicleId);
     } catch (error) {
+      saving.current = false;
       setSaveError(getVehicleQuickAddErrorMessage(error));
       setIsSaving(false);
     }
   };
+
+  if (quickSetup) return (
+    <View style={styles.root}>
+      <View style={styles.progressTrack}><View style={[styles.progressFill, { width: '100%' }]} /></View>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <VehiclePickerStage eyebrow="GARAGE" title="Finish your vehicle" subtitle="Choose a color. A photo is optional." onBack={isSaving ? undefined : onBackToPicker}>
+          <VehicleIdentityPreview generation={generation?.label} make={make?.name} model={model?.name} vehicleType={vehicleType} year={selection.year} />
+          <View pointerEvents={isSaving ? 'none' : 'auto'} style={styles.colorGrid}>
+            {vehicleColorOptions.map(option => <View key={option.id} style={styles.colorCell}><ColorCard color={option} selected={selectedColor?.id === option.id} onPress={() => { if (!isSaving) { setSelectedColor(option); setSaveError(null); } }} /></View>)}
+          </View>
+          <VehiclePhotoCard disabled={isSaving} onChoose={() => void choosePhoto()} onRemove={() => { if (!isSaving) setCoverAsset(null); }} photoUri={coverAsset?.uri ?? null} vehicleType={vehicleType} />
+          <Text style={styles.finalNoteText}>Your vehicle is public by default. Change its visibility later in Garage.</Text>
+          {saveError ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{saveError}</Text> : null}
+        </VehiclePickerStage>
+      </ScrollView>
+      <View style={styles.quickFooter}>
+        <NoxaButton fullWidth title="Add to Garage" disabled={!selectedColor || isSaving} loading={isSaving} onPress={() => void saveVehicle()} />
+      </View>
+    </View>
+  );
 
   return (
     <View style={styles.root}>
@@ -241,6 +267,7 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
 }
 
 const styles = StyleSheet.create({
+  quickFooter: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md, borderTopColor: colors.divider, borderTopWidth: StyleSheet.hairlineWidth },
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -256,7 +283,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xl,
-    paddingBottom: 120,
+    paddingBottom: spacing.xxl,
   },
   colorGrid: {
     flexDirection: 'row',

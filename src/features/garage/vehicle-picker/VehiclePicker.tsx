@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import { NoxaButton } from '@/src/components/ui';
 
 import {
   getCatalogVehicleGeneration,
@@ -32,6 +34,8 @@ import { YearCard } from './components/YearCard';
 import { pickerMotion } from './motion';
 
 type VehiclePickerProps = {
+  quickSetup?: boolean;
+  initialSelection?: VehiclePickerSelection | null;
   onCancel: () => void;
   onComplete: (selection: VehiclePickerSelection) => void;
   onManualEntry?: (vehicleType: SupportedVehicleType | null) => void;
@@ -63,6 +67,8 @@ function SearchField({ onChangeText, placeholder, value }: { onChangeText: (valu
       <TextInput
         autoCapitalize="none"
         autoCorrect={false}
+        accessibilityLabel={placeholder}
+        returnKeyType="search"
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={colors.textQuiet}
@@ -87,10 +93,14 @@ function ManualEntryAction({ onPress }: { onPress: () => void }) {
   );
 }
 
-export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: VehiclePickerProps) {
-  const [step, setStep] = useState<VehiclePickerStep>('type');
-  const [selection, setSelection] = useState<VehiclePickerSelection>(emptyVehiclePickerSelection);
+export function VehiclePicker({ quickSetup = false, initialSelection = null, onCancel, onComplete, onManualEntry, onSkip }: VehiclePickerProps) {
+  const [step, setStep] = useState<VehiclePickerStep>(initialSelection?.year ? 'year' : 'type');
+  const [selection, setSelection] = useState<VehiclePickerSelection>(initialSelection ? { ...initialSelection, generationId: quickSetup ? null : initialSelection.generationId } : emptyVehiclePickerSelection);
   const [query, setQuery] = useState('');
+  const scrollRef = useRef<ScrollView>(null);
+  const reduceMotion = useReducedMotion();
+  useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); }, [step]);
+  function feedback() { if (!reduceMotion) void Haptics.selectionAsync().catch(() => undefined); }
 
   const make = selection.vehicleType && selection.makeId
     ? getCatalogVehicleMake(selection.vehicleType, selection.makeId)
@@ -147,12 +157,14 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
   }, [makeItems, popularMakes]);
 
   const selectType = (vehicleType: SupportedVehicleType) => {
+    feedback();
     setSelection({ ...emptyVehiclePickerSelection, vehicleType });
     setQuery('');
     setStep('make');
   };
 
   const selectMake = (makeId: string) => {
+    feedback();
     setSelection((current) => ({ ...current, makeId, modelId: null, generationId: null, year: null }));
     setQuery('');
     setStep('model');
@@ -160,18 +172,29 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
 
   const selectModel = (modelId: string) => {
     if (!selection.vehicleType || !selection.makeId) return;
+    feedback();
     const hasGenerations = hasVehiclePickerGenerationStep(selection.vehicleType, selection.makeId, modelId);
     setSelection((current) => ({ ...current, modelId, generationId: null, year: null }));
     setQuery('');
-    setStep(hasGenerations ? 'generation' : 'year');
+    setStep(!quickSetup && hasGenerations ? 'generation' : 'year');
   };
 
   const selectGeneration = (generationId: string) => {
+    feedback();
     setSelection((current) => ({ ...current, generationId, year: null }));
     setStep('year');
   };
 
   const selectYear = (year: number) => {
+    feedback();
+    if (quickSetup && selection.vehicleType && selection.makeId && selection.modelId) {
+      // Only resolve a generation when catalog year data identifies exactly one.
+      const matches = generationItems.filter(item => getVehicleYearPickerItems(selection.vehicleType!, selection.makeId!, selection.modelId!, item.generationId).some(candidate => candidate.year === year));
+      const next = { ...selection, year, generationId: matches.length === 1 ? matches[0].generationId : null };
+      setSelection(next);
+      onComplete(next);
+      return;
+    }
     setSelection((current) => ({ ...current, year }));
     setStep('confirm');
   };
@@ -198,11 +221,11 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
       return;
     }
     if (step === 'year') {
-      if (selection.generationId) {
+      if (selection.generationId && !quickSetup) {
         setSelection((current) => ({ ...current, generationId: null, year: null }));
         setStep('generation');
       } else {
-        setSelection((current) => ({ ...current, modelId: null, year: null }));
+        setSelection((current) => ({ ...current, modelId: null, generationId: null, year: null }));
         setStep('model');
       }
       return;
@@ -213,8 +236,8 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
     }
   };
 
-  const progress = stepNumber[step] ?? 1;
-  const progressWidth = `${Math.min(progress, 6) / 6 * 100}%` as `${number}%`;
+  const progress = quickSetup ? (step === 'year' ? 4 : stepNumber[step] ?? 1) : stepNumber[step] ?? 1;
+  const progressWidth = `${Math.min(progress, quickSetup ? 5 : 6) / (quickSetup ? 5 : 6) * 100}%` as `${number}%`;
   const hasMakeQuery = query.trim().length > 0;
 
   return (
@@ -224,6 +247,7 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
@@ -238,11 +262,6 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
                 <VehicleTypeCard key={item.motionKey} item={item} onPress={() => selectType(item.vehicleType)} />
               ))}
             </View>
-            {onSkip ? (
-              <Pressable accessibilityRole="button" onPress={onSkip} style={({ pressed }) => [styles.skipAction, pressed && styles.pressed]}>
-                <Text style={styles.skipText}>SKIP FOR NOW</Text>
-              </Pressable>
-            ) : null}
           </VehiclePickerStage>
         ) : null}
 
@@ -250,7 +269,7 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
           <VehiclePickerStage
             eyebrow={selection.vehicleType === 'car' ? 'CAR' : 'MOTORCYCLE'}
             onBack={goBack}
-            subtitle="Search or pick a familiar manufacturer."
+            subtitle="Search or choose a manufacturer."
             title="Choose make">
             <SearchField onChangeText={setQuery} placeholder="Search make" value={query} />
 
@@ -298,7 +317,7 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
           <VehiclePickerStage
             eyebrow={make?.name ?? 'MODEL'}
             onBack={goBack}
-            subtitle="Choose the exact model."
+            subtitle="Select your model."
             title="Choose model">
             <VehicleIdentityPreview make={make?.name} vehicleType={selection.vehicleType} />
             <SearchField onChangeText={setQuery} placeholder="Search model" value={query} />
@@ -375,11 +394,13 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
           </VehiclePickerStage>
         ) : null}
       </ScrollView>
+      {onSkip ? <View style={styles.skipFooter}><NoxaButton fullWidth variant="secondary" title="Skip vehicle for now" onPress={onSkip} /></View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  skipFooter: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, paddingTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -395,7 +416,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xl,
-    paddingBottom: 120,
+    paddingBottom: spacing.xxl,
   },
   stack: {
     gap: spacing.sm,

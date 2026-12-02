@@ -41,7 +41,7 @@ export function VehiclePickerStage({
         ) : <View style={styles.backSpacer} />}
         <View style={styles.heading}>
           <Text style={styles.eyebrow}>{eyebrow}</Text>
-          <Text style={styles.title}>{title}</Text>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
       </View>
@@ -80,17 +80,17 @@ const styles = StyleSheet.create({
   eyebrow: {
     color: colors.textAccent,
     fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.2,
+    fontWeight: '700',
+    letterSpacing: 0.6,
   },
   title: {
     marginTop: spacing.xxs,
     color: colors.text,
     fontFamily: typography.fontFamily.display,
     fontSize: 30,
-    fontWeight: '900',
-    lineHeight: 34,
-    textTransform: 'uppercase',
+    fontWeight: '700',
+    lineHeight: 35,
+    letterSpacing: -0.6,
   },
   subtitle: {
     marginTop: spacing.xs,
