@@ -1,6 +1,6 @@
 name: NOXA First Journey - Internal TestFlight
 
-# One-shot end-to-end QA build for First Journey onboarding on approved Build 96 design.
+# One-shot end-to-end QA build for First Journey on approved Build 96 design, with corrected animated ref.
 # No public release and absolutely no App Store Review submission.
 on:
   push:
