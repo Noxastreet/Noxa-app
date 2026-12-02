@@ -48,7 +48,7 @@ const entry = fs.readFileSync('src/features/onboarding/NoxaFirstJourney.tsx', 'u
 assert.ok(entry.includes('maxFontSizeMultiplier={1.5}'), 'Brand display headline must not overwhelm entry actions at accessibility text sizes');
 assert.ok(entry.includes('fontScale > 1.3') && entry.includes('styles.pageCompact'), 'Entry layout must adapt for accessibility text sizes');
 assert.ok(entry.includes('style={styles.scroll}') && entry.includes('contentContainerStyle'), 'Entry scroll viewport must be bounded');
-assert.ok(entry.includes('accessibilityElementsHidden={index !== page}') && entry.includes('no-hide-descendants'), 'Offscreen chapters must not pollute screen reader navigation');
+assert.ok(entry.includes('step < 2 ?') && entry.includes('key={section}'), 'Only the current preview section is mounted for screen readers');
 const authScreen = fs.readFileSync('src/components/auth/NoxaAuthScreen.tsx', 'utf8');
 const authAst = ts.createSourceFile('AuthScreen.tsx', authScreen, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function assertFixedBack(node, insideScroll = false) {
