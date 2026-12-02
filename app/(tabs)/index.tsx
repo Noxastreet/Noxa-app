@@ -1,12 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Image } from "expo-image";
+import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -18,6 +20,10 @@ import Animated, {
   FadeOut,
   FadeOutDown,
   ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -418,6 +424,9 @@ function nextEventManeuver(
   }
   return candidate;
 }
+
+const MAP_HEADER_ENTER = FadeIn.duration(animations.step).reduceMotion(ReduceMotion.System);
+const MAP_HEADER_EXIT = FadeOut.duration(animations.fast).reduceMotion(ReduceMotion.System);
 
 const MAP_CONTEXT_ENTER = FadeInDown
   .duration(animations.step)
@@ -968,6 +977,12 @@ export default function LiveMapScreen() {
     useState<LocationVisibilityMode>("ghost");
   const [showGhostToast, setShowGhostToast] = useState(false);
   const [visibilityMenuOpen, setVisibilityMenuOpen] = useState(false);
+  const reduceHeaderMotion = useReducedMotion();
+  const identityScale = useSharedValue(1);
+  const identityMotion = useAnimatedStyle(() => ({
+    transform: [{ scale: reduceHeaderMotion ? 1 : identityScale.value }],
+  }));
+  const [mapHeaderHeight, setMapHeaderHeight] = useState(84);
   const [pendingVisibilityMode, setPendingVisibilityMode] =
     useState<LiveDriveVisibilityMode | null>(null);
   const [
@@ -2961,7 +2976,7 @@ export default function LiveMapScreen() {
   }, []);
 
   const headerTop = insets.top + spacing.sm;
-  const headerBottom = headerTop + 44;
+  const headerBottom = headerTop + mapHeaderHeight;
   const activeVisibilityMode =
     VISIBILITY_MODES.find((mode) => mode.id === visibilityMode) ??
     VISIBILITY_MODES[VISIBILITY_MODES.length - 1];
@@ -3066,73 +3081,99 @@ export default function LiveMapScreen() {
 
       <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
         {!isRouteFocusMode && !driveTogetherNavigation ? (
-          <View style={[styles.header, { top: headerTop }]}>
-          <TouchableOpacity
-            accessibilityLabel={`${
-              currentProfile?.display_name?.trim() ||
-              currentProfile?.username?.trim() ||
-              "Your identity"
-            }. Visibility: ${activeVisibilityMode.label}${
-              liveDriveRemaining ? `, ${liveDriveRemaining} remaining` : ""
-            }`}
-            accessibilityHint="Manage who can see your temporary live location"
-            accessibilityRole="button"
-            accessibilityState={{ expanded: visibilityMenuOpen }}
-            activeOpacity={0.8}
-            onPress={() => setVisibilityMenuOpen((current) => !current)}
-            style={[
-              styles.identityControl,
-              isVisibleOnMap && styles.identityControlLive,
-            ]}
-          >
-            {currentProfile?.avatar_url ? (
-              <Image
-                contentFit="cover"
-                source={{ uri: currentProfile.avatar_url }}
-                style={styles.identityAvatar}
-              />
-            ) : (
-              <Ionicons name="person" size={17} color={colors.text} />
-            )}
-            <View
-              style={[
-                styles.identityStatusDot,
-                isVisibleOnMap && styles.identityStatusDotLive,
-              ]}
-            />
-          </TouchableOpacity>
+          <Animated.View
+            entering={MAP_HEADER_ENTER}
+            exiting={MAP_HEADER_EXIT}
+            onLayout={({ nativeEvent }) => setMapHeaderHeight(nativeEvent.layout.height)}
+            pointerEvents="box-none"
+            style={[styles.header, { top: headerTop }]}>
+            <View pointerEvents="box-none" style={styles.headerControls}>
+              <Pressable
+                accessibilityLabel={`${
+                  currentProfile?.display_name?.trim() ||
+                  currentProfile?.username?.trim() ||
+                  "Your identity"
+                }. Visibility: ${activeVisibilityMode.label}${
+                  liveDriveRemaining ? `, ${liveDriveRemaining} remaining` : ""
+                }`}
+                accessibilityHint="Manage who can see your temporary live location"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: visibilityMenuOpen }}
+                onPressIn={() => {
+                  if (!reduceHeaderMotion) identityScale.value = withSpring(0.96, animations.spring.press);
+                }}
+                onPressOut={() => { identityScale.value = withSpring(1, animations.spring.press); }}
+                onPress={() => {
+                  void Haptics.selectionAsync().catch(() => undefined);
+                  setVisibilityMenuOpen((current) => !current);
+                }}
+                style={styles.identityHitTarget}
+              >
+                <Animated.View style={[styles.identityControl, visibilityMenuOpen && styles.identityControlExpanded, identityMotion]}>
+                {currentProfile?.avatar_url ? (
+                  <Image
+                    contentFit="cover"
+                    source={{ uri: currentProfile.avatar_url }}
+                    style={styles.identityAvatar}
+                  />
+                ) : (
+                  <Ionicons name={activeVisibilityMode.icon} size={20} color={colors.text} />
+                )}
+                <View style={styles.identityCopy}>
+                  <Text style={styles.identityLabel}>{activeVisibilityMode.label}</Text>
+                  {isVisibleOnMap && liveDriveRemaining ? (
+                    <Text style={styles.identityRemaining}>{liveDriveRemaining} left</Text>
+                  ) : null}
+                </View>
+                <Ionicons
+                  color={colors.textMuted}
+                  name={visibilityMenuOpen ? "chevron-up" : "chevron-down"}
+                  size={13}
+                />
+                </Animated.View>
+              </Pressable>
 
-          <View pointerEvents="none" style={styles.livingPulse}>
-            <View style={styles.livingPulseRow}>
-              <View style={styles.livingPulseDot} />
-              <Text style={styles.livingPulseNumber}>{nearbyDrivers.length}</Text>
+              <View style={styles.headerActions}>
+                <NoxaIconButton
+                  accessibilityHint="Find people, Crews and Events"
+                  accessibilityLabel="Search NOXA"
+                  icon="search-outline"
+                  iconSize={19}
+                  onPress={() => {
+                    void Haptics.selectionAsync().catch(() => undefined);
+                    router.push("/search");
+                  }}
+                  size={48}
+                  variant="overlay"
+                />
+                <NoxaIconButton
+                  accessibilityHint="Open notifications and invitations"
+                  accessibilityLabel="Notifications"
+                  icon="notifications-outline"
+                  iconSize={19}
+                  onPress={() => {
+                    void Haptics.selectionAsync().catch(() => undefined);
+                    router.push("/notifications");
+                  }}
+                  size={48}
+                  variant="overlay"
+                />
+              </View>
             </View>
-            <Text style={styles.livingPulseLabel}>
-              {driverLocation ? "nearby now" : "active now"}
-            </Text>
-          </View>
 
-          <View style={styles.headerActions}>
-            <NoxaIconButton
-              accessibilityHint="Find people, Crews and Events"
-              accessibilityLabel="Search NOXA"
-              icon="search-outline"
-              iconSize={19}
-              onPress={() => router.push("/search")}
-              size={44}
-              variant="overlay"
-            />
-            <NoxaIconButton
-              accessibilityHint="Open notifications and invitations"
-              accessibilityLabel="Notifications"
-              icon="notifications-outline"
-              iconSize={19}
-              onPress={() => router.push("/notifications")}
-              size={44}
-              variant="overlay"
-            />
-          </View>
-        </View>
+            <View accessibilityLiveRegion="polite" pointerEvents="none" style={styles.livingPulse}>
+              <Ionicons
+                color={colors.textMuted}
+                name={activeDriversRequestState === "error" ? "cloud-offline-outline" : "people-outline"}
+                size={14}
+              />
+              <Text style={styles.livingPulseLabel}>
+                {activeDriversRequestState === "loading" ? "Finding drivers…"
+                  : activeDriversRequestState === "error" ? "Drivers unavailable"
+                  : driverLocation ? `${nearbyDrivers.length} nearby` : `${nearbyDrivers.length} active`}
+              </Text>
+            </View>
+          </Animated.View>
         ) : null}
 
         {!isRouteFocusMode && !driveTogetherNavigation && visibilityMenuOpen ? (
@@ -3444,78 +3485,65 @@ const styles = StyleSheet.create({
     elevation: 40,
     left: spacing.md,
     right: spacing.md,
-    height: 44,
+    gap: spacing.xs,
+  },
+  headerControls: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.xs,
+  },
+  identityHitTarget: { flexShrink: 1, minWidth: 0 },
+  identityControl: {
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-  },
-  identityControl: {
-    width: geometry.controlHeight.compact,
-    height: geometry.controlHeight.compact,
-    alignItems: "center",
-    justifyContent: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: "rgba(12,12,16,0.88)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.16)",
+    backgroundColor: colors.glass,
     ...shadows.control,
   },
-  identityControlLive: {
-    borderColor: colors.borderAccent,
+  identityControlExpanded: { borderColor: colors.textMuted },
+  identityCopy: { flexShrink: 1, minWidth: 0 },
+  identityLabel: {
+    color: colors.text,
+    fontSize: typography.body,
+    fontWeight: "700",
+  },
+  identityRemaining: {
+    color: colors.textMuted,
+    fontSize: typography.caption,
   },
   identityAvatar: {
-    width: 36,
-    height: 36,
+    width: 30,
+    height: 30,
     borderRadius: radius.pill,
-  },
-  identityStatusDot: {
-    position: "absolute",
-    right: 0,
-    bottom: 0,
-    width: 10,
-    height: 10,
-    borderRadius: radius.pill,
-    borderWidth: 2,
-    borderColor: colors.surface,
-    backgroundColor: colors.textQuiet,
-  },
-  identityStatusDotLive: {
-    backgroundColor: colors.success,
   },
   livingPulse: {
-    position: "absolute",
-    left: 72,
-    right: 112,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  livingPulseRow: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-  },
-  livingPulseDot: {
-    width: 6,
-    height: 6,
+    gap: spacing.xxs,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xxs,
     borderRadius: radius.pill,
-    backgroundColor: colors.primary,
-  },
-  livingPulseNumber: {
-    color: colors.text,
-    fontSize: 18,
-    fontWeight: "800",
-    letterSpacing: -0.4,
+    backgroundColor: colors.glass,
   },
   livingPulseLabel: {
-    marginTop: -1,
+    flexShrink: 1,
     color: colors.textMuted,
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 0.2,
+    fontSize: typography.caption,
+    fontWeight: "600",
   },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 48,
     gap: spacing.xs,
   },
   driverMarker: {

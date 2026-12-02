@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { colors, geometry, shadows } from '@/src/theme';
+import { colors, geometry, radius, shadows } from '@/src/theme';
 
 export type NoxaCutCorners = 'signature' | 'top' | 'all' | 'none';
 export type NoxaSurfaceLevel = 'content' | 'sheet' | 'overlay';
@@ -19,6 +19,7 @@ type BackgroundProps = {
   borderWidth?: number;
   cut?: number;
   corners?: NoxaCutCorners;
+  roundedRadius?: number;
 };
 
 type SurfaceProps = BackgroundProps &
@@ -73,8 +74,23 @@ export function NoxaCutBackground({
   borderWidth = StyleSheet.hairlineWidth,
   cut = geometry.cut.md,
   corners = 'signature',
+  roundedRadius,
 }: BackgroundProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
+
+  // Native backgrounds avoid an extra measured SVG render for ordinary controls.
+  // Preserve the signature cut path for intentional media artwork.
+  if (roundedRadius !== undefined) {
+    return (
+      <View pointerEvents="none" style={[
+        StyleSheet.absoluteFillObject,
+        { backgroundColor: fill, borderColor, borderWidth,
+          borderRadius: roundedRadius, borderCurve: 'continuous',
+          ...(corners === 'top' ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } : {}),
+        },
+      ]} />
+    );
+  }
 
   return (
     <View
@@ -178,6 +194,7 @@ export function NoxaSurface({
   corners = 'signature',
   level = 'content',
   maskChildren = false,
+  roundedRadius,
   outsideFill = colors.background,
   style,
   ...viewProps
@@ -205,6 +222,7 @@ export function NoxaSurface({
         corners={corners}
         cut={cut}
         fill={resolvedFill}
+        roundedRadius={maskChildren || corners === 'none' || cut === 0 ? undefined : roundedRadius ?? (level === 'sheet' ? radius.sheet : level === 'overlay' ? radius.xl : radius.card)}
       />
       {children}
       {maskChildren ? (

@@ -29,7 +29,7 @@ assert(
     && /corners = 'signature'/.test(surface)
     && /'M 0 0'/.test(surface)
     && /'V 0'/.test(surface),
-  'Shared surfaces must own the signature cut-corner geometry.',
+  'Shared surfaces must preserve signature cut-corner media geometry.',
 );
 
 assert(
@@ -48,8 +48,9 @@ assert(
 
 assert(
   /NoxaCutBackground/.test(input)
+    && /roundedRadius=\{radius\.lg\}/.test(input)
     && /fill=\{focused \? colors\.surfaceRaised : colors\.surfaceSoft\}/.test(input),
-  'Inputs must use the same angular shell and a focused state without a one-off radius.',
+  'Inputs must use the shared native rounded shell and retain focus feedback.',
 );
 
 assert(
@@ -67,9 +68,9 @@ assert(
 assert(
   /<NoxaSurface/.test(tab)
     && /styles\.indicator/.test(tab)
-    && !/borderRadius:\s*26/.test(tab)
-    && !/segmentActive/.test(tab),
-  'Root navigation must use the same angular surface instead of a separate pill language.',
+    && /roundedRadius=\{radius\.xxl\}/.test(tab)
+    && /labelActive/.test(tab),
+  'Root navigation must use the shared rounded surface, readable labels and animated indicator.',
 );
 
 assert(
