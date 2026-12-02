@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read = p => fs.readFileSync(p, 'utf8');
+const tour = read('src/features/onboarding/NoxaFirstJourney.tsx');
+const welcome = read('app/welcome.tsx');
+const onboarding = read('app/onboarding.tsx');
+const privacy = read('app/visibility-setup.tsx');
+for (const chapter of ['opening','map','drive','community','garage','privacy']) assert.ok(tour.includes("id: '" + chapter + "'"), chapter);
+assert.ok(!/https?:\/\/|expo-image|fetch\(|supabase|request.*Permissions/.test(tour), 'Tour must be offline and never use real location, images or backend calls');
+assert.ok(/DEMO PREVIEW/.test(tour), 'Illustrations must be labeled as examples');
+assert.ok(/pagingEnabled/.test(tour) && /useAnimatedScrollHandler/.test(tour) && /useReducedMotion/.test(tour), 'Native swipe motion and Reduce Motion must be preserved');
+assert.ok(/animated: !reduceMotion/.test(tour) && /Skip tour/.test(tour), 'Tour must be skippable and respect accessibility');
+assert.ok(/mode="welcome"/.test(welcome) && /router\.push\('\/sign-up'\)/.test(welcome) && /router\.push\('\/sign-in'\)/.test(welcome), 'Account entry routes remain explicit');
+assert.ok(/mode="replay"/.test(onboarding) && /if \(isReplay\) \{\s*router\.back\(\);\s*return;/.test(onboarding), 'Replay must be read only');
+assert.ok(/onSkip=\{\(\) => void finish\(\)\}/.test(onboarding), 'Vehicle is optional');
+assert.ok(/await markOnboardingComplete\(userId\);[\s\S]*router\.replace\('\/visibility-setup'\)/.test(onboarding), 'Skip cannot bypass privacy');
+assert.ok(/requestRequiredLiveDrivePermissions/.test(privacy) && /Continue in Ghost/.test(privacy), 'Existing explicit location consent remains intact');
+console.log('First Journey: offline, skippable, replay and privacy contract PASS');
