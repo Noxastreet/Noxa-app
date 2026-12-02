@@ -60,6 +60,7 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
   const [errors, setErrors] = useState<ProfileIdentityErrors>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [showDisplayName, setShowDisplayName] = useState(false);
 
   const loadIdentity = useCallback(async () => {
     setIsLoading(true);
@@ -97,8 +98,11 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
 
     const username = normalizeProfileUsername(data?.username ?? '');
     setPersistedUsername(username || null);
+    const candidateName = (data?.display_name || String(user.user_metadata?.display_name ?? '')).trim();
+    // Never derive a public display name or locked username from an email address.
+    const safeName = candidateName !== 'Driver' && !candidateName.includes('@') && candidateName.length >= 2 && candidateName.length <= 40 ? candidateName : '';
     setValues({
-      displayName: data?.display_name || String(user.user_metadata?.display_name ?? 'Driver'),
+      displayName: safeName,
       username,
       city: data?.city ?? '',
       countryCode: (data as { country_code?: string | null } | null)?.country_code ?? null,
@@ -174,12 +178,12 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
       avatarAsset,
       currentAvatarUrl: avatarUrl,
       userId,
-      values: { ...values, username: normalizedUsername },
+      values: { ...values, displayName: values.displayName.trim() || normalizedUsername, username: normalizedUsername },
     });
     setIsSaving(false);
 
     if (Object.keys(result.errors).length > 0) {
-      setErrors(result.errors);
+      setErrors(result.errors.form === 'This username is already taken.' ? { username: 'Username already taken. Try another one.' } : result.errors);
       return;
     }
 
@@ -194,7 +198,7 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
   const usernameValid = normalizedUsername.length >= 3
     && normalizedUsername.length <= 20
     && /^[a-z0-9_]+$/.test(normalizedUsername);
-  const canContinue = values.displayName.trim().length >= 2 && usernameValid;
+  const canContinue = usernameValid && (!values.displayName.trim() || values.displayName.trim().length >= 2);
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
@@ -212,10 +216,10 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
         <View style={styles.questionBlock}>
           <Text style={styles.eyebrow}>01 · IDENTITY</Text>
           <Text maxFontSizeMultiplier={1.35} style={styles.title}>
-            Choose your NOXA identity.
+            Choose a username.
           </Text>
           <Text style={styles.identityNote}>
-            Your username is unique and becomes locked after setup. Your display name and photo can still be changed later.
+            Your username is unique and cannot be changed after setup. You can personalize your profile later.
           </Text>
         </View>
 
@@ -226,16 +230,6 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
         ) : (
           <>
             <View style={styles.fields}>
-              <NoxaInput
-                autoCapitalize="words"
-                editable={!isSaving}
-                label="Display name"
-                maxLength={40}
-                onChangeText={setDisplayName}
-                placeholder="Your name or nickname"
-                value={values.displayName}
-              />
-              {errors.displayName ? <Text style={styles.errorText}>{errors.displayName}</Text> : null}
 
               <NoxaInput
                 autoCapitalize="none"
@@ -249,7 +243,22 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
                 placeholder="noxa_driver"
                 value={values.username}
               />
-              {errors.username ? <Text style={styles.errorText}>{errors.username}</Text> : null}
+              {errors.username ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{errors.username}</Text> : null}
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showDisplayName }} disabled={isSaving} onPress={() => setShowDisplayName(value => !value)} style={styles.optionalRow}>
+                <Text style={styles.photoLabel}>{showDisplayName ? "Hide display name" : values.displayName ? "Edit display name" : "Add a display name (optional)"}</Text>
+              </Pressable>
+              {showDisplayName && <>
+              <NoxaInput
+                autoCapitalize="words"
+                editable={!isSaving}
+                label="Display name (optional)"
+                maxLength={40}
+                onChangeText={setDisplayName}
+                placeholder={normalizedUsername || 'Your name or nickname'}
+                value={values.displayName}
+              />
+              {errors.displayName ? <Text style={styles.errorText}>{errors.displayName}</Text> : null}
+              </>}
 
               <Pressable
                 accessibilityLabel="Choose profile photo"
@@ -261,12 +270,12 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
                   {previewUri ? (
                     <Image source={{ uri: previewUri }} style={styles.avatarImage} />
                   ) : (
-                    <NoxaAvatar initials={initials(values.displayName)} size={54} />
+                    <NoxaAvatar initials={initials(values.displayName || normalizedUsername)} size={54} />
                   )}
                 </View>
                 <View style={styles.photoCopy}>
                   <Text style={styles.photoLabel}>Profile photo</Text>
-                  <Text style={styles.photoMeta}>Optional · technical placeholder is used until you add one</Text>
+                  <Text style={styles.photoMeta}>Optional · add it anytime</Text>
                 </View>
                 <Text style={styles.photoAction}>{previewUri ? 'Change' : 'Add photo'}</Text>
               </Pressable>
@@ -298,7 +307,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
     flexGrow: 1,
-    paddingTop: 56,
+    paddingTop: spacing.lg,
     paddingBottom: 44,
   },
   progressTrack: {
@@ -306,12 +315,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.divider,
   },
   progressFill: {
-    width: '20%',
+    width: '33.33%',
     height: 2,
     backgroundColor: colors.primary,
   },
   questionBlock: {
-    marginTop: spacing.xxxl,
+    marginTop: spacing.xl,
     gap: 14,
   },
   eyebrow: {
@@ -342,6 +351,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xxl,
     gap: spacing.md,
   },
+  optionalRow: { minHeight: 44, justifyContent: 'center' },
   photoRow: {
     minHeight: 72,
     flexDirection: 'row',

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, StyleSheet, View } from 'react-native';
 
-import { NoxaScreen } from '@/src/components/ui';
+import { NoxaButton, NoxaScreen } from '@/src/components/ui';
 import { VehicleFinalizeFlow } from '@/src/features/garage/vehicle-picker/VehicleFinalizeFlow';
 import { VehiclePicker, type VehiclePickerSelection } from '@/src/features/garage/vehicle-picker';
 import { OnboardingCitySetup } from '@/src/features/onboarding/OnboardingCitySetup';
@@ -19,6 +19,8 @@ export default function OnboardingScreen() {
   const isReplay = replay === '1';
   const isFinishingRef = useRef(false);
   const [stage, setStage] = useState<OnboardingStage>('identity');
+  const [vehicleDraft, setVehicleDraft] = useState<VehiclePickerSelection | null>(null);
+  const [finishState, setFinishState] = useState<'idle' | 'saving' | 'retry'>('idle');
   const [vehicleSelection, setVehicleSelection] = useState<VehiclePickerSelection | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
@@ -48,12 +50,14 @@ export default function OnboardingScreen() {
       router.back();
       return;
     }
+    setFinishState('saving');
     try {
       await markOnboardingComplete(userId);
       // The separate visibility consent screen remains mandatory.
       router.replace('/visibility-setup');
     } catch {
       isFinishingRef.current = false;
+      setFinishState('retry');
       Alert.alert('Could not finish setup', 'NOXA could not save onboarding completion. Check your connection and try again.');
     }
   }, [isReplay, userId]);
@@ -61,11 +65,13 @@ export default function OnboardingScreen() {
   const openCitySetup = useCallback(() => setStage('city'), []);
   const openVehicleSetup = useCallback(() => {
     setVehicleSelection(null);
+    setVehicleDraft(null);
     setStage('vehicle');
   }, []);
 
   const handleBack = useCallback(() => {
     if (isReplay) { router.back(); return true; }
+    if (finishState !== 'idle') return true;
     if (stage === 'vehicle') {
       if (vehicleSelection) setVehicleSelection(null);
       else setStage('city');
@@ -73,7 +79,7 @@ export default function OnboardingScreen() {
     }
     if (stage === 'city') { setStage('identity'); return true; }
     return true;
-  }, [isReplay, stage, vehicleSelection]);
+  }, [finishState, isReplay, stage, vehicleSelection]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', handleBack);
@@ -86,18 +92,21 @@ export default function OnboardingScreen() {
   if (isReplay) {
     return <NoxaScreen padded={false}><NoxaFirstJourney mode="replay" onFinish={() => void finish()} /></NoxaScreen>;
   }
+  if (finishState !== 'idle') {
+    return <NoxaScreen><View style={styles.loading}>{finishState === 'saving' ? <ActivityIndicator color={colors.primary} /> : <NoxaButton title="Retry finishing setup" onPress={() => void finish()} />}</View></NoxaScreen>;
+  }
   if (stage === 'identity') {
     return <NoxaScreen padded={false}><OnboardingIdentitySetup onContinue={openCitySetup} /></NoxaScreen>;
   }
   if (stage === 'city') {
-    return <NoxaScreen padded={false}><OnboardingCitySetup onBack={() => setStage('identity')} onContinue={openVehicleSetup} /></NoxaScreen>;
+    return <NoxaScreen padded={false}><OnboardingCitySetup onBack={() => setStage('identity')} onContinue={openVehicleSetup} onSkip={openVehicleSetup} /></NoxaScreen>;
   }
   return (
     <NoxaScreen padded={false}>
       {vehicleSelection ? (
-        <VehicleFinalizeFlow onBackToPicker={() => setVehicleSelection(null)} onSaved={() => void finish()} selection={vehicleSelection} />
+        <VehicleFinalizeFlow quickSetup onBackToPicker={() => { setVehicleDraft(vehicleSelection); setVehicleSelection(null); }} onSaved={() => void finish()} selection={vehicleSelection} />
       ) : (
-        <VehiclePicker onCancel={() => setStage('city')} onComplete={setVehicleSelection} onSkip={() => void finish()} />
+        <VehiclePicker quickSetup initialSelection={vehicleDraft} onCancel={() => setStage('city')} onComplete={setVehicleSelection} onSkip={() => void finish()} />
       )}
     </NoxaScreen>
   );

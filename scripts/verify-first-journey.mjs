@@ -24,4 +24,5 @@ assert.ok(/onSkip=\{\(\) => void finish\(\)\}/.test(onboarding), 'Vehicle is opt
 assert.ok(/await markOnboardingComplete\(userId\);[\s\S]*router\.replace\('\/visibility-setup'\)/.test(onboarding), 'Skip cannot bypass privacy');
 assert.ok(/requestRequiredLiveDrivePermissions/.test(privacy) && /Continue in Ghost/.test(privacy), 'Existing explicit location consent remains intact');
 await import('./test-journey-road-geometry.mjs');
+await import('./verify-fast-first-run.mjs');
 console.log('First Journey: real Mapbox preview, native components, read-only replay and privacy contract PASS');

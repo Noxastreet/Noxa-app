@@ -25,6 +25,7 @@ import { colors, radius, spacing, typography } from '@/src/theme';
 type OnboardingCitySetupProps = {
   onBack: () => void;
   onContinue: () => void;
+  onSkip: () => void;
 };
 
 const initialValues: ProfileIdentityValues = {
@@ -34,7 +35,7 @@ const initialValues: ProfileIdentityValues = {
   countryCode: null,
 };
 
-export function OnboardingCitySetup({ onBack, onContinue }: OnboardingCitySetupProps) {
+export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCitySetupProps) {
   const { gutter, contentMaxWidth } = useResponsive();
   const [userId, setUserId] = useState<string | null>(null);
   const [values, setValues] = useState<ProfileIdentityValues>(initialValues);
@@ -160,6 +161,7 @@ export function OnboardingCitySetup({ onBack, onContinue }: OnboardingCitySetupP
           <Text maxFontSizeMultiplier={1.35} style={styles.title}>
             Where do you drive?
           </Text>
+          <Text style={styles.helper}>Optional. Set your home city now or later in Profile.</Text>
         </View>
 
         {isLoading ? (
@@ -206,6 +208,7 @@ export function OnboardingCitySetup({ onBack, onContinue }: OnboardingCitySetupP
             </View>
           </>
         )}
+        <NoxaButton fullWidth variant="secondary" disabled={isSaving} onPress={onSkip} title="Skip for now" />
       </ScrollView>
     </View>
   );
@@ -217,7 +220,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
     flexGrow: 1,
-    paddingTop: 56,
+    paddingTop: spacing.lg,
     paddingBottom: 44,
   },
   progressTrack: {
@@ -225,7 +228,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.divider,
   },
   progressFill: {
-    width: '40%',
+    width: '66.66%',
     height: 2,
     backgroundColor: colors.primary,
   },

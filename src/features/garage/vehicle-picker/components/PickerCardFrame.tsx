@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
+  useReducedMotion,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -32,16 +33,19 @@ export function PickerCardFrame({
   onPress,
   selected = false,
 }: PickerCardFrameProps) {
+  const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    transform: [{ scale: reduceMotion ? 1 : scale.value }],
   }));
 
   const pressIn = () => {
+    if (reduceMotion) return;
     scale.value = withTiming(0.985, { duration: pickerMotion.pressInMs });
   };
 
   const pressOut = () => {
+    if (reduceMotion) return;
     scale.value = withSpring(1, {
       damping: pickerMotion.pressOutDamping,
       stiffness: pickerMotion.pressOutStiffness,

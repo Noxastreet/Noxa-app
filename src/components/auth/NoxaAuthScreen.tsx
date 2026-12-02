@@ -14,17 +14,19 @@ const AUTH_HERO_SOURCE = { uri: AUTH_HERO_IMAGE };
 
 type NoxaAuthScreenProps = {
   children: ReactNode;
+  compact?: boolean;
   footer?: ReactNode;
   onBack: () => void;
   subtitle: string;
   title: string;
 };
 
-export function NoxaAuthScreen({ children, footer, onBack, subtitle, title }: NoxaAuthScreenProps) {
+export function NoxaAuthScreen({ children, compact = false, footer, onBack, subtitle, title }: NoxaAuthScreenProps) {
   const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.screen}>
+      {!compact && <>
       <Image
         cachePolicy="memory-disk"
         contentFit="cover"
@@ -42,6 +44,7 @@ export function NoxaAuthScreen({ children, footer, onBack, subtitle, title }: No
         </Defs>
         <Rect fill="url(#authHeroFade)" height="100%" width="100%" />
       </Svg>
+      </>}
 
       <View style={[styles.header, { paddingTop: Math.max(insets.top, spacing.md) + spacing.sm }]}>
         <Pressable
@@ -67,11 +70,11 @@ export function NoxaAuthScreen({ children, footer, onBack, subtitle, title }: No
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          <View style={styles.heroSpace} />
+          {!compact && <View style={styles.heroSpace} />}
 
           <View style={styles.body}>
             <View style={styles.titleBlock}>
-              <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={styles.title}>{title}</Text>
+              <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[styles.title, compact && styles.compactTitle]}>{title}</Text>
               <Text style={styles.subtitle}>{subtitle}</Text>
             </View>
             {children}
@@ -148,6 +151,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
     lineHeight: 50,
   },
+  compactTitle: { fontSize: 34, lineHeight: 39, letterSpacing: -0.8 },
   subtitle: {
     color: colors.textMuted,
     fontFamily: typography.fontFamily.body,
