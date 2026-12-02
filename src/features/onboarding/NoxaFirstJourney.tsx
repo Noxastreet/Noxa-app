@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { cancelAnimation, Easing, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -165,7 +165,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
   const [pageWidth, setPageWidth] = useState(width);
   const [index, setIndex] = useState(0);
   const indexRef = useRef(0);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const offset = useSharedValue(0);
   const scrollMotion = useAnimatedScrollHandler(event => { offset.value = event.contentOffset.x; });
   const isReplay = mode === 'replay';
