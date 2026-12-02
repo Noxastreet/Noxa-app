@@ -93,7 +93,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
               <View pointerEvents="box-none" style={styles.mapAction}>
                 {step === 0
                   ? <NoxaIconButton icon="navigate-outline" accessibilityLabel="Preview Drive Together" variant="overlay" onPress={next} />
-                  : <NoxaIconButton icon={destinationSelected ? 'close-outline' : 'location-outline'} accessibilityLabel={destinationSelected ? 'Clear example destination' : 'Preview a destination'} variant="overlay" onPress={() => setDestinationSelected(value => !value)} />}
+                  : <NoxaIconButton icon={destinationSelected ? 'close-outline' : 'location-outline'} accessibilityLabel={destinationSelected ? 'Stop demo drive' : 'Preview group drive'} variant="overlay" onPress={() => setDestinationSelected(value => !value)} />}
               </View>
             </View>
 
@@ -110,7 +110,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
                   <Text style={styles.note}>Preview only. Your actual location sharing is unchanged.</Text>
                 </Animated.View>
               ) : step === 1 ? (
-                <NoxaButton variant="secondary" title={destinationSelected ? 'Clear example destination' : 'Preview a destination'} onPress={() => setDestinationSelected(value => !value)} />
+                <NoxaButton variant="secondary" title={destinationSelected ? 'Stop demo drive' : 'Start demo drive'} onPress={() => setDestinationSelected(value => !value)} />
               ) : (
                 <Pressable accessibilityRole="button" onPress={() => setPrivacyOpen(true)} style={styles.inlineAction}>
                   <Ionicons name="eye-off-outline" size={18} color={colors.textMuted} />
@@ -118,7 +118,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
                   <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
                 </Pressable>
               )}
-              {step === 1 && destinationSelected && <Text style={styles.note}>Example destination, not a navigation route. No invitation or drive has been created.</Text>}
+              {step === 1 && destinationSelected && <Text style={styles.note}>Demo only · route follows public roads; drivers are simulated. No live drive or invitation is created.</Text>}
             </View>
           </>
         ) : (
@@ -136,7 +136,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
                 </>
               ) : (
                 <>
-                  <NoxaRootHeader title={section === 'crews' ? 'CREWS' : 'EVENTS'} subtitle={section === 'crews' ? 'Find a community that matches your drive.' : 'Find meets and drives near you.'} />
+                  
                   <NoxaSurface style={styles.list}>
                     {section === 'crews' ? (
                       <>
@@ -150,7 +150,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
                       </>
                     )}
                   </NoxaSurface>
-                  <Text style={styles.note}>Example interface. Live results are available after sign-in.</Text>
+                  <Text style={styles.note}>Discover real communities and events after signing in.</Text>
                 </>
               )}
             </Animated.View>

@@ -1,6 +1,6 @@
 name: NOXA First Journey - Internal TestFlight
 
-# Product-led onboarding revision: real native Mapbox preview; one internal QA build.
+# Road-aligned demo convoy with full Mapbox directions geometry; one internal QA build.
 # No public release and absolutely no App Store Review submission.
 on:
   push:
@@ -107,7 +107,7 @@ jobs:
             throw Error('This source commit already has an iOS build. Refusing duplicate paid build.');
           }
           NODE
-          eas build --platform ios --profile production --non-interactive --no-wait --message "NOXA product-led onboarding #405 after build 98; TestFlight only; source ${GITHUB_SHA:0:12}" | tee "$RUNNER_TEMP/noxa-build-start.txt"
+          eas build --platform ios --profile production --non-interactive --no-wait --message "NOXA road-aligned convoy onboarding #405 after build 99; TestFlight only; source ${GITHUB_SHA:0:12}" | tee "$RUNNER_TEMP/noxa-build-start.txt"
           node - "$RUNNER_TEMP/noxa-build-start.txt" "$GITHUB_ENV" <<'NODE'
           const fs = require('node:fs');
           const text = fs.readFileSync(process.argv[2],'utf8');
@@ -182,8 +182,8 @@ jobs:
           if native.get('CFBundleIdentifier')!='com.karaketidis.noxa':
               raise RuntimeError('Wrong signed bundle identifier')
           version=str(native.get('CFBundleVersion',''))
-          if not version.isdecimal() or int(version)<=98:
-              raise RuntimeError('This build is not newer than previously tested iOS build 98')
+          if not version.isdecimal() or int(version)<=99:
+              raise RuntimeError('This build is not newer than previously tested iOS build 99')
           print('Signed iOS binary: PASS. Build version:',version)
           PY
           rm -f "$RUNNER_TEMP/review.ipa"
