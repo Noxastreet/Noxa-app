@@ -1,6 +1,6 @@
 name: NOXA First Journey - Internal TestFlight
 
-# One-shot end-to-end QA build for First Journey on approved Build 96 design, with corrected animated ref.
+# Product-led onboarding revision: real native Mapbox preview; one internal QA build.
 # No public release and absolutely no App Store Review submission.
 on:
   push:
@@ -107,7 +107,7 @@ jobs:
             throw Error('This source commit already has an iOS build. Refusing duplicate paid build.');
           }
           NODE
-          eas build --platform ios --profile production --non-interactive --no-wait --message "NOXA First Journey #405 on approved build 96 design; TestFlight only; source ${GITHUB_SHA:0:12}" | tee "$RUNNER_TEMP/noxa-build-start.txt"
+          eas build --platform ios --profile production --non-interactive --no-wait --message "NOXA product-led onboarding #405 after build 98; TestFlight only; source ${GITHUB_SHA:0:12}" | tee "$RUNNER_TEMP/noxa-build-start.txt"
           node - "$RUNNER_TEMP/noxa-build-start.txt" "$GITHUB_ENV" <<'NODE'
           const fs = require('node:fs');
           const text = fs.readFileSync(process.argv[2],'utf8');
@@ -182,8 +182,8 @@ jobs:
           if native.get('CFBundleIdentifier')!='com.karaketidis.noxa':
               raise RuntimeError('Wrong signed bundle identifier')
           version=str(native.get('CFBundleVersion',''))
-          if not version.isdecimal() or int(version)<=96:
-              raise RuntimeError('This build is not newer than previously tested iOS build 96')
+          if not version.isdecimal() or int(version)<=98:
+              raise RuntimeError('This build is not newer than previously tested iOS build 98')
           print('Signed iOS binary: PASS. Build version:',version)
           PY
           rm -f "$RUNNER_TEMP/review.ipa"
@@ -206,11 +206,47 @@ jobs:
         run: |
           set -euo pipefail
           eas submit --platform ios --profile production --id "$BUILD_ID" --non-interactive --no-wait | tee "$RUNNER_TEMP/noxa-submit.txt"
-          node - "$RUNNER_TEMP/noxa-submit.txt" <<'NODE'
+          node - "$RUNNER_TEMP/noxa-submit.txt" "$GITHUB_ENV" <<'NODE'
           const fs=require('node:fs');
           const content=fs.readFileSync(process.argv[2],'utf8');
           const id=content.match(/https:\/\/expo\.dev\/accounts\/noxastreet\/projects\/Noxa\/submissions\/([0-9a-f-]{36})/i)?.[1];
           if(!id) throw Error('Submission status cannot be independently verified');
+          fs.appendFileSync(process.argv[3], 'SUBMISSION_ID=' + id + '\n');
           console.log('TestFlight upload scheduled; Expo submission ID:',id);
           console.log('No App Store Review submission was requested.');
           NODE
+
+      - name: Verify Expo delivery status without duplicate submission
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 12); do
+            eas submit:list --platform ios --limit 50 --json --non-interactive > "$RUNNER_TEMP/submission-status.json"
+            set +e
+            node - "$RUNNER_TEMP/submission-status.json" "$SUBMISSION_ID" <<'NODE'
+          const fs = require('node:fs');
+          const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const entries = Array.isArray(data) ? data : (data.submissions ?? data.data ?? []);
+          const s = entries.find(x => x.id === process.argv[3]);
+          const status = String(s?.status ?? 'NOT_LISTED').toUpperCase();
+          console.log('NOXA Expo submission status:', status);
+          if (['FINISHED','SUCCESS'].includes(status)) process.exit(0);
+          if (['ERRORED','FAILED','CANCELED'].includes(status)) process.exit(2);
+          process.exit(1);
+          NODE
+            result="$?"
+            set -e
+            if [ "$result" -eq 0 ]; then
+              echo "Expo confirmed delivery to Apple; TestFlight distribution still requires Apple's processing."
+              exit 0
+            fi
+            if [ "$result" -eq 2 ]; then
+              echo "::error::Existing Expo submission failed. Do not duplicate the upload."
+              exit 1
+            fi
+            if [ "$i" -eq 12 ]; then
+              echo "::warning::Existing submission is still queued or processing. Check Expo submission ID."
+              exit 0
+            fi
+            sleep 45
+          done
