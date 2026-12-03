@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Image } from 'expo-image';
@@ -5,7 +6,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   Share,
   StyleSheet,
@@ -372,13 +372,13 @@ export default function QuickConnectScreen() {
     <NoxaScreen padded={false}>
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <View style={styles.header}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Close Quick Connect"
             accessibilityRole="button"
             onPress={() => router.back()}
-            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+            style={[styles.iconButton]}>
             <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
           <View style={styles.headerCopy}>
             <Text style={styles.eyebrow}>NOXA SOCIAL</Text>
             <Text style={styles.title}>QUICK CONNECT</Text>
@@ -387,7 +387,7 @@ export default function QuickConnectScreen() {
         </View>
 
         <View style={styles.segment}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityRole="button"
             accessibilityState={{ selected: mode === 'share' }}
             onPress={() => {
@@ -411,8 +411,8 @@ export default function QuickConnectScreen() {
             <Text style={[styles.segmentText, mode === 'share' && styles.segmentTextActive]}>
               MY CODE
             </Text>
-          </Pressable>
-          <Pressable
+          </NoxaMotionPressable>
+          <NoxaMotionPressable
             accessibilityRole="button"
             accessibilityState={{ selected: mode === 'connect' }}
             onPress={() => {
@@ -436,7 +436,7 @@ export default function QuickConnectScreen() {
             <Text style={[styles.segmentText, mode === 'connect' && styles.segmentTextActive]}>
               ADD DRIVER
             </Text>
-          </Pressable>
+          </NoxaMotionPressable>
         </View>
 
         <Animated.View
@@ -506,31 +506,29 @@ export default function QuickConnectScreen() {
               {error ? <Text style={styles.error}>{error}</Text> : null}
 
               <View style={styles.actionRow}>
-                <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(sessionLoading) }} accessibilityLabel="Refresh your connect code"
+                <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(sessionLoading) }} accessibilityLabel="Refresh your connect code"
                   disabled={sessionLoading}
                   onPress={() => {
                     setSession(null);
                     void refreshSession();
                   }}
-                  style={({ pressed }) => [
+                  style={[
                     styles.secondaryButton,
-                    pressed && styles.pressed,
                     sessionLoading && styles.disabled,
                   ]}>
                   <Ionicons name="refresh" size={18} color={colors.text} />
                   <Text style={styles.secondaryButtonText}>NEW CODE</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(!session) }}
+                </NoxaMotionPressable>
+                <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(!session) }}
                   disabled={!session}
                   onPress={() => void shareCode()}
-                  style={({ pressed }) => [
+                  style={[
                     styles.primaryButton,
-                    pressed && styles.pressed,
                     !session && styles.disabled,
                   ]}>
                   <Ionicons name="share-outline" size={18} color={colors.text} />
                   <Text style={styles.primaryButtonText}>SHARE</Text>
-                </Pressable>
+                </NoxaMotionPressable>
               </View>
             </ScrollView>
           ) : (
@@ -558,7 +556,7 @@ export default function QuickConnectScreen() {
                       ) : null}
                     </View>
                   </View>
-                  <Pressable accessibilityRole="button"
+                  <NoxaMotionPressable accessibilityRole="button"
                     onPress={() => {
                       if (returnToDriveTogether) {
                         router.back();
@@ -569,7 +567,7 @@ export default function QuickConnectScreen() {
                         params: { id: friend.userId },
                       });
                     }}
-                    style={({ pressed }) => [styles.primaryWideButton, pressed && styles.pressed]}>
+                    style={[styles.primaryWideButton]}>
                     <Text style={styles.primaryButtonText}>
                       {returnToDriveTogether ? 'BACK TO DRIVE TOGETHER' : 'OPEN PROFILE'}
                     </Text>
@@ -578,12 +576,12 @@ export default function QuickConnectScreen() {
                       size={18}
                       color={colors.text}
                     />
-                  </Pressable>
-                  <Pressable accessibilityRole="button"
+                  </NoxaMotionPressable>
+                  <NoxaMotionPressable accessibilityRole="button"
                     onPress={resetConnect}
-                    style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
+                    style={[styles.textButton]}>
                     <Text style={styles.textButtonText}>ADD ANOTHER DRIVER</Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 </View>
               ) : preview ? (
                 <View style={styles.previewState}>
@@ -610,12 +608,11 @@ export default function QuickConnectScreen() {
 
                   {error ? <Text style={styles.error}>{error}</Text> : null}
 
-                  <Pressable accessibilityRole="button" accessibilityState={{ disabled: redeeming, busy: redeeming }} accessibilityLabel={preview.alreadyFriends ? 'Open profile' : 'Add friend'}
+                  <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: redeeming, busy: redeeming }} accessibilityLabel={preview.alreadyFriends ? 'Open profile' : 'Add friend'}
                     disabled={redeeming}
                     onPress={() => void addFriend()}
-                    style={({ pressed }) => [
+                    style={[
                       styles.primaryWideButton,
-                      pressed && !redeeming && styles.pressed,
                       redeeming && styles.disabled,
                     ]}>
                     {redeeming ? (
@@ -632,12 +629,12 @@ export default function QuickConnectScreen() {
                         </Text>
                       </>
                     )}
-                  </Pressable>
-                  <Pressable accessibilityRole="button"
+                  </NoxaMotionPressable>
+                  <NoxaMotionPressable accessibilityRole="button"
                     onPress={resetConnect}
-                    style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
+                    style={[styles.textButton]}>
                     <Text style={styles.textButtonText}>USE ANOTHER CODE</Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 </View>
               ) : scannerOpen ? (
                 <View style={styles.scannerState}>
@@ -646,7 +643,7 @@ export default function QuickConnectScreen() {
                       <Text style={styles.sectionEyebrow}>SCAN QR</Text>
                       <Text style={styles.scannerTitle}>Point at a NOXA code.</Text>
                     </View>
-                    <Pressable accessibilityRole="button"
+                    <NoxaMotionPressable accessibilityRole="button"
                       accessibilityLabel="Close scanner"
                       onPress={() => {
                         transitionStage('back', () => {
@@ -656,7 +653,7 @@ export default function QuickConnectScreen() {
                       }}
                       style={styles.iconButton}>
                       <Ionicons name="close" size={20} color={colors.text} />
-                    </Pressable>
+                    </NoxaMotionPressable>
                   </View>
                   <View style={styles.cameraCard}>
                     <CameraView
@@ -688,9 +685,9 @@ export default function QuickConnectScreen() {
                     </Text>
                   </View>
 
-                  <Pressable accessibilityRole="button"
+                  <NoxaMotionPressable accessibilityRole="button"
                     onPress={() => void openScanner()}
-                    style={({ pressed }) => [styles.scanButton, pressed && styles.pressed]}>
+                    style={[styles.scanButton]}>
                     <View style={styles.scanIcon}>
                       <Ionicons name="scan-outline" size={28} color={colors.text} />
                     </View>
@@ -699,7 +696,7 @@ export default function QuickConnectScreen() {
                       <Text style={styles.scanMeta}>Fastest when both phones are together</Text>
                     </View>
                     <Ionicons name="chevron-forward" size={19} color={colors.textQuiet} />
-                  </Pressable>
+                  </NoxaMotionPressable>
 
                   <View style={styles.dividerRow}>
                     <View style={styles.divider} />
@@ -723,7 +720,7 @@ export default function QuickConnectScreen() {
                       style={styles.codeInput}
                       value={codeInput}
                     />
-                    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !canSubmitCode || resolving, busy: resolving }} accessibilityLabel="Find driver from code"
+                    <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: !canSubmitCode || resolving, busy: resolving }} accessibilityLabel="Find driver from code"
                       disabled={!canSubmitCode || resolving}
                       onPress={() => void resolveValue(codeInput)}
                       style={[
@@ -735,7 +732,7 @@ export default function QuickConnectScreen() {
                       ) : (
                         <Ionicons name="arrow-forward" size={20} color={colors.text} />
                       )}
-                    </Pressable>
+                    </NoxaMotionPressable>
                   </View>
 
                   {error ? <Text style={styles.error}>{error}</Text> : null}
