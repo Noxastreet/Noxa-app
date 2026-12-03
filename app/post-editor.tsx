@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
@@ -8,7 +9,6 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -192,18 +192,17 @@ export default function PostEditorScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.flex}>
         <View style={styles.header}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Go back"
             accessibilityRole="button"
             disabled={publishing}
             onPress={() => router.back()}
-            style={({ pressed }) => [
+            style={[
               styles.headerButton,
               publishing && styles.disabled,
-              pressed && !publishing && styles.pressed,
             ]}>
             <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
           <View style={styles.headerCopy}>
             <Text style={styles.headerTitle}>NEW POST</Text>
             <Text style={styles.headerSubtitle}>Share your NOXA moment</Text>
@@ -215,12 +214,12 @@ export default function PostEditorScreen() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel={imageAsset ? "Change post image" : "Choose post image"}
             accessibilityRole="button"
             disabled={publishing}
             onPress={() => void chooseImage()}
-            style={({ pressed }) => [styles.imageCard, pressed && styles.pressed]}>
+            style={[styles.imageCard]}>
             {imageAsset ? (
               <Image source={{ uri: imageAsset.uri }} style={styles.imagePreview} />
             ) : (
@@ -238,7 +237,7 @@ export default function PostEditorScreen() {
                 <Text style={styles.changeText}>CHANGE</Text>
               </View>
             ) : null}
-          </Pressable>
+          </NoxaMotionPressable>
 
           <View style={styles.sectionCard}>
             <Text style={styles.eyebrow}>POST DETAILS</Text>
