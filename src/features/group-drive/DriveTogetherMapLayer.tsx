@@ -98,6 +98,9 @@ type StageTransitionDirection = 'forward' | 'back';
 
 export type DriveTogetherNavigationOverlay = {
   driveSessionId: string;
+  voiceSessionKey: string;
+  voiceManeuverKey: string | null;
+  voiceAvailable: boolean;
   destinationTitle: string;
   route: MapboxRoute | null;
   destination: LatLng | null;
@@ -793,8 +796,12 @@ export function DriveTogetherMapLayer({
         )
       : null;
 
+    const voiceManeuver = navigation.projection?.nextManeuver;
     onNavigationChange({
       driveSessionId: roomId,
+      voiceSessionKey: `${roomId}:${destination.version}`,
+      voiceManeuverKey: voiceManeuver ? `${voiceManeuver.latitude}:${voiceManeuver.longitude}:${voiceManeuver.type}:${voiceManeuver.instruction}` : null,
+      voiceAvailable: Boolean(navigation.projection && navigation.projection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS && (navigation.status === 'navigating' || navigation.status === 'arrived')),
       destinationTitle: destination.label,
       route: navigation.route
         ? { coordinates: navigation.route.coordinates }
