@@ -1,10 +1,10 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { FontAwesome5, Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Image,
   ImageBackground,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -112,13 +112,13 @@ function VehicleCard({ vehicle }: { vehicle: CrewVehicle }) {
   );
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`Open ${title}`}
       accessibilityRole="button"
       onPress={() =>
         router.push({ pathname: "/vehicle-details", params: { id: vehicle.id } })
       }
-      style={({ pressed }) => [styles.vehicleCard, pressed && styles.pressed]}
+      style={[styles.vehicleCard]}
     >
       {vehicle.cover_image_url ? (
         <ImageBackground
@@ -150,7 +150,7 @@ function VehicleCard({ vehicle }: { vehicle: CrewVehicle }) {
         <Spec label="DRIVETRAIN" value={vehicle.drivetrain || "—"} />
         <Spec label="COLOR" value={vehicle.color} />
       </View>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -386,14 +386,14 @@ export default function CrewGarageScreen() {
               value={query}
             />
             {query ? (
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityLabel="Clear garage search"
                 accessibilityRole="button"
                 onPress={() => setQuery("")}
-                style={({ pressed }) => pressed && styles.pressed}
+                feedback="opacity"
               >
                 <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-              </Pressable>
+              </NoxaMotionPressable>
             ) : null}
           </View>
 
