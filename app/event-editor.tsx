@@ -1,3 +1,4 @@
+import { useReducedMotion } from 'react-native-reanimated';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
@@ -172,6 +173,7 @@ function prefillFromEvent(event: EventRow): EventForm {
 }
 
 export default function EventEditorScreen() {
+  const reduceMotion = useReducedMotion();
   const navigation = useNavigation();
   const savingRef = useRef(false);
   const allowNavigationRef = useRef(false);
@@ -884,7 +886,7 @@ export default function EventEditorScreen() {
           />
         </View>
         <Modal
-          animationType="slide"
+          animationType={reduceMotion ? "none" : "slide"}
           visible={mapModalVisible}
           onRequestClose={() => setMapModalVisible(false)}
         >
@@ -911,7 +913,7 @@ export default function EventEditorScreen() {
           />
         ) : (
           <Modal
-            animationType="fade"
+            animationType={reduceMotion ? "none" : "fade"}
             transparent
             visible={pickerTarget !== null}
             onRequestClose={() => setPickerTarget(null)}
