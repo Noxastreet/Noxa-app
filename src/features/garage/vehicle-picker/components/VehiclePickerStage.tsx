@@ -10,6 +10,7 @@ import { pickerMotion } from '../motion';
 
 type VehiclePickerStageProps = {
   children: ReactNode;
+  direction?: 'forward' | 'back';
   eyebrow: string;
   onBack?: () => void;
   subtitle: string;
@@ -18,6 +19,7 @@ type VehiclePickerStageProps = {
 
 export function VehiclePickerStage({
   children,
+  direction = 'forward',
   eyebrow,
   onBack,
   subtitle,
@@ -26,7 +28,7 @@ export function VehiclePickerStage({
   return (
     <Animated.View
       collapsable={false}
-      entering={pickerMotion.stageEnter}
+      entering={direction === 'back' ? pickerMotion.stageBackEnter : pickerMotion.stageEnter}
       exiting={pickerMotion.stageExit}
       layout={pickerMotion.layout}
       style={styles.root}>
