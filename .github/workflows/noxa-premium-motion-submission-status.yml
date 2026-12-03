@@ -10,12 +10,14 @@ permissions:
 jobs:
   status:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install project dependencies for Expo config
+        run: npm ci
       - uses: expo/expo-github-action@v8
         with:
           eas-version: 25.3.0
