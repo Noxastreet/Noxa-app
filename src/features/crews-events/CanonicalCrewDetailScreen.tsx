@@ -949,6 +949,7 @@ export default function CanonicalCrewDetailScreen() {
 
         <TabBar onChange={setActiveTab} value={activeTab} />
 
+        <NoxaDetailReveal key={activeTab} style={styles.loadedContent}>
         {activeTab === "activity" ? (
           <ActivityTab
             crew={crew}
@@ -962,6 +963,7 @@ export default function CanonicalCrewDetailScreen() {
           <MembersTab members={members} ownerId={crew.owner_id} />
         ) : null}
         {activeTab === "about" ? <AboutTab crew={crew} owner={owner} /> : null}
+        </NoxaDetailReveal>
         </NoxaDetailReveal>
       </ScrollView>
 
