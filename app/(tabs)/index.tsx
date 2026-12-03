@@ -3593,7 +3593,7 @@ export default function LiveMapScreen() {
         initialFriendId={driveTogetherQuickStartFriendId}
         initialDestination={driveTogetherInitialDestination}
         eventDestinations={driveTogetherEventDestinations}
-        bottomOffset={driveTogetherPanelVisible ? 0 : eventCardBottom + spacing.sm}
+        bottomOffset={0}
         currentLocation={navigationLocation}
         following={isDriveTogetherFollowing}
         invitationId={normalizedDriveInvitationId ?? null}
