@@ -5,6 +5,8 @@ import type {
 } from '../types';
 import {
   distanceToPreparedRouteEndMeters,
+  geodesicDistanceMeters,
+  isConfirmedNavigationArrival,
   prepareDriveRoute,
   projectDriveLocation,
   type PreparedDriveRoute,
@@ -19,6 +21,8 @@ export type QuickNavigationLocation = {
   latitude: number;
   longitude: number;
   heading: number | null;
+  accuracy?: number | null;
+  timestamp?: number;
 };
 
 export type QuickNavigationProjection = {
@@ -72,6 +76,7 @@ export function projectQuickNavigation(
   route: PreparedDriveRoute,
   maneuvers: readonly DriveRouteManeuver[],
   location: QuickNavigationLocation,
+  destination?: Pick<DriveDestination, 'latitude' | 'longitude'>,
 ): QuickNavigationProjection | null {
   const projection = projectDriveLocation(
     route,
@@ -85,19 +90,25 @@ export function projectQuickNavigation(
     maneuvers,
     projection.progressFraction,
   );
-  const directDestinationMeters =
-    distanceToPreparedRouteEndMeters(route, location.latitude, location.longitude)
-    ?? projection.remainingMeters;
+  const routeEnd = route.segments[route.segments.length - 1]?.end;
+  if (!routeEnd) return null;
+  const target = destination ?? { latitude: routeEnd[1], longitude: routeEnd[0] };
+  const directDestinationMeters = geodesicDistanceMeters(
+    location.latitude, location.longitude, target.latitude, target.longitude,
+  );
+  const routeEndDistance = distanceToPreparedRouteEndMeters(route, location.latitude, location.longitude);
+  if (directDestinationMeters === null || routeEndDistance === null) return null;
   const remainingDistanceMeters = Math.max(
     projection.remainingMeters,
     directDestinationMeters,
+    routeEndDistance,
   );
   return {
     remainingDistanceMeters,
     distanceFromRouteMeters: projection.distanceFromRouteMeters,
     distanceToDestinationMeters: directDestinationMeters,
     progressFraction: projection.progressFraction,
-    arrived: directDestinationMeters <= QUICK_DRIVE_ARRIVAL_METERS,
+    arrived: isConfirmedNavigationArrival(route, projection, location, target, QUICK_DRIVE_ARRIVAL_METERS),
     nextManeuver: nextManeuver?.maneuver ?? null,
     distanceToNextManeuverMeters: nextManeuver
       ? Math.max(
