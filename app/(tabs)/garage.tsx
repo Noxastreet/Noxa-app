@@ -300,7 +300,9 @@ export default function GarageScreen() {
         />
 
         {isLoadingVehicles || hasVehicleError || vehicles.length === 0 ? (
-          <GarageState error={hasVehicleError} isLoading={isLoadingVehicles} onRetry={loadVehicles} />
+          <NoxaDetailReveal key={isLoadingVehicles ? "loading" : hasVehicleError ? "error" : "empty"}>
+            <GarageState error={hasVehicleError} isLoading={isLoadingVehicles} onRetry={loadVehicles} />
+          </NoxaDetailReveal>
         ) : (
           <View style={styles.vehicleList}>
             {vehicles.map((vehicle) => (
