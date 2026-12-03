@@ -216,4 +216,27 @@ for (const path of ['src/features/city-picker/CityPicker.tsx', 'src/features/cou
   assert(/useReducedMotion\(\)/.test(source) && /animationType=\{reduceMotion \? "none" : "slide"\}/.test(source),
     path + ' must respect the system Reduce Motion setting.');
 }
+for (const path of [
+  'app/group-drives/index.tsx', 'app/group-drives/[id].tsx',
+  'app/group-drives/[id]/active.tsx', 'app/group-drives/[id]/participants.tsx',
+  'app/group-drives/participants.tsx', 'app/group-drives/route.tsx',
+  'app/group-drives/schedule.tsx',
+  'src/features/group-drive/components/GroupDriveParticipantStack.tsx',
+  'src/features/garage/vehicle-picker/components/PickerCardFrame.tsx',
+]) {
+  const source = read(path);
+  assert(/<NoxaMotionPressable\b/.test(source) && !/<Pressable\b|<TouchableOpacity\b/.test(source),
+    path + ' must use shared tactile feedback for ordinary actions.');
+}
+for (const path of [
+  'app/crew-gallery.tsx', 'app/event-gallery.tsx', 'app/event-editor.tsx',
+  'app/group-drives/route.tsx', 'app/group-drives/schedule.tsx',
+  'src/features/crews-events/CanonicalCrewsScreen.tsx',
+]) {
+  const source = read(path);
+  assert(/useReducedMotion\(\)/.test(source) &&
+    /animationType=\{reduceMotion \? "none" : "(slide|fade)"\}/.test(source) &&
+    !/animationType="(slide|fade)"/.test(source),
+    path + ' must respect Reduce Motion on native modal transitions.');
+}
 await import('./test-sheet-motion-interruption.mjs');
