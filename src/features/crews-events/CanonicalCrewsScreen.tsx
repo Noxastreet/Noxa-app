@@ -1,3 +1,4 @@
+import { useReducedMotion } from 'react-native-reanimated';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
@@ -341,6 +342,7 @@ function CreateCrewModal({
     joinPolicy: JoinPolicy;
   }) => void;
 }) {
+  const reduceMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
@@ -360,7 +362,7 @@ function CreateCrewModal({
 
   return (
     <Modal
-      animationType="slide"
+      animationType={reduceMotion ? "none" : "slide"}
       presentationStyle="fullScreen"
       visible={visible}
       onRequestClose={close}
