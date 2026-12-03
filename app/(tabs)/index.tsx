@@ -184,6 +184,8 @@ const DRIVER_LOCATION_MIN_WRITE_MS = 30_000;
 const DRIVER_LIST_REFRESH_MS = 15 * 1000;
 const ROUTE_REQUEST_TIMEOUT_MS = 14_000;
 const MAPBOX_LOCATION_STATE_MIN_MS = 750;
+const MAPBOX_FRESH_LOCATION_MS = 10_000;
+const MAPBOX_FRESH_LOCATION_ACCURACY_METERS = 100;
 const ROUTE_ARRIVAL_METERS = 45;
 const NEARBY_RADIUS_METERS = 25_000;
 const MAX_MAP_DRIVERS = 200;
@@ -1203,6 +1205,16 @@ export default function LiveMapScreen() {
     [isRouteMode],
   );
 
+  const freshMapLocation = useCallback(() => {
+    const point = driverLocationRef.current;
+    if (!point || !hasValidLatLng(point.latitude, point.longitude)) return null;
+    const age = Date.now() - (point.timestamp ?? 0);
+    if (age < -5_000 || age > MAPBOX_FRESH_LOCATION_MS) return null;
+    if (point.accuracy == null || !Number.isFinite(point.accuracy)
+        || point.accuracy < 0 || point.accuracy > MAPBOX_FRESH_LOCATION_ACCURACY_METERS) return null;
+    return point;
+  }, []);
+
   const loadDriverLocation = useCallback(
     async ({
       requestPermission,
@@ -1235,6 +1247,15 @@ export default function LiveMapScreen() {
           return null;
         }
         if (isMountedRef.current) setPermissionDenied(false);
+        if (!(await Location.hasServicesEnabledAsync())) {
+          invalidateDriverLocation("Location Services are off. Enable GPS, then retry.");
+          if (isMountedRef.current) setLocationError("Location Services are off.");
+          return null;
+        }
+        // The native stream is authoritative. Avoid making a second provider
+        // compete with a current position just to focus or recenter the map.
+        const fresh = freshMapLocation();
+        if (fresh) return fresh;
         let positionRequest = locationPositionRequestRef.current;
         if (!positionRequest) {
           positionRequest = Location.getCurrentPositionAsync({
@@ -1262,6 +1283,18 @@ export default function LiveMapScreen() {
         handleMapboxUserLocation(point);
         return driverLocationRef.current;
       } catch {
+        // A one-shot request can fail even while the Mapbox stream is healthy.
+        // Retain a fresh sample only after revalidating OS permission/services.
+        if (freshMapLocation()) {
+          const canRetain = await Promise.all([
+            Location.getForegroundPermissionsAsync(),
+            Location.hasServicesEnabledAsync(),
+          ]).then(([permission, enabled]) =>
+            enabled && permission.status === Location.PermissionStatus.GRANTED,
+          ).catch(() => false);
+          const fresh = canRetain ? freshMapLocation() : null;
+          if (fresh) return fresh;
+        }
         invalidateDriverLocation(
           "Current location is unavailable. Check GPS, then retry.",
         );
@@ -1278,7 +1311,7 @@ export default function LiveMapScreen() {
         }
       }
     },
-    [handleMapboxUserLocation, invalidateDriverLocation],
+    [freshMapLocation, handleMapboxUserLocation, invalidateDriverLocation],
   );
 
   const deletePresence = useCallback(async (userId?: string | null) => {
