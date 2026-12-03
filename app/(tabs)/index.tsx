@@ -740,6 +740,8 @@ function RouteFocusOverlay({
   bottomInset,
   onRecenter,
   onExit,
+  gpsUnavailable,
+  routeUnavailable,
 }: {
   event: EventMarkerRow;
   remainingDistanceMeters: number | null;
@@ -753,11 +755,14 @@ function RouteFocusOverlay({
   bottomInset: number;
   onRecenter: () => void;
   onExit: () => void;
+  gpsUnavailable: boolean;
+  routeUnavailable: boolean;
 }) {
-  const instruction = arrived
+  const unavailable = gpsUnavailable || routeUnavailable;
+  const instruction = gpsUnavailable ? "Waiting for GPS" : routeUnavailable ? "Route unavailable" : arrived
     ? "You have arrived"
     : nextManeuver?.maneuver.instruction || `Continue to ${event.title}`;
-  const instructionDistance = arrived
+  const instructionDistance = unavailable ? null : arrived
     ? "ARRIVED"
     : nextManeuver
       ? formatDistance(nextManeuver.distanceMeters)
@@ -767,7 +772,7 @@ function RouteFocusOverlay({
     <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
       <View style={[styles.routeFocusTop, { top: topInset + spacing.sm }]}>
         <DrivingGuidance instruction={instruction} distance={instructionDistance}
-          modifier={nextManeuver?.maneuver.modifier} arrived={arrived} />
+          modifier={unavailable ? null : nextManeuver?.maneuver.modifier} arrived={!unavailable && arrived} />
 
         <NoxaIconButton
           accessibilityLabel="End route navigation"
@@ -780,8 +785,8 @@ function RouteFocusOverlay({
       </View>
 
       <View style={[styles.routeFocusBottom, { bottom: bottomInset + spacing.md }]}>
-        <DrivingTripMetrics destination={event.title} meters={remainingDistanceMeters}
-          seconds={remainingDurationSeconds} />
+        <DrivingTripMetrics destination={event.title} meters={unavailable ? null : remainingDistanceMeters}
+          seconds={unavailable ? null : remainingDurationSeconds} />
 
         {!following ? (
           <NoxaIconButton
@@ -806,6 +811,7 @@ function DriveTogetherNavigationChrome({
   bottomInset,
   onRecenter,
   onOpenPanel,
+  gpsUnavailable,
 }: {
   navigation: DriveTogetherNavigationOverlay;
   following: boolean;
@@ -814,12 +820,13 @@ function DriveTogetherNavigationChrome({
   bottomInset: number;
   onRecenter: () => void;
   onOpenPanel: () => void;
+  gpsUnavailable: boolean;
 }) {
-  const arrived = navigation.status === "arrived";
-  const waiting = navigation.status === "locating" || navigation.status === "routing"
+  const arrived = !gpsUnavailable && navigation.status === "arrived";
+  const waiting = gpsUnavailable || navigation.status === "locating" || navigation.status === "routing"
     || navigation.status === "rerouting" || navigation.status === "error";
   const instruction = arrived ? "You have arrived"
-    : navigation.status === "locating" ? "Waiting for GPS"
+    : gpsUnavailable || navigation.status === "locating" ? "Waiting for GPS"
     : navigation.status === "routing" ? "Finding your route…"
     : navigation.status === "rerouting" ? "Recalculating route…"
     : navigation.status === "error" ? "Route unavailable"
@@ -3398,6 +3405,7 @@ export default function LiveMapScreen() {
             bottomInset={insets.bottom}
             following={isDriveTogetherFollowing}
             navigation={driveTogetherNavigation}
+            gpsUnavailable={!driverLocation || permissionDenied || Boolean(locationError)}
             onOpenPanel={() => setDriveTogetherOpen(true)}
             onRecenter={recenterDriveTogether}
             panelVisible={driveTogetherPanelVisible}
@@ -3405,11 +3413,13 @@ export default function LiveMapScreen() {
           />
         ) : null}
 
-        {isRouteFocusMode && selectedEvent && route ? (
+        {isRouteFocusMode && selectedEvent && !driveTogetherNavigation ? (
           <RouteFocusOverlay
             arrived={routeArrived}
             bottomInset={insets.bottom}
             event={selectedEvent}
+            gpsUnavailable={!driverLocation || permissionDenied || Boolean(locationError)}
+            routeUnavailable={!route}
             following={isRouteFollowing}
             nextManeuver={routeNextManeuver}
             onExit={closeRouteMode}
