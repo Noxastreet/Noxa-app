@@ -259,6 +259,7 @@ export function useQuickDriveNavigation({
       rerouteStateRef.current,
       nextProjection.distanceFromRouteMeters,
       Date.now(),
+      nextLocation,
     );
     rerouteStateRef.current = reroute.state;
     if (reroute.shouldReroute) void buildRoute(nextLocation, true);
