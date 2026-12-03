@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import ts from 'typescript';
 
 const source = fs.readFileSync('app/(tabs)/index.tsx', 'utf8');
 
@@ -84,4 +85,30 @@ assert.match(runtime, /const driverMarkers = useMemo\(\(\) => \([\s\S]*?\), \[ac
 assert.match(runtime, /const eventMarkers = useMemo\(\(\) => \([\s\S]*?\), \[events, isRouteMode, mapFilter, onEventPress, selectedEventId\]\)/, 'Event markers must update for event, filter, selection and handler changes without rebuilding for GPS ticks.');
 assert.match(runtime, /\{driverMarkers\}[\s\S]*\{eventMarkers\}/, 'Native map must render the cached marker elements.');
 assert.match(runtime, /onUserLocationChange\(\{ latitude, longitude, timestamp, accuracy \}\)/, 'Map render optimization must preserve the complete native navigation sample.');
-console.log('Home / Map scaling and marker rendering contract: PASS');
+// Execute the exact production snapshot helper, not a duplicate algorithm.
+const snapshotCode = ts.transpileModule(fs.readFileSync('src/features/mapbox/stableSnapshot.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const snapshotModule = { exports: {} };
+new Function('module', 'exports', snapshotCode)(snapshotModule, snapshotModule.exports);
+const { retainEqualSnapshot, equalScalarRows } = snapshotModule.exports;
+const original = [
+  { user_id: 'a', latitude: 40.1, longitude: 22.1, updated_at: 't1', broadcast_key: 'key1' },
+  { user_id: 'b', latitude: 40.2, longitude: 22.2, updated_at: 't1', broadcast_key: 'key2' },
+];
+const same = original.map(row => ({ ...row }));
+assert.equal(retainEqualSnapshot(original, same, equalScalarRows), original);
+for (const field of ['latitude', 'longitude', 'updated_at', 'broadcast_key']) {
+  const changed = same.map(row => ({ ...row }));
+  changed[0][field] = typeof changed[0][field] === 'number' ? 42 : 'changed';
+  assert.equal(retainEqualSnapshot(original, changed, equalScalarRows), changed, field + ' must invalidate the snapshot');
+}
+for (const changed of [same.slice(1), [...same].reverse(), []]) {
+  assert.equal(retainEqualSnapshot(original, changed, equalScalarRows), changed, 'Removal and ordering must never be ignored');
+}
+assert.equal(equalScalarRows({ id: 'a', avatar_url: null }, { id: 'a', avatar_url: 'changed' }), false);
+assert.equal(equalScalarRows({ id: 'a' }, { id: 'a', avatar_url: undefined }), false);
+assert.match(source, /retainEqualSnapshot\(eventsRef\.current, rows, equalScalarRows\)/);
+assert.match(source, /retainEqualSnapshot\(activeDriversRef\.current, mergedDrivers,[\s\S]*?equalScalarRows\(aPresence, bPresence\)[\s\S]*?equalScalarRows\(aProfile, bProfile\)/);
+assert.match(source, /setActiveDriversRequestState\(current => current === "ready" \? current : "loading"\)/);
+console.log('Home / Map scaling, marker rendering and snapshot reuse contract: PASS');
