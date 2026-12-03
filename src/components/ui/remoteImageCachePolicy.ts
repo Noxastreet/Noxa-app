@@ -5,6 +5,7 @@ export function remoteImageCachePolicy(uri: string): 'memory' | 'none' {
   try {
     const url = new URL(uri);
     return url.protocol === 'https:'
+      && url.hostname.endsWith('.supabase.co')
       && !url.username && !url.password && !url.search && !url.hash
       && url.pathname.startsWith('/storage/v1/object/public/')
       ? 'memory' : 'none';
