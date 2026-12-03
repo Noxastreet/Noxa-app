@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -5,7 +6,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -168,14 +168,14 @@ export default function DeleteAccountScreen() {
         <View style={styles.shell}>
           <NoxaHeader
             left={
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityLabel="Go back"
                 accessibilityRole="button"
                 disabled={deleting}
                 onPress={() => router.back()}
-                style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+                style={[styles.backButton]}>
                 <Ionicons name="chevron-back" size={22} color={colors.text} />
-              </Pressable>
+              </NoxaMotionPressable>
             }
             title="DELETE ACCOUNT"
             subtitle="Permanent account and data removal"
@@ -295,14 +295,13 @@ export default function DeleteAccountScreen() {
                 </View>
               ) : null}
 
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 disabled={!canDelete || deleting}
                 onPress={() => void deleteAccount()}
-                style={({ pressed }) => [
+                style={[
                   styles.deleteButton,
                   (!canDelete || deleting) && styles.disabled,
-                  pressed && canDelete && !deleting && styles.pressed,
                 ]}>
                 {deleting ? (
                   <ActivityIndicator color={colors.text} />
@@ -312,7 +311,7 @@ export default function DeleteAccountScreen() {
                     <Text style={styles.deleteText}>DELETE ACCOUNT PERMANENTLY</Text>
                   </>
                 )}
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
 
             <Text style={styles.footerText}>
