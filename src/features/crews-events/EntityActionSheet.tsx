@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import {
   Animated,
+  Easing,
   Modal,
   PanResponder,
   Pressable,
@@ -41,14 +42,16 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
   const reduceMotion = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
   const [rendered, setRendered] = useState(visible);
-  const translateY = useRef(new Animated.Value(visible ? 0 : windowHeight)).current;
-  const backdropOpacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
+  const translateY = useRef(new Animated.Value(reduceMotion && visible ? 0 : windowHeight)).current;
+  const sheetHeight = useRef(windowHeight);
+  const backdropOpacity = useRef(new Animated.Value(reduceMotion && visible ? 1 : 0)).current;
   const dragStartRef = useRef(0);
   const dismissingRef = useRef(false);
   const motionEpoch = useRef(0);
 
   const settleOpen = useCallback(() => {
     motionEpoch.current += 1;
+    dismissingRef.current = false;
     translateY.stopAnimation();
     backdropOpacity.stopAnimation();
 
@@ -88,7 +91,7 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
       };
 
       if (reduceMotion) {
-        translateY.setValue(windowHeight);
+        translateY.setValue(sheetHeight.current);
         backdropOpacity.setValue(0);
         complete();
         return;
@@ -96,20 +99,22 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
 
       Animated.parallel([
         Animated.timing(translateY, {
-          toValue: windowHeight,
+          toValue: sheetHeight.current,
           duration: animations.step,
+          easing: Easing.inOut(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(backdropOpacity, {
           toValue: 0,
-          duration: animations.micro,
+          duration: animations.step,
+          easing: Easing.inOut(Easing.cubic),
           useNativeDriver: true,
         }),
       ]).start(({ finished }) => {
         if (finished) complete();
       });
     },
-    [backdropOpacity, reduceMotion, translateY, windowHeight],
+    [backdropOpacity, reduceMotion, translateY],
   );
 
   const requestClose = useCallback(
@@ -124,11 +129,11 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
 
   useEffect(() => {
     if (visible) {
-      motionEpoch.current += 1;
-      dismissingRef.current = false;
-      translateY.setValue(reduceMotion ? 0 : windowHeight);
-      backdropOpacity.setValue(reduceMotion ? 1 : 0);
-      setRendered(true);
+      if (!rendered) {
+        translateY.setValue(reduceMotion ? 0 : sheetHeight.current);
+        backdropOpacity.setValue(reduceMotion ? 1 : 0);
+        setRendered(true);
+      }
       return;
     }
 
@@ -142,7 +147,6 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
     rendered,
     translateY,
     visible,
-    windowHeight,
   ]);
 
   useEffect(() => {
@@ -231,6 +235,7 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
         />
 
         <Animated.View
+          onLayout={({ nativeEvent }) => { sheetHeight.current = Math.max(1, nativeEvent.layout.height); }}
           style={[
             styles.motionLayer,
             {
