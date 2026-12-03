@@ -105,6 +105,7 @@ export type DriveTogetherNavigationOverlay = {
   progress: number | null;
   participantCount: number;
   nextInstruction: string | null;
+  nextManeuverModifier: string | null;
   distanceToNextManeuverMeters: number | null;
   status: string;
 };
@@ -353,6 +354,7 @@ export function DriveTogetherMapLayer({
   const explicitInvitationRef = useRef<string | null>(null);
   const previousDestinationVersionRef = useRef<number | null>(null);
   const autoFollowDestinationVersionRef = useRef<number | null>(null);
+  const compactActiveRoomRef = useRef<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stageTransitionFrameRef = useRef<number | null>(null);
 
@@ -402,6 +404,7 @@ export function DriveTogetherMapLayer({
   const clearRoom = useCallback(() => {
     previousDestinationVersionRef.current = null;
     autoFollowDestinationVersionRef.current = null;
+    compactActiveRoomRef.current = null;
     setPanelOpen(false);
     setRoomId(null);
     setRoomState(null);
@@ -804,6 +807,7 @@ export function DriveTogetherMapLayer({
       participantCount: activeParticipantCount,
       nextInstruction:
         navigation.projection?.nextManeuver?.instruction ?? null,
+      nextManeuverModifier: navigation.projection?.nextManeuver?.modifier ?? null,
       distanceToNextManeuverMeters:
         navigation.projection?.distanceToNextManeuverMeters ?? null,
       status: navigation.status,
@@ -1008,7 +1012,7 @@ export function DriveTogetherMapLayer({
           userId: participant.userId,
           displayName: profileName(participant.profile),
           avatarUrl: participant.profile?.avatarUrl ?? null,
-          distanceLabel: arrived
+          distanceLabel: stale ? 'No signal' : arrived
             ? 'ARRIVED'
             : formatQuickRemainingDistance(displayDistance),
           stale,
@@ -1473,6 +1477,19 @@ export function DriveTogetherMapLayer({
     onEndMapPick();
     onOpenChange(false);
   }, [onEndMapPick, onOpenChange]);
+
+  // A newly active shared drive returns to the existing full map once.
+  // Reopening details later remains a deliberate user action.
+  useEffect(() => {
+    if (!roomActive || !roomId) {
+      compactActiveRoomRef.current = null;
+      return;
+    }
+    if (compactActiveRoomRef.current === roomId) return;
+    compactActiveRoomRef.current = roomId;
+    setPanelOpen(false);
+    setSheetSnap('collapsed');
+  }, [roomActive, roomId]);
 
   const sheetVisible = panelOpen;
 
@@ -2240,9 +2257,9 @@ export function DriveTogetherMapLayer({
 
   return (
     <>
-      {roomActive && participantMetrics.length ? (
+      {roomActive && !sheetVisible && participantMetrics.some((entry) => !entry.self) ? (
         <DriveTogetherParticipantRail
-          entries={participantMetrics}
+          entries={participantMetrics.filter((entry) => !entry.self).slice(0, 3)}
           top={topOffset}
         />
       ) : null}
