@@ -30,7 +30,18 @@ assert(
 );
 assert(
   /catch \{[\s\S]*invalidateDriverLocation\([\s\S]*Could not get your location/.test(map),
-  'GPS/current-position failure must invalidate the previous location.',
+  'GPS/current-position failure must invalidate location when no verified fresh native sample remains.',
+);
+assert(
+  /const freshMapLocation = useCallback/.test(map)
+    && /age > MAPBOX_FRESH_LOCATION_MS/.test(map)
+    && /point\.accuracy > MAPBOX_FRESH_LOCATION_ACCURACY_METERS/.test(map)
+    && /Location\.hasServicesEnabledAsync\(\)[\s\S]*const fresh = freshMapLocation\(\);\s*if \(fresh\) return fresh;/.test(map),
+  'Reuse recent native GPS only after validating services, timestamp and accuracy.',
+);
+assert(
+  /catch \{[\s\S]*if \(freshMapLocation\(\)\)[\s\S]*Location\.getForegroundPermissionsAsync\(\)[\s\S]*Location\.hasServicesEnabledAsync\(\)[\s\S]*enabled && permission\.status === Location\.PermissionStatus\.GRANTED[\s\S]*const fresh = canRetain \? freshMapLocation\(\) : null;[\s\S]*invalidateDriverLocation\(/.test(map),
+  'Transient one-shot failures may preserve native GPS only when OS permission and services remain available; otherwise fail closed.',
 );
 assert(
   /nextState === "active"[\s\S]*loadDriverLocation\(\{ requestPermission: false \}\)[\s\S]*restoreLiveDriveSession\(\)/.test(map),
