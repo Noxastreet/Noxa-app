@@ -19,7 +19,7 @@ const profile = fs.readFileSync('app/(tabs)/profile.tsx', 'utf8');
 assert(
   /onUserLocationChange\?: \(point: LatLng\) => void/.test(mapTypes)
     && /onUserLocationUpdate=\{\(location\) =>/.test(mapRuntime)
-    && /onUserLocationChange\(\{ latitude, longitude \}\)/.test(mapRuntime),
+    && /onUserLocationChange\(\{ latitude, longitude, timestamp, accuracy \}\)/.test(mapRuntime),
   'Route progress must use the existing Mapbox user-location stream.',
 );
 
