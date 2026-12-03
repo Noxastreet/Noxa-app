@@ -239,4 +239,14 @@ for (const path of [
     !/animationType="(slide|fade)"/.test(source),
     path + ' must respect Reduce Motion on native modal transitions.');
 }
+const startupSplash = read('src/screens/NoxaSplashScreen.tsx');
+assert(
+  /useReducedMotion\(\)/.test(startupSplash)
+    && /if \(reduceMotion\) \{\s*finishOnce\(\)/.test(startupSplash)
+    && /duration: animations\.entrance/.test(startupSplash)
+    && /duration: animations\.rootTab/.test(startupSplash)
+    && /SPLASH_FALLBACK_MS = 1000/.test(startupSplash)
+    && !/Animated\.delay|progressScaleX|progressOpacity|duration: 2200/.test(startupSplash),
+  'Branded launch must remain brief, system-motion aware and avoid simulated loading progress.',
+);
 await import('./test-sheet-motion-interruption.mjs');
