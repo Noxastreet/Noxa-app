@@ -1,8 +1,9 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { NoxaButton, NoxaLoadingState } from '@/src/components/ui';
@@ -41,12 +42,12 @@ function ScheduleChoice({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${label}, ${active ? 'selected' : 'not selected'}`}
       accessibilityRole="radio"
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={({ pressed }) => [styles.choice, active && styles.choiceActive, pressed && styles.pressed]}>
+      style={[styles.choice, active && styles.choiceActive]}>
       <View style={[styles.choiceIcon, active && styles.choiceIconActive]}>
         <Ionicons name={icon} size={20} color={active ? colors.text : colors.textMuted} />
       </View>
@@ -55,7 +56,7 @@ function ScheduleChoice({
         <Text style={styles.choiceCaption}>{caption}</Text>
       </View>
       <Ionicons name={active ? 'radio-button-on' : 'radio-button-off'} size={21} color={active ? colors.primaryHover : colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -168,14 +169,14 @@ export default function GroupDriveScheduleScreen() {
       )}
       {mode === 'scheduled' && !loading ? (
         <View style={styles.pickers}>
-          <Pressable accessibilityRole="button" onPress={() => openPicker('date')} style={({ pressed }) => [styles.picker, pressed && styles.pressed]}>
+          <NoxaMotionPressable accessibilityRole="button" onPress={() => openPicker('date')} style={[styles.picker]}>
             <Text style={styles.pickerLabel}>DATE</Text>
             <Text style={styles.pickerValue}>{dateFormat.format(scheduledAt)}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => openPicker('time')} style={({ pressed }) => [styles.picker, pressed && styles.pressed]}>
+          </NoxaMotionPressable>
+          <NoxaMotionPressable accessibilityRole="button" onPress={() => openPicker('time')} style={[styles.picker]}>
             <Text style={styles.pickerLabel}>TIME</Text>
             <Text style={styles.pickerValue}>{timeFormat.format(scheduledAt)}</Text>
-          </Pressable>
+          </NoxaMotionPressable>
         </View>
       ) : null}
       <View style={styles.privacyNote}>
@@ -198,9 +199,9 @@ export default function GroupDriveScheduleScreen() {
         <View style={styles.backdrop}>
           <View style={styles.pickerSheet}>
             <View style={styles.pickerHeader}>
-              <Pressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerMode(null)}><Text style={styles.pickerAction}>Cancel</Text></Pressable>
+              <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerMode(null)}><Text style={styles.pickerAction}>Cancel</Text></NoxaMotionPressable>
               <Text style={styles.pickerTitle}>Select {pickerMode}</Text>
-              <Pressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}><Text style={styles.pickerDone}>Done</Text></Pressable>
+              <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}><Text style={styles.pickerDone}>Done</Text></NoxaMotionPressable>
             </View>
             <DateTimePicker
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}
