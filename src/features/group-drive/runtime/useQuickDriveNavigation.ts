@@ -9,6 +9,7 @@ import type {
   DriveRouteResult,
 } from '../types';
 import type { LocalNavigationLocation } from './localNavigationLocation';
+import { isReliableNavigationFix } from './routeProgress';
 import {
   emptyQuickRerouteState,
   prepareQuickRoute,
@@ -98,7 +99,7 @@ export function useQuickDriveNavigation({
     currentProjection: QuickNavigationProjection,
   ) => {
     const target = destinationRef.current;
-    if (!active || !publishProgressEnabled || !driveSessionId || !target || !locationRef.current) return;
+    if (!active || !publishProgressEnabled || !driveSessionId || !target || !locationRef.current || !isReliableNavigationFix(currentLocation)) return;
     const generation = routeGenerationRef.current;
 
     const now = Date.now();
@@ -163,7 +164,7 @@ export function useQuickDriveNavigation({
     rerouting = false,
   ) => {
     const target = destinationRef.current;
-    if (!active || !driveSessionId || !target) return;
+    if (!active || !driveSessionId || !target || !isReliableNavigationFix(origin)) return;
     if (routingPromiseRef.current) return routingPromiseRef.current;
 
     const generation = ++routeGenerationRef.current;
@@ -198,11 +199,11 @@ export function useQuickDriveNavigation({
         setRoute(nextRoute);
 
         const latest = locationRef.current;
-        const nextProjection = latest
-          ? projectQuickNavigation(prepared, nextRoute.maneuvers, latest)
+        const nextProjection = isReliableNavigationFix(latest)
+          ? projectQuickNavigation(prepared, nextRoute.maneuvers, latest, target)
           : null;
         setProjection(nextProjection);
-        setStatus(!latest ? 'locating' : nextProjection?.arrived ? 'arrived' : 'navigating');
+        setStatus(!nextProjection ? 'locating' : nextProjection.arrived ? 'arrived' : 'navigating');
         if (latest && nextProjection) void publishProgressRef.current(latest, nextProjection);
       })
       .catch((routeError) => {
@@ -220,6 +221,12 @@ export function useQuickDriveNavigation({
 
   const handleLocation = useCallback((nextLocation: LocalNavigationLocation) => {
     locationRef.current = nextLocation;
+    if (!isReliableNavigationFix(nextLocation)) {
+      setProjection(null);
+      setStatus('locating');
+      rerouteStateRef.current = emptyQuickRerouteState();
+      return;
+    }
     // Keep the rerouting state visible until the replacement request settles.
     if (routingPromiseRef.current) return;
 
@@ -236,6 +243,7 @@ export function useQuickDriveNavigation({
       prepared,
       currentRoute.maneuvers,
       nextLocation,
+      destinationRef.current ?? undefined,
     );
     if (!nextProjection) return;
 
@@ -277,7 +285,7 @@ export function useQuickDriveNavigation({
     }
 
     const current = locationRef.current;
-    if (!current) {
+    if (!isReliableNavigationFix(current)) {
       setStatus('locating');
       setError(null);
       return;
