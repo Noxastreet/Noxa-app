@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -5,7 +6,6 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -53,14 +53,14 @@ function getInitials(displayName: string) {
 function Header() {
   return (
     <View style={styles.header}>
-      <Pressable
+      <NoxaMotionPressable
         accessibilityLabel="Go back"
         accessibilityRole="button"
         onPress={() => router.back()}
-        style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+        style={[styles.backButton]}
       >
         <Ionicons name="chevron-back" size={22} color={colors.text} />
-      </Pressable>
+      </NoxaMotionPressable>
       <View style={styles.headerCopy}>
         <Text style={styles.headerTitle}>SOCIAL</Text>
         <Text style={styles.headerSubtitle}>Followers &amp; Following</Text>
@@ -86,15 +86,14 @@ function SocialTabs({
       {(["followers", "following"] as const).map((tab) => {
         const isActive = activeTab === tab;
         return (
-          <Pressable
+          <NoxaMotionPressable
             key={tab}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
             onPress={() => onChange(tab)}
-            style={({ pressed }) => [
+            style={[
               styles.tabButton,
               isActive && styles.activeTabButton,
-              pressed && styles.pressed,
             ]}
           >
             <Text style={[styles.tabText, isActive && styles.activeTabText]}>
@@ -102,7 +101,7 @@ function SocialTabs({
                 ? `Followers · ${followersCount}`
                 : `Following · ${followingCount}`}
             </Text>
-          </Pressable>
+          </NoxaMotionPressable>
         );
       })}
     </View>
@@ -123,16 +122,15 @@ function StateCard({
       <Text style={styles.stateTitle}>{title}</Text>
       <Text style={styles.stateMessage}>{message}</Text>
       {onRetry ? (
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           onPress={onRetry}
-          style={({ pressed }) => [
+          style={[
             styles.retryButton,
-            pressed && styles.pressed,
           ]}
         >
           <Text style={styles.retryText}>Retry</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       ) : null}
     </View>
   );
@@ -143,7 +141,7 @@ function SocialRow({ profile }: { profile: SocialProfile }) {
   const username = profile.username ? `@${profile.username}` : "@noxa.driver";
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="button"
       accessibilityLabel={`Open ${displayName} public driver profile`}
       onPress={() =>
@@ -152,7 +150,7 @@ function SocialRow({ profile }: { profile: SocialProfile }) {
           params: { id: profile.id },
         })
       }
-      style={({ pressed }) => [styles.userRow, pressed && styles.pressed]}
+      style={[styles.userRow]}
     >
       {profile.avatar_url ? (
         <Image
@@ -174,7 +172,7 @@ function SocialRow({ profile }: { profile: SocialProfile }) {
       <View style={styles.viewPill}>
         <Text style={styles.viewPillText}>VIEW</Text>
       </View>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -405,14 +403,14 @@ export default function SocialListScreen() {
                 value={searchQuery}
               />
               {searchQuery ? (
-                <Pressable
+                <NoxaMotionPressable
                   accessibilityLabel="Clear social search"
                   accessibilityRole="button"
                   hitSlop={8}
                   onPress={() => setSearchQuery("")}
                 >
                   <Ionicons name="close" size={16} color={colors.textMuted} />
-                </Pressable>
+                </NoxaMotionPressable>
               ) : null}
             </View>
           </View>
