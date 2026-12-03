@@ -138,4 +138,37 @@ for (const path of ['src/features/crews-events/CanonicalPrimitives.tsx', 'app/(t
   assert.match(artwork, /allowDownscaling/);
   assert.doesNotMatch(artwork, /cachePolicy="(?:disk|memory-disk)"/, 'Do not introduce a persistent image cache on these screens.');
 }
-console.log('Home / Map scaling, snapshot reuse and privacy-aware image rendering contract: PASS');
+// Run the actual screen read guard with real AbortControllers.
+const readGateCode = ts.transpileModule(fs.readFileSync('src/lib/latestReadGate.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const readGateModule = { exports: {} };
+new Function('module', 'exports', readGateCode)(readGateModule, readGateModule.exports);
+const { createLatestReadGate } = readGateModule.exports;
+const gate = createLatestReadGate();
+const first = gate.start();
+assert.equal(gate.isCurrent(first), true);
+const second = gate.start();
+assert.equal(first.signal.aborted, true);
+assert.equal(gate.isCurrent(first), false);
+gate.finish(first);
+assert.equal(gate.isCurrent(second), true, 'An obsolete completion cannot clear a newer request');
+gate.cancel();
+assert.equal(second.signal.aborted, true);
+assert.equal(gate.isCurrent(second), false, 'Blur invalidates the response even if the transport ignores cancellation');
+const third = gate.start();
+gate.finish(third);
+assert.equal(gate.isCurrent(third), false);
+assert.equal(third.signal.aborted, false, 'Do not abort an already completed request');
+for (const [path, queries] of [['app/(tabs)/garage.tsx', 1], ['app/(tabs)/profile.tsx', 5]]) {
+  const screen = fs.readFileSync(path, 'utf8');
+  assert.match(screen, /useState\(createLatestReadGate\)/);
+  assert.match(screen, /if \(!focusedRef\.current\) return;\s*const request = readGate\.start\(\)/);
+  assert.equal((screen.match(/\.abortSignal\(request\.signal\)/g) ?? []).length, queries);
+  assert.ok((screen.match(/if \(!readGate\.isCurrent\(request\)\) return;/g) ?? []).length >= 2);
+  assert.match(screen, /focusedRef\.current = false;\s*readGate\.cancel\(\)/);
+  assert.match(screen, /loadedUserIdRef\.current !== \(user\?\.id \?\? null\)/);
+  assert.match(screen, /retainEqualSnapshot\(previous,/);
+  assert.match(screen, /finally \{\s*if \(readGate\.isCurrent\(request\)\)/);
+}
+console.log('Map, image rendering and cancelable account reads: PASS');
