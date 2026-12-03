@@ -1,3 +1,5 @@
+import { createLatestReadGate } from '@/src/lib/latestReadGate';
+import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
 import { Image, ImageBackground, type ImageStyle } from 'expo-image';
 import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
@@ -371,78 +373,116 @@ export default function ProfileScreen() {
   const [featuredVehicle, setFeaturedVehicle] = useState<ProfileVehicle | null>(null);
   const [posts, setPosts] = useState<ProfilePost[]>([]);
   const hasLoadedProfileRef = useRef(false);
+  const focusedRef = useRef(false);
+  const loadedUserIdRef = useRef<string | null>(null);
+  const [readGate] = useState(createLatestReadGate);
 
   const loadProfile = useCallback(async () => {
-    if (!hasLoadedProfileRef.current) setIsProfileLoading(true);
-    setProfileError(null);
+    if (!focusedRef.current) return;
+    const request = readGate.start();
+    try {
+      if (!hasLoadedProfileRef.current) setIsProfileLoading(true);
+      setProfileError(null);
 
-    const user = await getCurrentSessionUser();
+      const user = await getCurrentSessionUser();
+      if (!readGate.isCurrent(request)) return;
+      if (loadedUserIdRef.current !== (user?.id ?? null)) {
+        loadedUserIdRef.current = user?.id ?? null;
+        hasLoadedProfileRef.current = false;
+        setProfileData(null);
+        setFollowersCount(0);
+        setFollowingCount(0);
+        setVehiclesCount(0);
+        setFeaturedVehicle(null);
+        setPosts([]);
+        setIsProfileLoading(true);
+      }
 
-    if (!user) {
-      setProfileData(null);
-      setProfileError('Sign in to load profile.');
-      setFollowersCount(0);
-      setFollowingCount(0);
-      setVehiclesCount(0);
-      setFeaturedVehicle(null);
-      setPosts([]);
-      hasLoadedProfileRef.current = true;
-      setIsProfileLoading(false);
-      return;
+      if (!user) {
+        setProfileData(null);
+        setProfileError('Sign in to load profile.');
+        setFollowersCount(0);
+        setFollowingCount(0);
+        setVehiclesCount(0);
+        setFeaturedVehicle(null);
+        setPosts([]);
+        hasLoadedProfileRef.current = true;
+        setIsProfileLoading(false);
+        return;
+      }
+
+      const [profileResult, followersResult, followingResult, vehiclesResult, postsResult] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, display_name, username, avatar_url, bio, city, country_code')
+          .eq('id', user.id)
+          .abortSignal(request.signal)
+          .single(),
+        supabase
+          .from('follows')
+          .select('follower_id', { count: 'exact', head: true })
+          .eq('following_id', user.id)
+          .abortSignal(request.signal),
+        supabase
+          .from('follows')
+          .select('following_id', { count: 'exact', head: true })
+          .eq('follower_id', user.id)
+          .abortSignal(request.signal),
+        supabase
+          .from('vehicles')
+          .select('id, vehicle_type, brand, model, year, horsepower, color, cover_image_url, is_primary', { count: 'exact' })
+          .eq('owner_id', user.id)
+          .order('is_primary', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .abortSignal(request.signal)
+          .maybeSingle(),
+        supabase
+          .from('posts')
+          .select('id,image_url,created_at')
+          .eq('author_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(12)
+          .abortSignal(request.signal),
+      ]);
+      if (!readGate.isCurrent(request)) return;
+
+      if (profileResult.error || followersResult.error || followingResult.error || vehiclesResult.error) {
+        setProfileError('Unable to load profile.');
+        hasLoadedProfileRef.current = true;
+        setIsProfileLoading(false);
+        return;
+      }
+
+      const nextProfile = profileResult.data as CurrentUserProfile;
+      setProfileData(previous => previous && equalScalarRows(previous, nextProfile) ? previous : nextProfile);
+      setFollowersCount(followersResult.count ?? 0);
+      setFollowingCount(followingResult.count ?? 0);
+      setVehiclesCount(vehiclesResult.count ?? 0);
+      const nextVehicle = (vehiclesResult.data as ProfileVehicle | null) ?? null;
+      setFeaturedVehicle(previous => previous && nextVehicle && equalScalarRows(previous, nextVehicle) ? previous : nextVehicle);
+      setPosts(previous => retainEqualSnapshot(previous, postsResult.error ? [] : (postsResult.data ?? []) as ProfilePost[], equalScalarRows));
+      if (postsResult.error) setProfileError('Profile loaded, but moments are unavailable.');
+    } catch {
+      if (readGate.isCurrent(request)) setProfileError('Unable to load profile.');
+    } finally {
+      if (readGate.isCurrent(request)) {
+        hasLoadedProfileRef.current = true;
+        setIsProfileLoading(false);
+        readGate.finish(request);
+      }
     }
-
-    const [profileResult, followersResult, followingResult, vehiclesResult, postsResult] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('id, display_name, username, avatar_url, bio, city, country_code')
-        .eq('id', user.id)
-        .single(),
-      supabase
-        .from('follows')
-        .select('follower_id', { count: 'exact', head: true })
-        .eq('following_id', user.id),
-      supabase
-        .from('follows')
-        .select('following_id', { count: 'exact', head: true })
-        .eq('follower_id', user.id),
-      supabase
-        .from('vehicles')
-        .select('id, vehicle_type, brand, model, year, horsepower, color, cover_image_url, is_primary', { count: 'exact' })
-        .eq('owner_id', user.id)
-        .order('is_primary', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from('posts')
-        .select('id,image_url,created_at')
-        .eq('author_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(12),
-    ]);
-
-    if (profileResult.error || followersResult.error || followingResult.error || vehiclesResult.error) {
-      setProfileError('Unable to load profile.');
-      hasLoadedProfileRef.current = true;
-      setIsProfileLoading(false);
-      return;
-    }
-
-    setProfileData(profileResult.data as CurrentUserProfile);
-    setFollowersCount(followersResult.count ?? 0);
-    setFollowingCount(followingResult.count ?? 0);
-    setVehiclesCount(vehiclesResult.count ?? 0);
-    setFeaturedVehicle((vehiclesResult.data as ProfileVehicle | null) ?? null);
-    setPosts(postsResult.error ? [] : (postsResult.data ?? []) as ProfilePost[]);
-    if (postsResult.error) setProfileError('Profile loaded, but moments are unavailable.');
-    hasLoadedProfileRef.current = true;
-    setIsProfileLoading(false);
-  }, []);
+  }, [readGate]);
 
   useFocusEffect(
     useCallback(() => {
+      focusedRef.current = true;
       void loadProfile();
-    }, [loadProfile]),
+      return () => {
+        focusedRef.current = false;
+        readGate.cancel();
+      };
+    }, [loadProfile, readGate]),
   );
 
   const signOut = async () => {
