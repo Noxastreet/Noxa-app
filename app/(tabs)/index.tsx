@@ -712,15 +712,15 @@ function DrivingTripMetrics({
       <Text numberOfLines={1} style={styles.routeFocusDestination}>{destination}</Text>
       <View style={styles.routeFocusMetricRow}>
         <View style={styles.drivingMetric}>
-          <Text style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatDuration(seconds)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatDuration(seconds)}</Text>
           <Text style={styles.drivingMetricLabel}>Remaining</Text>
         </View>
         <View style={styles.drivingMetric}>
-          <Text style={styles.routeFocusMetricStrong}>{meters === null ? "—" : formatDistance(meters)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{meters === null ? "—" : formatDistance(meters)}</Text>
           <Text style={styles.drivingMetricLabel}>Distance</Text>
         </View>
         <View style={styles.drivingMetric}>
-          <Text style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatArrivalTime(seconds)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatArrivalTime(seconds)}</Text>
           <Text style={styles.drivingMetricLabel}>ETA</Text>
         </View>
       </View>
@@ -749,6 +749,7 @@ function RouteFocusOverlay({
   routeUnavailable,
   routeUpdating,
   routeOffCourse,
+  onBottomHeightChange,
 }: {
   event: EventMarkerRow;
   remainingDistanceMeters: number | null;
@@ -766,6 +767,7 @@ function RouteFocusOverlay({
   routeUnavailable: boolean;
   routeUpdating: boolean;
   routeOffCourse: boolean;
+  onBottomHeightChange: (height: number) => void;
 }) {
   const unavailable = gpsUnavailable || routeUnavailable || routeUpdating || routeOffCourse;
   const instruction = gpsUnavailable ? "Waiting for GPS" : routeUpdating ? "Recalculating route" : routeUnavailable ? "Route unavailable" : routeOffCourse ? "Off route" : arrived
@@ -793,20 +795,23 @@ function RouteFocusOverlay({
         />
       </View>
 
-      <View style={[styles.routeFocusBottom, { bottom: bottomInset + spacing.md }]}>
+      <View pointerEvents="box-none"
+        onLayout={({ nativeEvent }) => onBottomHeightChange(nativeEvent.layout.height)}
+        style={[styles.routeFocusBottom, { bottom: bottomInset + spacing.md }]}>
+        {!following ? (
+          <View pointerEvents="box-none" style={styles.drivingRecenterRow}>
+            <NoxaIconButton
+              accessibilityLabel="Resume route following"
+              icon="locate"
+              iconSize={22}
+              onPress={onRecenter}
+              size={50}
+              variant="overlay"
+            />
+          </View>
+        ) : null}
         <DrivingTripMetrics destination={event.title} meters={unavailable ? null : remainingDistanceMeters}
           seconds={unavailable ? null : remainingDurationSeconds} />
-
-        {!following ? (
-          <NoxaIconButton
-            accessibilityLabel="Resume route following"
-            icon="locate"
-            iconSize={20}
-            onPress={onRecenter}
-            size={50}
-            variant="overlay"
-          />
-        ) : null}
       </View>
     </View>
   );
@@ -821,6 +826,7 @@ function DriveTogetherNavigationChrome({
   onRecenter,
   onOpenPanel,
   gpsUnavailable,
+  onBottomHeightChange,
 }: {
   navigation: DriveTogetherNavigationOverlay;
   following: boolean;
@@ -830,6 +836,7 @@ function DriveTogetherNavigationChrome({
   onRecenter: () => void;
   onOpenPanel: () => void;
   gpsUnavailable: boolean;
+  onBottomHeightChange: (height: number) => void;
 }) {
   const arrived = !gpsUnavailable && navigation.status === "arrived";
   const waiting = gpsUnavailable || navigation.status === "locating" || navigation.status === "routing"
@@ -872,7 +879,21 @@ function DriveTogetherNavigationChrome({
       </View>
 
       {!panelVisible ? (
-        <View style={[styles.driveNavigationBottom, { bottom: bottomInset + spacing.md }]}>
+        <View pointerEvents="box-none"
+          onLayout={({ nativeEvent }) => onBottomHeightChange(nativeEvent.layout.height)}
+          style={[styles.driveNavigationBottom, { bottom: bottomInset + spacing.md }]}>
+          {!following ? (
+            <View pointerEvents="box-none" style={styles.drivingRecenterRow}>
+              <NoxaIconButton
+                accessibilityLabel="Recenter Drive Together navigation"
+                icon="locate"
+                iconSize={22}
+                onPress={onRecenter}
+                size={50}
+                variant="overlay"
+              />
+            </View>
+          ) : null}
           <TouchableOpacity
             accessibilityLabel="Open Drive Together details"
             accessibilityRole="button"
@@ -885,17 +906,6 @@ function DriveTogetherNavigationChrome({
               seconds={waiting ? null : navigation.remainingDurationSeconds}
               participantCount={navigation.participantCount} />
           </TouchableOpacity>
-
-          {!following ? (
-            <NoxaIconButton
-              accessibilityLabel="Recenter Drive Together navigation"
-              icon="locate"
-              iconSize={20}
-              onPress={onRecenter}
-              size={50}
-              variant="overlay"
-            />
-          ) : null}
         </View>
       ) : null}
     </View>
@@ -952,6 +962,7 @@ export default function LiveMapScreen() {
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [routeStatus, setRouteStatus] = useState<RouteStatus>("idle");
   const [navigationClock, setNavigationClock] = useState(Date.now());
+  const [drivingBottomHeight, setDrivingBottomHeight] = useState(132);
   const [routeMessage, setRouteMessage] = useState<string | null>(null);
   const [isRouteFollowing, setIsRouteFollowing] = useState(false);
   const [isCameraAwayFromUser, setIsCameraAwayFromUser] = useState(false);
@@ -3152,6 +3163,8 @@ export default function LiveMapScreen() {
         initialRegion={initialRegion}
         isDestinationPicking={isDriveTogetherDestinationPicking}
         isRouteMode={effectiveRouteMode}
+        drivingMode={isRouteFocusMode || driveTogetherOwnsNavigation}
+        drivingOrnamentBottom={Math.ceil(drivingBottomHeight + insets.bottom + spacing.md + spacing.sm)}
         followUserLocation={effectiveFollowing || cameraOwner === "recenter"}
         mapFilter="all"
         onFollowUserLocationChange={
@@ -3480,6 +3493,7 @@ export default function LiveMapScreen() {
             navigation={driveTogetherNavigation}
             gpsUnavailable={!navigationLocation}
             onOpenPanel={() => setDriveTogetherOpen(true)}
+            onBottomHeightChange={setDrivingBottomHeight}
             onRecenter={recenterDriveTogether}
             panelVisible={driveTogetherPanelVisible}
             topInset={insets.top}
@@ -3498,6 +3512,7 @@ export default function LiveMapScreen() {
             following={isRouteFollowing}
             nextManeuver={routeNextManeuver}
             onExit={closeRouteMode}
+            onBottomHeightChange={setDrivingBottomHeight}
             onRecenter={recenterRouteFocus}
             remainingDistanceMeters={routeRemainingDistanceMeters}
             remainingDurationSeconds={routeRemainingDurationSeconds}
@@ -3974,12 +3989,10 @@ const styles = StyleSheet.create({
     elevation: 70,
     left: spacing.md,
     right: spacing.md,
-    flexDirection: "row",
-    alignItems: "flex-end",
     gap: spacing.sm,
   },
   driveNavigationSummaryPressable: {
-    flex: 1,
+    alignSelf: "stretch",
     minWidth: 0,
   },
   driveNavigationSummary: {
@@ -4051,12 +4064,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: spacing.md,
     right: spacing.md,
-    flexDirection: "row",
-    alignItems: "flex-end",
     gap: spacing.sm,
   },
+  drivingRecenterRow: { alignSelf: "flex-end" },
   routeFocusMetrics: {
-    flex: 1,
+    alignSelf: "stretch",
     minWidth: 0,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
