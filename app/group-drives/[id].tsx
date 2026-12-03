@@ -1,7 +1,8 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { NoxaAvatar, NoxaButton, NoxaEmptyState, NoxaLoadingState } from '@/src/components/ui';
@@ -113,9 +114,9 @@ function InvitationRow({ invitation, onCancel }: { invitation: DriveInvitation; 
         <Text style={styles.personMeta}>{invitation.status}</Text>
       </View>
       {onCancel ? (
-        <Pressable accessibilityRole="button" style={styles.invitationCancel} accessibilityLabel={`Cancel invitation for ${name}`} onPress={onCancel} hitSlop={8}>
+        <NoxaMotionPressable accessibilityRole="button" style={styles.invitationCancel} accessibilityLabel={`Cancel invitation for ${name}`} onPress={onCancel} hitSlop={8}>
           <Text style={styles.cancelInvite}>Cancel</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       ) : null}
     </View>
   );
