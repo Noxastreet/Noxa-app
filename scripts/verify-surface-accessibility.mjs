@@ -19,7 +19,7 @@ for (const file of ['app', 'src', 'components'].flatMap(files)) {
       const tag = node.tagName.getText(ast);
       const attributes = node.attributes.properties.filter(ts.isJsxAttribute);
       const names = attributes.map((a) => a.name.getText(ast));
-      if (['Pressable', 'TouchableOpacity', 'TouchableWithoutFeedback', 'Text'].includes(tag) && names.includes('onPress')) {
+      if (['Pressable', 'NoxaMotionPressable', 'AnimatedPressable', 'TouchableOpacity', 'TouchableWithoutFeedback', 'Text'].includes(tag) && names.includes('onPress')) {
         controls += 1;
         if (!names.includes('accessibilityRole')) missingRoles.push(file + ':' + (ast.getLineAndCharacterOfPosition(node.pos).line + 1));
       }
