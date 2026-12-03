@@ -760,6 +760,8 @@ export function DriveTogetherMapLayer({
         latitude: currentLocation.latitude,
         longitude: currentLocation.longitude,
         heading: null,
+        accuracy: currentLocation.accuracy,
+        timestamp: currentLocation.timestamp,
       }
     : null, [currentLocation]);
 
