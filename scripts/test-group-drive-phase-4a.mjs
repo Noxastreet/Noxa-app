@@ -125,6 +125,35 @@ const uncertain = quickNavigation.updateQuickRerouteState(
 );
 assert.equal(uncertain.state.offRouteConfirmations, 0, 'Distance within GPS uncertainty must not trigger reroute');
 
+// Out-and-back route: two nearly parallel roads, about 11 m apart.
+const parallelRoute = routeProgress.prepareDriveRoute({
+  type: 'LineString', coordinates: [[0, 0], [0.01, 0], [0.01, 0.0001], [0, 0.0001]],
+}, 2_250);
+const continuityNow = Date.now();
+const earlyFix = { latitude: 0, longitude: 0.004, accuracy: 10, timestamp: continuityNow };
+const earlyProjection = routeProgress.projectDriveLocation(parallelRoute, earlyFix.latitude, earlyFix.longitude);
+const history = { route: parallelRoute, fix: earlyFix, ...earlyProjection };
+const noisyFix = { ...earlyFix, latitude: 0.000065, timestamp: continuityNow + 1000 };
+const nearestNoisy = routeProgress.projectDriveLocation(parallelRoute, noisyFix.latitude, noisyFix.longitude);
+assert.ok(nearestNoisy.progressFraction > 0.7, 'Nearest geometry alone jumps to the return leg');
+const stableNoisy = routeProgress.projectContinuousNavigationLocation(parallelRoute, noisyFix, history, continuityNow + 1000);
+assert.ok(stableNoisy.progressFraction < 0.3, 'Nearby parallel roads must not jump progress');
+const genuineDeviation = { ...noisyFix, latitude: 0.002, timestamp: continuityNow + 2000 };
+const deviation = routeProgress.projectContinuousNavigationLocation(parallelRoute, genuineDeviation, history, continuityNow + 2000);
+assert.ok(deviation.distanceFromRouteMeters > 100, 'Continuity must not conceal a real deviation');
+const resetProjection = routeProgress.projectContinuousNavigationLocation(parallelRoute, noisyFix, null, continuityNow + 1000);
+assert.equal(resetProjection.progressFraction, nearestNoisy.progressFraction, 'No route history must preserve normal nearest projection');
+const staleProjection = routeProgress.projectContinuousNavigationLocation(parallelRoute, {
+  ...noisyFix, timestamp: continuityNow + 60_000,
+}, history, continuityNow + 60_000);
+assert.equal(staleProjection.progressFraction, nearestNoisy.progressFraction, 'Old history cannot lock navigation onto an outdated segment');
+const returnFix = { ...noisyFix, latitude: 0.0001, longitude: 0.004, timestamp: continuityNow + 2000 };
+const returnProjection = routeProgress.projectDriveLocation(parallelRoute, returnFix.latitude, returnFix.longitude);
+const returnHistory = { route: parallelRoute, fix: returnFix, ...returnProjection };
+const reverseNoise = { ...returnFix, latitude: 0.000035, timestamp: continuityNow + 3000 };
+assert.ok(routeProgress.projectContinuousNavigationLocation(parallelRoute, reverseNoise, returnHistory, continuityNow + 3000).progressFraction > 0.7,
+  'Return-leg progress must remain stable in the opposite direction');
+
 const row = (id, userId, longitude, latitude, updatedAt, status = 'moving') => ({
   id,
   driveSessionId: 'drive-a',
