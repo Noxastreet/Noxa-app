@@ -29,8 +29,10 @@ assert(
 );
 
 assert(
-  /const recenterMap[\s\S]{0,520}animateTo\(pointRegion\(point\)\)/.test(home),
-  'Recenter must retain the default camera timing rather than inherit object-selection timing.',
+  /const recenterMap[\s\S]{0,520}setIsCameraAwayFromUser\(false\)/.test(home)
+    && /followUserLocation=\{effectiveFollowing \|\| cameraOwner === "recenter"\}/.test(home)
+    && !/animateTo\(/.test(home.slice(home.indexOf('const recenterMap'), home.indexOf('const toggleRouteFollow'))),
+  'Recenter must restore continuous native follow without a competing one-shot camera move.',
 );
 
 assert(
