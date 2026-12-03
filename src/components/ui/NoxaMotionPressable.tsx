@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, withSpring,
 } from 'react-native-reanimated';
@@ -17,6 +17,9 @@ export function NoxaMotionPressable({
   style, feedback = 'subtle', disabled, onPressIn, onPressOut, ...props
 }: Props) {
   const reduceMotion = useReducedMotion();
+  const baseStyle = StyleSheet.flatten(style);
+  const baseOpacity = baseStyle?.opacity ?? 1;
+  const canScale = feedback === 'subtle' && !baseStyle?.transform && !reduceMotion;
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
   useEffect(() => {
@@ -27,8 +30,8 @@ export function NoxaMotionPressable({
     return () => { cancelAnimation(scale); cancelAnimation(opacity); };
   }, [disabled, reduceMotion, scale, opacity]);
   const motion = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ scale: scale.value }],
+    opacity: baseOpacity * opacity.value,
+    ...(canScale ? { transform: [{ scale: scale.value }] } : {}),
   }));
   return (
     <AnimatedPressable
@@ -38,12 +41,12 @@ export function NoxaMotionPressable({
       onPressIn={event => {
         if (disabled) return;
         opacity.value = withTiming(reduceMotion ? 0.78 : animations.pressOpacity, { duration: reduceMotion ? 0 : animations.press });
-        scale.value = reduceMotion || feedback === 'opacity' ? 1 : withSpring(0.985, animations.spring.press);
+        scale.value = !canScale ? 1 : withSpring(0.985, animations.spring.press);
         onPressIn?.(event);
       }}
       onPressOut={event => {
         opacity.value = withTiming(1, { duration: reduceMotion ? 0 : animations.press });
-        scale.value = reduceMotion || feedback === 'opacity' ? 1 : withSpring(1, animations.spring.press);
+        scale.value = !canScale ? 1 : withSpring(1, animations.spring.press);
         onPressOut?.(event);
       }}
       style={[style, motion]}
