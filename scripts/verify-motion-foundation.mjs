@@ -195,4 +195,25 @@ for (const path of ['src/features/garage/vehicle-picker/VehiclePicker.tsx', 'src
   assert(/setDirection\('back'\)/.test(source) && /setDirection\('forward'\)/.test(source)
     && /direction=\{direction\}/.test(source), path + ' must send actual navigation intent to its stage.');
 }
+for (const path of [
+  'app/vehicle-editor.tsx', 'app/post-details.tsx', 'app/driver-profile/[id].tsx',
+  'app/crew-manage.tsx', 'app/crew-chat.tsx', 'app/event-chat.tsx',
+  'app/crew-gallery.tsx', 'app/event-gallery.tsx', 'app/crew-calendar.tsx',
+  'app/crew-polls.tsx', 'app/crew-garage.tsx', 'app/convoy-setup.tsx', 'app/index.tsx',
+  'src/features/city-picker/CityField.tsx', 'src/features/city-picker/CityPicker.tsx',
+  'src/features/country-picker/CountryField.tsx', 'src/features/country-picker/CountryPicker.tsx',
+  'src/features/onboarding/OnboardingCitySetup.tsx', 'src/features/onboarding/OnboardingIdentitySetup.tsx',
+  'src/components/crew/CrewModuleChrome.tsx',
+  'src/features/mapbox/MapboxEventLocationPickerCompat.tsx', 'src/features/mapbox/MapboxEventLocationPicker.tsx',
+  'src/features/garage/vehicle-picker/components/ColorCard.tsx',
+]) {
+  const source = read(path);
+  assert(/<NoxaMotionPressable\b/.test(source) && !/<Pressable\b|<TouchableOpacity\b/.test(source),
+    path + ' must use shared tactile feedback for ordinary actions.');
+}
+for (const path of ['src/features/city-picker/CityPicker.tsx', 'src/features/country-picker/CountryPicker.tsx', 'src/components/moderation/ReportModal.tsx']) {
+  const source = read(path);
+  assert(/useReducedMotion\(\)/.test(source) && /animationType=\{reduceMotion \? "none" : "slide"\}/.test(source),
+    path + ' must respect the system Reduce Motion setting.');
+}
 await import('./test-sheet-motion-interruption.mjs');
