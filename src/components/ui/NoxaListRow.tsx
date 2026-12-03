@@ -41,9 +41,9 @@ export function NoxaListRow({
   }));
   return (
     <Pressable
-      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityLabel={[label, value, caption].filter(Boolean).join(', ')}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityState={{ disabled: disabled || !onPress }}
+      accessibilityState={onPress ? { disabled } : undefined}
       disabled={!onPress || disabled}
       onPress={onPress}
       onPressIn={() => { if (enabled) press.value = reduceMotion ? 1 : withSpring(1, animations.spring.press); }}
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   labelDestructive: { color: colors.textAccent },
-  caption: { marginTop: 2, color: colors.textMuted, fontSize: 11, fontWeight: '600' },
-  value: { color: colors.textMuted, fontSize: 12, fontWeight: '800' },
+  caption: { marginTop: 4, color: colors.textMuted, fontSize: 13, lineHeight: 18, fontWeight: '400' },
+  value: { maxWidth: '36%', flexShrink: 1, color: colors.text, fontSize: 14, lineHeight: 20, fontWeight: '500', textAlign: 'right' },
   disabled: { opacity: 0.5 },
 });
