@@ -1,3 +1,4 @@
+import { useReducedMotion } from 'react-native-reanimated';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
@@ -81,6 +82,7 @@ function PointRow({
 }
 
 export default function GroupDriveRouteScreen() {
+  const reduceMotion = useReducedMotion();
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const editMode = params.mode === 'edit';
@@ -218,7 +220,7 @@ export default function GroupDriveRouteScreen() {
         title={editMode ? 'Save route' : 'Calculate route'}
         trailingIcon={editMode ? undefined : <Ionicons name="arrow-forward" size={18} color={colors.text} />}
       />
-      <Modal animationType="slide" visible={pickerTarget !== null} onRequestClose={() => setPickerTarget(null)}>
+      <Modal animationType={reduceMotion ? "none" : "slide"} visible={pickerTarget !== null} onRequestClose={() => setPickerTarget(null)}>
         <MapboxEventLocationPickerCompat
           confirmLabel={pickerTarget === 'start' ? 'Confirm Start' : 'Confirm Destination'}
           headerTitle={pickerTarget === 'start' ? 'Group Drive start' : 'Group Drive destination'}
