@@ -79,8 +79,8 @@ export default function OnboardingScreen() {
       else setStage('permissions');
       return true;
     }
-    // Permission screen owns its visible Back action, and blocks exit during an OS request.
-    if (stage === 'permissions') return true;
+    // The permission screen handles hardware Back, including while a request is pending.
+    if (stage === 'permissions') return false;
     if (stage === 'city') { setStage('identity'); return true; }
     return true;
   }, [finishState, isReplay, stage, vehicleSelection]);
