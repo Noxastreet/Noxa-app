@@ -1,3 +1,4 @@
+import { useReducedMotion } from 'react-native-reanimated';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
@@ -61,6 +62,7 @@ function ScheduleChoice({
 }
 
 export default function GroupDriveScheduleScreen() {
+  const reduceMotion = useReducedMotion();
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const editMode = params.mode === 'edit';
@@ -195,7 +197,7 @@ export default function GroupDriveScheduleScreen() {
         title={editMode ? 'Save timing' : 'Review route'}
         trailingIcon={editMode ? undefined : <Ionicons name="arrow-forward" size={18} color={colors.text} />}
       />
-      <Modal animationType="fade" transparent visible={pickerMode !== null} onRequestClose={() => setPickerMode(null)}>
+      <Modal animationType={reduceMotion ? "none" : "fade"} transparent visible={pickerMode !== null} onRequestClose={() => setPickerMode(null)}>
         <View style={styles.backdrop}>
           <View style={styles.pickerSheet}>
             <View style={styles.pickerHeader}>
