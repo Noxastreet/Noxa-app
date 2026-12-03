@@ -267,7 +267,7 @@ export function projectDriveLocation(
   }
 
   let nearest: { distanceMeters: number; alongRouteMeters: number } | null = null;
-  let nearby: typeof nearest = null;
+  let nearby: { distanceMeters: number; alongRouteMeters: number } | null = null;
   for (const segment of route.segments) {
     const projection = projectToSegment(latitude, longitude, segment);
     const alongRouteMeters = segment.cumulativeStartMeters
