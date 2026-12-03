@@ -1,6 +1,7 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useState, type ReactNode } from "react";
-import { ImageBackground, Pressable, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
+import { ImageBackground, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
 
 import { NoxaAvatar, NoxaButton, NoxaCutBackground } from "@/src/components/ui";
 import { colors, geometry, radius, spacing, typography } from "@/src/theme";
@@ -179,14 +180,14 @@ export function CanonicalSectionHeader({
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {action ? (
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole={onAction ? "button" : undefined}
           disabled={!onAction}
           onPress={onAction}
-          style={({ pressed }) => [styles.sectionActionTarget, pressed && styles.pressed]}
+          style={styles.sectionActionTarget}
         >
           <Text style={styles.sectionAction}>{action}</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       ) : null}
     </View>
   );
