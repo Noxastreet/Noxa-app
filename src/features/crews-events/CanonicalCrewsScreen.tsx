@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   NoxaButton,
+  NoxaDetailReveal,
   NoxaPressableSurface,
   NoxaRootHeader,
   NoxaScreen,
@@ -958,7 +959,9 @@ export default function CanonicalCrewsScreen() {
           </NoxaPressableSurface>
         ) : null}
 
-        {content}
+        <NoxaDetailReveal key={`${filter}:${loading ? "loading" : hero ? "ready" : "empty"}`} style={styles.contentStage}>
+          {content}
+        </NoxaDetailReveal>
       </ScrollView>
 
       <CreateCrewModal
@@ -972,6 +975,7 @@ export default function CanonicalCrewsScreen() {
 }
 
 const styles = StyleSheet.create({
+  contentStage: { gap: spacing.lg },
   content: {
     paddingHorizontal: 0,
     paddingTop: spacing.lg,
