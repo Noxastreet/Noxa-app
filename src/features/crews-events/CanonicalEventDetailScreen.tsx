@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -5,7 +6,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
   ScrollView,
   Share,
   StyleSheet,
@@ -748,10 +748,10 @@ export default function CanonicalEventDetailScreen() {
         />
 
         {error ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)} style={styles.errorBanner}>
+          <NoxaMotionPressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)} style={styles.errorBanner}>
             <Ionicons name="alert-circle-outline" size={16} color={colors.primaryHover} />
             <Text numberOfLines={2} style={styles.errorText}>{error}</Text>
-          </Pressable>
+          </NoxaMotionPressable>
         ) : null}
 
         <View style={styles.sectionFirst}>
@@ -805,7 +805,7 @@ export default function CanonicalEventDetailScreen() {
 
         <View style={styles.sectionDivided}>
           <CanonicalSectionHeader title="ORGANIZER" />
-          <Pressable
+          <NoxaMotionPressable
             accessibilityRole="button"
             onPress={() => {
               if (crew) {
@@ -814,7 +814,7 @@ export default function CanonicalEventDetailScreen() {
                 router.push({ pathname: "/driver-profile/[id]", params: { id: creator.id } });
               }
             }}
-            style={({ pressed }) => [styles.organizerCard, pressed && styles.pressed]}
+            style={styles.organizerCard}
           >
             {crew?.logo_url ? (
               <Image source={{ uri: crew.logo_url }} style={styles.organizerLogo} />
@@ -830,7 +830,7 @@ export default function CanonicalEventDetailScreen() {
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} />
-          </Pressable>
+          </NoxaMotionPressable>
         </View>
 
         {galleryPreview.length ? (
@@ -901,7 +901,6 @@ export default function CanonicalEventDetailScreen() {
 const styles = StyleSheet.create({
   content: { paddingBottom: 150 },
   contentHost: { paddingBottom: 80 },
-  pressed: { opacity: 0.8, transform: [{ scale: 0.99 }] },
   header: { paddingHorizontal: spacing.md },
   hero: { height: 188, marginHorizontal: spacing.md, overflow: 'hidden', backgroundColor: 'transparent' },
   heroCompact: { height: 158 },
