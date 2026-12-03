@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -5,7 +6,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -89,14 +89,14 @@ function Header({ status }: { status: "setup" | ConvoyStatus }) {
   const activeIndex = Math.max(0, steps.indexOf(status === "cancelled" ? "setup" : status));
   return (
     <View style={styles.header}>
-      <Pressable
+      <NoxaMotionPressable
         accessibilityLabel="Go back"
         accessibilityRole="button"
         onPress={() => router.back()}
-        style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+        style={[styles.headerButton]}
       >
         <Ionicons name="chevron-back" size={21} color={colors.text} />
-      </Pressable>
+      </NoxaMotionPressable>
       <View style={styles.headerCopy}>
         <Text style={styles.headerTitle}>CREW CONVOY</Text>
         <Text style={styles.headerSubtitle}>{labels[status]}</Text>
@@ -475,19 +475,18 @@ export default function ConvoySetupScreen() {
                 <Text style={styles.fieldLabel}>START</Text>
                 <View style={styles.chips}>
                   {[0, 30, 60].map((minutes) => (
-                    <Pressable accessibilityRole="radio" accessibilityState={{ checked: delayMinutes === minutes }}
+                    <NoxaMotionPressable accessibilityRole="radio" accessibilityState={{ checked: delayMinutes === minutes }}
                       key={minutes}
                       onPress={() => setDelayMinutes(minutes)}
-                      style={({ pressed }) => [
+                      style={[
                         styles.chip,
                         delayMinutes === minutes && styles.chipActive,
-                        pressed && styles.pressed,
                       ]}
                     >
                       <Text style={[styles.chipText, delayMinutes === minutes && styles.chipTextActive]}>
                         {minutes === 0 ? "NOW" : `IN ${minutes} MIN`}
                       </Text>
-                    </Pressable>
+                    </NoxaMotionPressable>
                   ))}
                 </View>
               </View>
@@ -498,23 +497,23 @@ export default function ConvoySetupScreen() {
                   <Text style={styles.counterValue}>{maxSlots}</Text>
                 </View>
                 <View style={styles.counterTrack}>
-                  <Pressable accessibilityRole="button"
+                  <NoxaMotionPressable accessibilityRole="button"
                     accessibilityLabel="Reduce convoy slots"
                     onPress={() => setMaxSlots((value) => Math.max(2, value - 1))}
                     style={styles.counterButton}
                   >
                     <Ionicons name="remove" size={18} color={colors.text} />
-                  </Pressable>
+                  </NoxaMotionPressable>
                   <View style={styles.counterLine}>
                     <View style={[styles.counterFill, { width: `${((maxSlots - 2) / 18) * 100}%` }]} />
                   </View>
-                  <Pressable accessibilityRole="button"
+                  <NoxaMotionPressable accessibilityRole="button"
                     accessibilityLabel="Increase convoy slots"
                     onPress={() => setMaxSlots((value) => Math.min(20, value + 1))}
                     style={styles.counterButton}
                   >
                     <Ionicons name="add" size={18} color={colors.text} />
-                  </Pressable>
+                  </NoxaMotionPressable>
                 </View>
               </View>
 
