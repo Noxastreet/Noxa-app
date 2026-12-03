@@ -52,4 +52,15 @@ assert(
   'Drive Together motion continuity must not add a second map, GPS watcher, or background task.',
 );
 
+assert(
+  /const sheetPresented = sheetVisible \|\| sheetRetained/.test(layer)
+    && /visible=\{sheetVisible\}/.test(layer)
+    && /onHidden=\{handleSheetHidden\}/.test(layer)
+    && /onPanelVisibilityChange\(sheetPresented\)/.test(layer)
+    && /toValue: heights\.expanded/.test(sheet)
+    && /motionEpoch\.current === epoch && !visibleRef\.current/.test(sheet)
+    && /pointerEvents=\{visible \? 'auto' : 'none'\}/.test(sheet)
+    && /visible \? children : lastVisibleContent\.current/.test(sheet),
+  'Drive Together must retain visible geometry and previous content until dismissal ends, disable hidden actions and ignore stale completion.',
+);
 console.log('PASS: NOXA Drive Together stage continuity');
