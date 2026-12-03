@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -5,7 +6,6 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -244,9 +244,9 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
                 value={values.username}
               />
               {errors.username ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{errors.username}</Text> : null}
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showDisplayName }} disabled={isSaving} onPress={() => setShowDisplayName(value => !value)} style={styles.optionalRow}>
+              <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ expanded: showDisplayName }} disabled={isSaving} onPress={() => setShowDisplayName(value => !value)} style={styles.optionalRow}>
                 <Text style={styles.photoLabel}>{showDisplayName ? "Hide display name" : values.displayName ? "Edit display name" : "Add a display name (optional)"}</Text>
-              </Pressable>
+              </NoxaMotionPressable>
               {showDisplayName && <>
               <NoxaInput
                 autoCapitalize="words"
@@ -260,12 +260,12 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
               {errors.displayName ? <Text style={styles.errorText}>{errors.displayName}</Text> : null}
               </>}
 
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityLabel="Choose profile photo"
                 accessibilityRole="button"
                 disabled={isSaving}
                 onPress={() => void chooseAvatar()}
-                style={({ pressed }) => [styles.photoRow, pressed && styles.pressed]}>
+                style={[styles.photoRow]}>
                 <View style={styles.avatarRing}>
                   {previewUri ? (
                     <Image source={{ uri: previewUri }} style={styles.avatarImage} />
@@ -278,7 +278,7 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
                   <Text style={styles.photoMeta}>Optional · add it anytime</Text>
                 </View>
                 <Text style={styles.photoAction}>{previewUri ? 'Change' : 'Add photo'}</Text>
-              </Pressable>
+              </NoxaMotionPressable>
               {errors.avatar ? <Text style={styles.errorText}>{errors.avatar}</Text> : null}
             </View>
 
