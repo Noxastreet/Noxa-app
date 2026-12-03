@@ -390,7 +390,12 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             ) {
               return;
             }
-            onUserLocationChange({ latitude, longitude });
+            const rawTimestamp = Number(location.timestamp);
+            const timestamp = Number.isFinite(rawTimestamp) && rawTimestamp > 0
+              ? (rawTimestamp < 1e12 ? rawTimestamp * 1000 : rawTimestamp)
+              : undefined;
+            const accuracy = location.coords.accuracy;
+            onUserLocationChange({ latitude, longitude, timestamp, accuracy });
           }}
           onCameraChanged={(state) => {
             if (state.gestures.isGestureActive) {
@@ -441,17 +446,15 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
               pitch: isRouteMode ? ROUTE_MODE_PITCH : 28,
             }}
             followPadding={{
-              paddingTop: 110,
+              paddingTop: isRouteMode ? 220 : 100,
               paddingRight: spacing.xl,
-              paddingBottom: 260,
+              paddingBottom: isRouteMode ? 110 : 100,
               paddingLeft: spacing.xl,
             }}
-            followPitch={ROUTE_FOLLOW_PITCH}
-            followUserLocation={
-              followUserLocation && Boolean(driverLocation) && isRouteMode
-            }
-            followUserMode={UserTrackingMode.FollowWithCourse}
-            followZoomLevel={ROUTE_FOLLOW_ZOOM}
+            followPitch={isRouteMode ? ROUTE_FOLLOW_PITCH : 28}
+            followUserLocation={followUserLocation && Boolean(driverLocation)}
+            followUserMode={isRouteMode && useCourseBearing ? UserTrackingMode.FollowWithCourse : UserTrackingMode.Follow}
+            followZoomLevel={isRouteMode ? ROUTE_FOLLOW_ZOOM : DEFAULT_ZOOM}
             onUserTrackingModeChange={(event) => {
               if (
                 followUserLocation &&
