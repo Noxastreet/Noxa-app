@@ -75,9 +75,11 @@ assert(
 );
 
 assert(
-  /animation:\s*['"]none['"]/.test(layout)
-    && !/transitionSpec\s*:/.test(layout),
-  'Root tab navigation must switch immediately without whole-screen fades or transition gaps.',
+  /animation: reduceMotion \|\| route\.name === 'index' \? 'none' : 'fade'/.test(layout)
+    && /transitionSpec:\s*\{/.test(layout)
+    && /duration: reduceMotion \|\| route\.name === 'index' \? 0 : animations\.rootTab/.test(layout)
+    && /sceneStyle: \{ backgroundColor: colors\.background \}/.test(layout),
+  'Content tabs use a short opacity transition; native map and Reduce Motion remain immediate.',
 );
 
 assert(
