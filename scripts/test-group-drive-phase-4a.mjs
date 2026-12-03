@@ -28,6 +28,35 @@ const quickNavigation = compile('src/features/group-drive/runtime/quickNavigatio
   './routeProgress': routeProgress,
 });
 
+const navigationVoice = compile('src/features/group-drive/runtime/navigationVoice.ts');
+const guidance = {
+  sessionKey: 'solo:route-a', available: true, arrived: false,
+  maneuver: { key: 'left-at-main', instruction: 'Turn left onto Main Street', distanceMeters: 200 },
+};
+let voice = navigationVoice.selectVoicePrompt(navigationVoice.emptyVoiceHistory(), guidance, true);
+assert.equal(voice.prompt.stage, 'prepare');
+assert.match(voice.prompt.text, /^In 200 meters, Turn left/);
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, maneuver: { ...guidance.maneuver, distanceMeters: 180 } }, true);
+assert.equal(voice.prompt, null, 'Do not repeat a preparation prompt for each GPS fix');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, maneuver: { ...guidance.maneuver, distanceMeters: 40 } }, false);
+assert.equal(voice.prompt, null, 'Muted guidance is silent');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, maneuver: { ...guidance.maneuver, distanceMeters: 35 } }, true);
+assert.equal(voice.prompt, null, 'Unmuting must not replay a missed instruction');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, maneuver: { key: 'next-right', instruction: 'Turn right', distanceMeters: 200 } }, true);
+assert.equal(voice.prompt.stage, 'prepare', 'A new maneuver gets its own prompt');
+voice = navigationVoice.selectVoicePrompt(voice.history, guidance, true);
+assert.equal(voice.prompt, null, 'GPS jitter returning to an announced maneuver stays silent');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, available: false, arrived: true }, true);
+assert.equal(voice.prompt, null, 'Do not announce arrival without trustworthy route guidance');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, arrived: true }, true);
+assert.equal(voice.prompt.stage, 'arrival');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, arrived: true }, true);
+assert.equal(voice.prompt, null, 'Announce arrival once');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, sessionKey: 'group:room:2' }, true);
+assert.equal(voice.prompt.stage, 'prepare', 'New destination/session resets speech history');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, sessionKey: null }, true);
+assert.equal(voice.history.sessionKey, null);
+
 const geometry = {
   type: 'LineString',
   coordinates: [[0, 0], [0.01, 0], [0.02, 0]],

@@ -68,6 +68,7 @@ import {
   syncNoxaNavigationLiveActivity,
 } from "@/src/features/group-drive/liveActivity";
 import { MapboxLiveMapCompat } from "@/src/features/mapbox/MapboxLiveMapCompat";
+import { useNavigationVoice } from "@/src/features/group-drive/runtime/useNavigationVoice";
 import type {
   LiveMapHandle,
   MapRegion,
@@ -736,6 +737,22 @@ function DrivingTripMetrics({
   );
 }
 
+type NavigationVoiceControl = ReturnType<typeof useNavigationVoice>;
+function DrivingVoiceButton({ voice }: { voice: NavigationVoiceControl }) {
+  return (
+    <NoxaIconButton
+      accessibilityLabel={voice.enabled ? "Mute navigation voice" : "Unmute navigation voice"}
+      accessibilityHint={voice.enabled ? "Voice guidance is on" : "Voice guidance is off"}
+      disabled={!voice.ready}
+      icon={voice.enabled ? "volume-high" : "volume-mute"}
+      iconSize={22}
+      size={48}
+      variant="overlay"
+      onPress={voice.toggle}
+    />
+  );
+}
+
 function RouteFocusOverlay({
   event,
   remainingDistanceMeters,
@@ -751,6 +768,7 @@ function RouteFocusOverlay({
   routeUnavailable,
   routeUpdating,
   routeOffCourse,
+  voice,
   onBottomHeightChange,
 }: {
   event: EventMarkerRow;
@@ -769,6 +787,7 @@ function RouteFocusOverlay({
   routeUnavailable: boolean;
   routeUpdating: boolean;
   routeOffCourse: boolean;
+  voice: NavigationVoiceControl;
   onBottomHeightChange: (height: number) => void;
 }) {
   const unavailable = gpsUnavailable || routeUnavailable || routeUpdating || routeOffCourse;
@@ -787,14 +806,17 @@ function RouteFocusOverlay({
         <DrivingGuidance instruction={instruction} distance={instructionDistance}
           modifier={unavailable ? null : nextManeuver?.maneuver.modifier} arrived={!unavailable && arrived} />
 
-        <NoxaIconButton
-          accessibilityLabel="End route navigation"
-          icon="close"
-          iconSize={20}
-          onPress={onExit}
-          size={44}
-          variant="overlay"
-        />
+        <View style={styles.drivingTopControls}>
+          <NoxaIconButton
+            accessibilityLabel="End route navigation"
+            icon="close"
+            iconSize={20}
+            onPress={onExit}
+            size={48}
+            variant="overlay"
+          />
+          <DrivingVoiceButton voice={voice} />
+        </View>
       </View>
 
       <View pointerEvents="box-none"
@@ -828,6 +850,7 @@ function DriveTogetherNavigationChrome({
   onRecenter,
   onOpenPanel,
   gpsUnavailable,
+  voice,
   onBottomHeightChange,
 }: {
   navigation: DriveTogetherNavigationOverlay;
@@ -838,6 +861,7 @@ function DriveTogetherNavigationChrome({
   onRecenter: () => void;
   onOpenPanel: () => void;
   gpsUnavailable: boolean;
+  voice: NavigationVoiceControl;
   onBottomHeightChange: (height: number) => void;
 }) {
   const arrived = !gpsUnavailable && navigation.status === "arrived";
@@ -859,25 +883,28 @@ function DriveTogetherNavigationChrome({
         <DrivingGuidance instruction={instruction} distance={instructionDistance}
           modifier={waiting ? null : navigation.nextManeuverModifier} arrived={arrived} />
 
-        {panelVisible && !following ? (
-          <NoxaIconButton
-            accessibilityLabel="Recenter Drive Together navigation"
-            icon="locate"
-            iconSize={20}
-            onPress={onRecenter}
-            size={44}
-            variant="overlay"
-          />
-        ) : (
-          <NoxaIconButton
-            accessibilityLabel="Open Drive Together"
-            icon="people-outline"
-            iconSize={20}
-            onPress={onOpenPanel}
-            size={44}
-            variant="overlay"
-          />
-        )}
+        <View style={styles.drivingTopControls}>
+          {panelVisible && !following ? (
+            <NoxaIconButton
+              accessibilityLabel="Recenter Drive Together navigation"
+              icon="locate"
+              iconSize={20}
+              onPress={onRecenter}
+              size={48}
+              variant="overlay"
+            />
+          ) : (
+            <NoxaIconButton
+              accessibilityLabel="Open Drive Together"
+              icon="people-outline"
+              iconSize={20}
+              onPress={onOpenPanel}
+              size={48}
+              variant="overlay"
+            />
+          )}
+          <DrivingVoiceButton voice={voice} />
+        </View>
       </View>
 
       {!panelVisible ? (
@@ -1173,6 +1200,30 @@ export default function LiveMapScreen() {
   );
   const routeArrived = !!preparedEventRoute && !!eventRouteProjection && !!navigationLocation && !!selectedEvent
     && isConfirmedNavigationArrival(preparedEventRoute, eventRouteProjection, navigationLocation, selectedEvent, ROUTE_ARRIVAL_METERS);
+
+  const voice = useNavigationVoice(driveTogetherNavigation ? {
+    sessionKey: "group:" + driveTogetherNavigation.voiceSessionKey,
+    available: isAppForeground && isMapFocused && Boolean(navigationLocation) && driveTogetherNavigation.voiceAvailable,
+    arrived: driveTogetherNavigation.status === "arrived",
+    maneuver: driveTogetherNavigation.voiceManeuverKey && driveTogetherNavigation.nextInstruction
+      && driveTogetherNavigation.distanceToNextManeuverMeters !== null ? {
+        key: driveTogetherNavigation.voiceManeuverKey,
+        instruction: driveTogetherNavigation.nextInstruction,
+        distanceMeters: driveTogetherNavigation.distanceToNextManeuverMeters,
+      } : null,
+  } : {
+    sessionKey: isRouteFocusMode && selectedEvent ? "solo:" + selectedEvent.id : null,
+    available: isAppForeground && isMapFocused && isRouteFocusMode && routeStatus === "ready"
+      && Boolean(navigationLocation) && Boolean(eventRouteProjection)
+      && (eventRouteProjection?.distanceFromRouteMeters ?? Infinity) <= QUICK_DRIVE_REROUTE_METERS,
+    arrived: routeArrived,
+    maneuver: routeNextManeuver ? {
+      key: [routeNextManeuver.maneuver.latitude, routeNextManeuver.maneuver.longitude,
+        routeNextManeuver.maneuver.type, routeNextManeuver.maneuver.instruction].join(":"),
+      instruction: routeNextManeuver.maneuver.instruction,
+      distanceMeters: routeNextManeuver.distanceMeters,
+    } : null,
+  });
 
   const initialRegion = useMemo(() => pointRegion(THESSALONIKI), []);
 
@@ -3505,6 +3556,7 @@ export default function LiveMapScreen() {
             bottomInset={insets.bottom}
             following={isDriveTogetherFollowing}
             navigation={driveTogetherNavigation}
+            voice={voice}
             gpsUnavailable={!navigationLocation}
             onOpenPanel={() => setDriveTogetherOpen(true)}
             onBottomHeightChange={setDrivingBottomHeight}
@@ -3519,6 +3571,7 @@ export default function LiveMapScreen() {
             arrived={routeArrived}
             bottomInset={insets.bottom}
             event={selectedEvent}
+            voice={voice}
             gpsUnavailable={!navigationLocation}
             routeUnavailable={!route}
             routeUpdating={routeStatus === "rerouting"}
@@ -4081,6 +4134,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   drivingRecenterRow: { alignSelf: "flex-end" },
+  drivingTopControls: { alignItems: "center", gap: spacing.sm },
   routeFocusMetrics: {
     alignSelf: "stretch",
     minWidth: 0,
