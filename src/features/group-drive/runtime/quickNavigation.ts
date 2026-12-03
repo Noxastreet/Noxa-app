@@ -7,6 +7,8 @@ import {
   distanceToPreparedRouteEndMeters,
   geodesicDistanceMeters,
   isConfirmedNavigationArrival,
+  isReliableNavigationFix,
+  type NavigationFix,
   prepareDriveRoute,
   projectDriveLocation,
   type PreparedDriveRoute,
@@ -38,6 +40,7 @@ export type QuickNavigationProjection = {
 export type QuickRerouteState = {
   offRouteConfirmations: number;
   lastRerouteAtMs: number;
+  lastFixTimestamp?: number;
 };
 
 export function emptyQuickRerouteState(): QuickRerouteState {
@@ -124,8 +127,17 @@ export function updateQuickRerouteState(
   current: QuickRerouteState,
   distanceFromRouteMeters: number,
   nowMs: number,
+  fix?: NavigationFix,
 ) {
-  const offRoute = distanceFromRouteMeters > QUICK_DRIVE_REROUTE_METERS;
+  if (fix && !isReliableNavigationFix(fix, nowMs)) {
+    return { state: { ...current, offRouteConfirmations: 0 }, shouldReroute: false };
+  }
+  if (fix?.timestamp !== undefined && current.lastFixTimestamp !== undefined
+      && fix.timestamp <= current.lastFixTimestamp) {
+    return { state: current, shouldReroute: false };
+  }
+  const offRoute = Number.isFinite(distanceFromRouteMeters)
+    && distanceFromRouteMeters > QUICK_DRIVE_REROUTE_METERS + (fix?.accuracy ?? 0);
   const offRouteConfirmations = offRoute
     ? current.offRouteConfirmations + 1
     : 0;
@@ -139,6 +151,7 @@ export function updateQuickRerouteState(
     state: {
       offRouteConfirmations: shouldReroute ? 0 : offRouteConfirmations,
       lastRerouteAtMs: shouldReroute ? nowMs : current.lastRerouteAtMs,
+      lastFixTimestamp: fix?.timestamp ?? current.lastFixTimestamp,
     } satisfies QuickRerouteState,
     shouldReroute,
   };
