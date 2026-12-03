@@ -55,6 +55,8 @@ import {
 import {
   prepareDriveRoute,
   projectDriveLocation,
+  isReliableNavigationFix,
+  isConfirmedNavigationArrival,
   type PreparedDriveRoute,
 } from "@/src/features/group-drive/runtime/routeProgress";
 import {
@@ -944,6 +946,7 @@ export default function LiveMapScreen() {
   );
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [routeStatus, setRouteStatus] = useState<RouteStatus>("idle");
+  const [navigationClock, setNavigationClock] = useState(Date.now());
   const [routeMessage, setRouteMessage] = useState<string | null>(null);
   const [isRouteFollowing, setIsRouteFollowing] = useState(false);
   const [isCameraAwayFromUser, setIsCameraAwayFromUser] = useState(false);
@@ -1052,30 +1055,43 @@ export default function LiveMapScreen() {
       .join("|");
   }, [activeDrivers, driverLocation]);
 
+  // Age the navigation fix independently of native camera/puck visibility.
+  const navigationActive = isRouteMode || Boolean(driveTogetherNavigation);
+  useEffect(() => {
+    if (!navigationActive || !isAppForeground) return;
+    setNavigationClock(Date.now());
+    const interval = setInterval(() => setNavigationClock(Date.now()), 5_000);
+    return () => clearInterval(interval);
+  }, [navigationActive, isAppForeground]);
+  const navigationLocation = !permissionDenied && !locationError
+    && isReliableNavigationFix(driverLocation, Math.max(navigationClock, Date.now()))
+    ? driverLocation : null;
+
   const preparedEventRoute = useMemo(
     () => prepareEventRoute(route),
     [route],
   );
   const eventRouteProjection = useMemo(
     () =>
-      preparedEventRoute && driverLocation
+      preparedEventRoute && navigationLocation
         ? projectDriveLocation(
             preparedEventRoute,
-            driverLocation.latitude,
-            driverLocation.longitude,
+            navigationLocation.latitude,
+            navigationLocation.longitude,
           )
         : null,
-    [driverLocation, preparedEventRoute],
+    [navigationLocation, preparedEventRoute],
   );
-  const routeRemainingDistanceMeters =
-    eventRouteProjection?.remainingMeters ?? route?.distanceMeters ?? null;
+  const routeRemainingDistanceMeters = eventRouteProjection && navigationLocation && selectedEvent
+    ? Math.max(eventRouteProjection.remainingMeters, distanceBetweenMeters(navigationLocation, selectedEvent))
+    : isRouteFocusMode ? null : route?.distanceMeters ?? null;
   const routeRemainingDurationSeconds =
     route && eventRouteProjection
-      ? Math.max(
+      ? eventRouteProjection.distanceFromRouteMeters > 65 ? null : Math.max(
           0,
           route.durationSeconds * (1 - eventRouteProjection.progressFraction),
         )
-      : route?.durationSeconds ?? null;
+      : isRouteFocusMode ? null : route?.durationSeconds ?? null;
 
   useEffect(() => {
     const currentActivityId = eventRouteLiveActivityIdRef.current;
@@ -1124,13 +1140,8 @@ export default function LiveMapScreen() {
       ),
     [eventRouteProjection?.progressFraction, preparedEventRoute, route],
   );
-  const routeEndpoint = route?.coordinates[route.coordinates.length - 1];
-  const routeArrived =
-    routeRemainingDistanceMeters !== null
-    && routeRemainingDistanceMeters <= ROUTE_ARRIVAL_METERS
-    && !!driverLocation && !!routeEndpoint
-    && distanceBetweenMeters(driverLocation, routeEndpoint) <= ROUTE_ARRIVAL_METERS
-    && (driverLocation.accuracy == null || driverLocation.accuracy <= ROUTE_ARRIVAL_METERS);
+  const routeArrived = !!preparedEventRoute && !!eventRouteProjection && !!navigationLocation && !!selectedEvent
+    && isConfirmedNavigationArrival(preparedEventRoute, eventRouteProjection, navigationLocation, selectedEvent, ROUTE_ARRIVAL_METERS);
 
   const initialRegion = useMemo(() => pointRegion(THESSALONIKI), []);
 
@@ -3438,7 +3449,7 @@ export default function LiveMapScreen() {
             bottomInset={insets.bottom}
             following={isDriveTogetherFollowing}
             navigation={driveTogetherNavigation}
-            gpsUnavailable={!driverLocation || permissionDenied || Boolean(locationError)}
+            gpsUnavailable={!navigationLocation}
             onOpenPanel={() => setDriveTogetherOpen(true)}
             onRecenter={recenterDriveTogether}
             panelVisible={driveTogetherPanelVisible}
@@ -3451,7 +3462,7 @@ export default function LiveMapScreen() {
             arrived={routeArrived}
             bottomInset={insets.bottom}
             event={selectedEvent}
-            gpsUnavailable={!driverLocation || permissionDenied || Boolean(locationError)}
+            gpsUnavailable={!navigationLocation}
             routeUnavailable={!route}
             following={isRouteFollowing}
             nextManeuver={routeNextManeuver}
@@ -3470,7 +3481,7 @@ export default function LiveMapScreen() {
         initialDestination={driveTogetherInitialDestination}
         eventDestinations={driveTogetherEventDestinations}
         bottomOffset={driveTogetherPanelVisible ? 0 : eventCardBottom + spacing.sm}
-        currentLocation={driverLocation}
+        currentLocation={navigationLocation}
         following={isDriveTogetherFollowing}
         invitationId={normalizedDriveInvitationId ?? null}
         onBeginMapPick={beginDriveTogetherMapPick}
