@@ -2679,7 +2679,7 @@ export default function LiveMapScreen() {
       return;
     }
 
-    mapRef.current?.animateToRegion(pointRegion(point), 250);
+    // The native follow camera performs the transition; do not race it with setCamera.
     setIsCameraAwayFromUser(false);
     setIsRouteFocusMode(true);
     setIsRouteFollowing(true);
@@ -2696,7 +2696,6 @@ export default function LiveMapScreen() {
     const point = driverLocationRef.current;
     if (!point || !hasValidLatLng(point.latitude, point.longitude)) return;
     setIsCameraAwayFromUser(false);
-    mapRef.current?.animateToRegion(pointRegion(point), 220);
     setIsRouteFollowing(true);
   }, []);
 
@@ -2704,7 +2703,6 @@ export default function LiveMapScreen() {
     const point = driverLocationRef.current;
     if (!point || !hasValidLatLng(point.latitude, point.longitude)) return;
     setIsCameraAwayFromUser(false);
-    mapRef.current?.animateToRegion(pointRegion(point), 220);
     setIsDriveTogetherFollowing(true);
   }, []);
 
@@ -2930,6 +2928,7 @@ export default function LiveMapScreen() {
     setVisibilityMenuOpen(false);
     setSelectedEvent(null);
     setSelectedDriverId(driverId);
+    setIsCameraAwayFromUser(true);
 
     const driver = mapboxDrivers.find((candidate) => candidate.user_id === driverId);
     if (driver) {
