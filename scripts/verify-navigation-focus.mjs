@@ -54,7 +54,7 @@ assert(
   /function RouteFocusOverlay/.test(home)
     && /routeFocusTop/.test(home)
     && /routeFocusBottom/.test(home)
-    && /ETA /.test(home)
+    && /drivingMetricLabel}>ETA<\/Text>/.test(home)
     && /Resume route following/.test(home),
   'Navigation Focus Mode must move guidance and trip metrics to compact map-edge overlays.',
 );
@@ -77,6 +77,32 @@ assert(
     && /accessibilityLabel="Quick Connect"/.test(profile)
     && /pathname: '\/quick-connect'/.test(profile),
   'Quick Connect must be a global social action, not Crew-specific chrome.',
+);
+
+const groupLayer = fs.readFileSync('src/features/group-drive/DriveTogetherMapLayer.tsx', 'utf8');
+assert(
+  (home.match(/<MapboxLiveMapCompat\b/g) ?? []).length === 1
+    && (home.match(/<DrivingGuidance\b/g) ?? []).length === 2
+    && (home.match(/<DrivingTripMetrics\b/g) ?? []).length === 2,
+  'Solo and shared guidance must reuse one Home Map and one shared guidance/metrics UI.',
+);
+assert(
+  /title=\{following \? "Following" : "Start navigation"\}/.test(home)
+    && /\[hideRootTabs, navigation\]/.test(home)
+    && /if \(enteringDrive\)[\s\S]{0,450}else \{[\s\S]{0,240}return;/.test(home),
+  'An explicit route start activates guidance; live progress must not reset tab or route state.',
+);
+assert(
+  /gpsUnavailable \? "Waiting for GPS"/.test(home)
+    && /meters === null \? "—" : formatDistance\(meters\)/.test(home)
+    && /seconds === null \? "—" : formatDuration\(seconds\)/.test(home),
+  'Driving UI must remain truthful when GPS, distance, or ETA is unavailable.',
+);
+assert(
+  /compactActiveRoomRef\.current === roomId/.test(groupLayer)
+    && /compactActiveRoomRef\.current = roomId;[\s\S]{0,100}setPanelOpen\(false\)/.test(groupLayer)
+    && /distanceLabel: stale \? 'No signal'/.test(groupLayer),
+  'An active shared drive opens the full map once and labels stale participants honestly.',
 );
 
 if (!process.exitCode) {
