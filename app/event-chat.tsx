@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -6,7 +7,6 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -203,14 +203,14 @@ export default function EventChatScreen() {
         style={styles.flex}
       >
         <View style={styles.header}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Go back"
             accessibilityRole="button"
             onPress={() => router.back()}
-            style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+            style={[styles.headerButton]}
           >
             <Ionicons name="chevron-back" size={21} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
           <View style={styles.headerCopy}>
             <View style={styles.titleRow}>
               <Text numberOfLines={1} style={styles.headerTitle}>EVENT CHAT</Text>
@@ -243,14 +243,14 @@ export default function EventChatScreen() {
               {event?.title ?? "NOXA event"} · {participantCount} participants
             </Text>
           </View>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Refresh chat"
             accessibilityRole="button"
             onPress={() => void loadMessages()}
-            style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+            style={[styles.headerButton]}
           >
             <Ionicons name="refresh" size={18} color={colors.textMuted} />
-          </Pressable>
+          </NoxaMotionPressable>
         </View>
 
         {loading ? (
@@ -281,13 +281,13 @@ export default function EventChatScreen() {
                   <Text style={styles.pinnedLabel}>PINNED · EVENT ORGANIZER</Text>
                   <Text numberOfLines={3} style={styles.pinnedText}>{event.description}</Text>
                 </View>
-                <Pressable accessibilityRole="button" style={styles.noticeClose}
+                <NoxaMotionPressable accessibilityRole="button" style={styles.noticeClose}
                   accessibilityLabel="Hide pinned note"
                   onPress={() => setPinnedVisible(false)}
                   hitSlop={8}
                 >
                   <Ionicons name="close" size={17} color={colors.textQuiet} />
-                </Pressable>
+                </NoxaMotionPressable>
               </View>
             ) : null}
 
@@ -354,15 +354,14 @@ export default function EventChatScreen() {
                 selectionColor={colors.primary}
                 style={styles.input}
               />
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityLabel="Send message"
                 accessibilityRole="button"
                 disabled={!draft.trim() || sending}
                 onPress={() => void sendMessage()}
-                style={({ pressed }) => [
+                style={[
                   styles.sendButton,
                   Boolean(draft.trim()) && styles.sendButtonActive,
-                  pressed && styles.pressed,
                   sending && styles.disabled,
                 ]}
               >
@@ -375,7 +374,7 @@ export default function EventChatScreen() {
                     color={draft.trim() ? colors.text : colors.textQuiet}
                   />
                 )}
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
           </>
         )}
