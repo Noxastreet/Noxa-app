@@ -138,4 +138,33 @@ for (const path of ['app/(tabs)/garage.tsx', 'app/(tabs)/profile.tsx']) {
   assert(/NoxaDetailReveal/.test(source) && !/new Animated.Value|useEntryAnimation/.test(source), 'Root identity/garage content must use the shared Reduce Motion reveal.');
 }
 assert(/PanResponder.create/.test(driverCard) && /cancelAnimation/.test(driverCard) && /useFocusEffect/.test(driverCard) && /navigationPending.current/.test(driverCard), 'Driver card gestures and navigation must recover safely across interruption/focus.');
+const motionPressable = read('src/components/ui/NoxaMotionPressable.tsx');
+assert(
+  /Animated\.createAnimatedComponent\(Pressable\)/.test(motionPressable)
+    && /withSpring\(0\.985, animations\.spring\.press\)/.test(motionPressable)
+    && /useReducedMotion/.test(motionPressable)
+    && /cancelAnimation\(scale\)/.test(motionPressable)
+    && /baseOpacity \* opacity\.value/.test(motionPressable)
+    && /onPressIn\?\.\(event\)/.test(motionPressable)
+    && /onPressOut\?\.\(event\)/.test(motionPressable)
+    && !/setTimeout|requestAnimationFrame/.test(motionPressable),
+  'Plain motion controls must use shared spring feedback without layout wrappers or delaying user actions.',
+);
+for (const path of [
+  'app/(tabs)/garage.tsx', 'app/(tabs)/profile.tsx', 'app/settings.tsx',
+  'src/components/auth/NoxaAuthScreen.tsx', 'src/components/auth/NoxaAuthField.tsx',
+  'src/features/crews-events/CanonicalCrewsScreen.tsx',
+  'src/features/crews-events/CanonicalCrewDetailScreen.tsx',
+  'src/features/crews-events/CanonicalEventDetailScreen.tsx',
+  'src/features/onboarding/NoxaFirstJourney.tsx',
+  'src/features/group-drive/DriveTogetherMapLayer.tsx',
+]) {
+  const source = read(path);
+  assert(/<NoxaMotionPressable\b/.test(source) && !/<Pressable\b|<TouchableOpacity\b/.test(source),
+    path + ' must use shared motion for its ordinary controls.');
+}
+assert(/<NoxaDetailReveal key=\{activeTab\}/.test(read('src/features/crews-events/CanonicalCrewDetailScreen.tsx')), 'Crew subsections must reveal on selection rather than flash.');
+for (const path of ['src/features/crews-events/CanonicalCrewsScreen.tsx', 'src/features/crews-events/CanonicalEventsScreen.tsx']) {
+  assert(/<NoxaDetailReveal key=/.test(read(path)), path + ' must reveal semantic feed states rather than animate each refresh.');
+}
 await import('./test-sheet-motion-interruption.mjs');
