@@ -120,6 +120,25 @@ assert(
   'Trip metrics must stay full width and single line; map ornaments must clear measured bottom controls.',
 );
 
+const voiceHook = fs.readFileSync('src/features/group-drive/runtime/useNavigationVoice.ts', 'utf8');
+assert(
+  (home.match(/<DrivingVoiceButton voice=\{voice\}/g) ?? []).length === 2
+    && (home.match(/const voice = useNavigationVoice\(/g) ?? []).length === 1
+    && /icon=\{voice\.enabled \? "volume-high" : "volume-mute"\}/.test(home)
+    && /accessibilityLabel=\{voice\.enabled \? "Mute navigation voice" : "Unmute navigation voice"\}/.test(home),
+  'Both driving overlays must share one accessible native voice toggle.',
+);
+assert(
+  /Speech\.stop\(\)/.test(voiceHook)
+    && /Speech\.speak\(prompt\.text/.test(voiceHook)
+    && /ticket !== generation\.current/.test(voiceHook)
+    && /Storage\.getItem\(PREFERENCE_KEY\)/.test(voiceHook)
+    && /Storage\.setItem\(PREFERENCE_KEY, String\(next\)\)/.test(voiceHook)
+    && /isAppForeground && isMapFocused/.test(home)
+    && /voiceAvailable: Boolean/.test(groupLayer),
+  'Speech must stop on mute/invalid guidance and preserve a local preference; no stale speech after context change.',
+);
+
 if (!process.exitCode) {
   console.log('Navigation focus and live progress contract passed.');
 }
