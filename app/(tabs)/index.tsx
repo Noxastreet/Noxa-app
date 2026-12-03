@@ -1,3 +1,4 @@
+import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -1990,12 +1991,13 @@ export default function LiveMapScreen() {
           return lifecycle === "scheduled" || lifecycle === "live";
         });
 
-      eventsRef.current = rows;
+      const stableRows = retainEqualSnapshot(eventsRef.current, rows, equalScalarRows);
+      eventsRef.current = stableRows;
       if (isMountedRef.current) {
-        setEvents(rows);
+        setEvents(stableRows);
         setEventsRequestState("ready");
       }
-      return rows;
+      return stableRows;
     } catch (error) {
       logMapDataFailure("events", error);
       if (isMountedRef.current) setEventsRequestState("error");
@@ -2011,7 +2013,8 @@ export default function LiveMapScreen() {
     activeDriversRefreshInFlightRef.current = true;
     const requestId = activeDriversRequestIdRef.current + 1;
     activeDriversRequestIdRef.current = requestId;
-    if (isMountedRef.current) setActiveDriversRequestState("loading");
+    // A background reconciliation must not flash the initial loading state.
+    if (isMountedRef.current) setActiveDriversRequestState(current => current === "ready" ? current : "loading");
 
     try {
       const { data: sessionData, error: sessionError } =
@@ -2120,8 +2123,14 @@ export default function LiveMapScreen() {
           : driver;
       });
 
-      activeDriversRef.current = mergedDrivers;
-      setActiveDrivers(mergedDrivers);
+      const stableDrivers = retainEqualSnapshot(activeDriversRef.current, mergedDrivers, (a, b) => {
+        const { profile: aProfile, ...aPresence } = a;
+        const { profile: bProfile, ...bPresence } = b;
+        return equalScalarRows(aPresence, bPresence)
+          && (aProfile === bProfile || (aProfile !== null && bProfile !== null && equalScalarRows(aProfile, bProfile)));
+      });
+      activeDriversRef.current = stableDrivers;
+      setActiveDrivers(stableDrivers);
       setActiveDriversRequestState("ready");
     } catch (error) {
       logMapDataFailure("drivers", error);
