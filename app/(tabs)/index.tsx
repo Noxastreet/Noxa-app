@@ -59,6 +59,7 @@ import {
   isConfirmedNavigationArrival,
   type PreparedDriveRoute,
 } from "@/src/features/group-drive/runtime/routeProgress";
+import { emptyQuickRerouteState, updateQuickRerouteState, QUICK_DRIVE_REROUTE_METERS } from "@/src/features/group-drive/runtime/quickNavigation";
 import {
   endNoxaNavigationLiveActivity,
   endOrphanedNoxaRouteLiveActivities,
@@ -165,7 +166,7 @@ type RouteResult = {
   durationSeconds: number;
   maneuvers?: RouteManeuver[];
 };
-type RouteStatus = "idle" | "loading" | "ready" | "error";
+type RouteStatus = "idle" | "loading" | "ready" | "rerouting" | "error";
 type MapDataRequestState = "loading" | "ready" | "error";
 
 type MapCameraOwner =
@@ -746,6 +747,8 @@ function RouteFocusOverlay({
   onExit,
   gpsUnavailable,
   routeUnavailable,
+  routeUpdating,
+  routeOffCourse,
 }: {
   event: EventMarkerRow;
   remainingDistanceMeters: number | null;
@@ -761,9 +764,11 @@ function RouteFocusOverlay({
   onExit: () => void;
   gpsUnavailable: boolean;
   routeUnavailable: boolean;
+  routeUpdating: boolean;
+  routeOffCourse: boolean;
 }) {
-  const unavailable = gpsUnavailable || routeUnavailable;
-  const instruction = gpsUnavailable ? "Waiting for GPS" : routeUnavailable ? "Route unavailable" : arrived
+  const unavailable = gpsUnavailable || routeUnavailable || routeUpdating || routeOffCourse;
+  const instruction = gpsUnavailable ? "Waiting for GPS" : routeUpdating ? "Recalculating route" : routeUnavailable ? "Route unavailable" : routeOffCourse ? "Off route" : arrived
     ? "You have arrived"
     : nextManeuver?.maneuver.instruction || `Continue to ${event.title}`;
   const instructionDistance = unavailable ? null : arrived
@@ -951,6 +956,7 @@ export default function LiveMapScreen() {
   const [isRouteFollowing, setIsRouteFollowing] = useState(false);
   const [isCameraAwayFromUser, setIsCameraAwayFromUser] = useState(false);
   const routeRequestKeyRef = useRef<string | null>(null);
+  const soloRerouteRef = useRef(emptyQuickRerouteState());
   const routeRequestIdRef = useRef(0);
   const routeAbortControllerRef = useRef<AbortController | null>(null);
   const eventRouteLiveActivityIdRef = useRef<string | null>(null);
@@ -2457,9 +2463,10 @@ export default function LiveMapScreen() {
     setRouteMessage(null);
     setRouteStatus(isRouteMode && focusEventId ? "loading" : "idle");
     routeRequestKeyRef.current = null;
+    soloRerouteRef.current = emptyQuickRerouteState();
   }, [focusEventId, isRouteMode]);
 
-  const requestRoute = useCallback(async (retry = false) => {
+  const requestRoute = useCallback(async (retry = false, rerouting = false) => {
     if (!isRouteMode || !focusEventId || !selectedEvent) return;
     if (selectedEvent.id !== focusEventId) return;
     if (!hasValidCoordinates(selectedEvent)) {
@@ -2469,7 +2476,8 @@ export default function LiveMapScreen() {
       return;
     }
     const origin = driverLocationRef.current;
-    if (!origin || !hasValidLatLng(origin.latitude, origin.longitude)) {
+    if (!isReliableNavigationFix(origin)) {
+      if (rerouting) return;
       setRoute(null);
       setRouteStatus("error");
       setRouteMessage(
@@ -2482,6 +2490,7 @@ export default function LiveMapScreen() {
 
     const requestKey = `${focusEventId}:` +
       `${selectedEvent.latitude.toFixed(5)},${selectedEvent.longitude.toFixed(5)}`;
+    if (rerouting && routeAbortControllerRef.current) return;
     if (!retry && routeRequestKeyRef.current === requestKey) return;
 
     const requestId = routeRequestIdRef.current + 1;
@@ -2490,9 +2499,11 @@ export default function LiveMapScreen() {
     routeAbortControllerRef.current?.abort();
     const controller = new AbortController();
     routeAbortControllerRef.current = controller;
-    setIsRouteFollowing(false);
-    setRoute(null);
-    setRouteStatus("loading");
+    if (!rerouting) {
+      setIsRouteFollowing(false);
+      setRoute(null);
+    }
+    setRouteStatus(rerouting ? "rerouting" : "loading");
     setRouteMessage(null);
 
     let nextRoute: RouteResult | null = null;
@@ -2553,8 +2564,8 @@ export default function LiveMapScreen() {
         data.coordinates.every((point) =>
           hasValidLatLng(point.latitude, point.longitude),
         ) &&
-        Number.isFinite(data.distanceMeters) &&
-        Number.isFinite(data.durationSeconds)
+        Number.isFinite(data.distanceMeters) && data.distanceMeters > 0 &&
+        Number.isFinite(data.durationSeconds) && data.durationSeconds >= 0
       ) {
         nextRoute = data;
       } else {
@@ -2593,12 +2604,19 @@ export default function LiveMapScreen() {
       ) {
         return;
       }
+      if (rerouting && !nextRoute) {
+        // Keep the previous road geometry; do not jump to overview on failure.
+        setRouteStatus("ready");
+        setRouteMessage(nextMessage);
+        return;
+      }
       setRoute(nextRoute);
       setRouteStatus(nextRoute ? "ready" : "error");
       setRouteMessage(nextRoute ? null : nextMessage);
-      if (nextRoute) {
+      if (nextRoute && !rerouting) {
         const readyRoute = nextRoute;
-        requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (routeRequestIdRef.current !== requestId || !isMountedRef.current) return;
           fitRouteToMap(
             readyRoute.coordinates,
             {
@@ -2606,8 +2624,8 @@ export default function LiveMapScreen() {
               longitude: selectedEvent.longitude,
             },
             origin,
-          ),
-        );
+          );
+        });
       }
     }
   }, [
@@ -2619,8 +2637,20 @@ export default function LiveMapScreen() {
   ]);
 
   useEffect(() => {
-    void requestRoute();
-  }, [driverLocation, requestRoute]);
+    if (navigationLocation) void requestRoute();
+  }, [navigationLocation, requestRoute]);
+
+  useEffect(() => {
+    if (!isRouteFocusMode || !navigationLocation || !eventRouteProjection || routeArrived) {
+      soloRerouteRef.current = { ...soloRerouteRef.current, offRouteConfirmations: 0 };
+      return;
+    }
+    if (routeStatus !== "ready" || routeAbortControllerRef.current || !isAppForeground) return;
+    const result = updateQuickRerouteState(soloRerouteRef.current,
+      eventRouteProjection.distanceFromRouteMeters, Date.now(), navigationLocation);
+    soloRerouteRef.current = result.state;
+    if (result.shouldReroute) void requestRoute(true, true);
+  }, [isRouteFocusMode, navigationLocation, eventRouteProjection, routeArrived, routeStatus, isAppForeground, requestRoute]);
 
   useEffect(() => {
     return () => {
@@ -2725,8 +2755,7 @@ export default function LiveMapScreen() {
       !isRouteMode ||
       routeStatus !== "ready" ||
       !route ||
-      !point ||
-      !hasValidLatLng(point.latitude, point.longitude)
+      !isReliableNavigationFix(point)
     ) {
       return;
     }
@@ -3413,7 +3442,7 @@ export default function LiveMapScreen() {
             message={routeMessage}
             bottomOffset={routeCardBottom}
             following={isRouteFollowing}
-            canFollow={routeStatus === "ready" && Boolean(driverLocation)}
+            canFollow={routeStatus === "ready" && Boolean(navigationLocation)}
             onClose={closeRouteMode}
             onFollowToggle={toggleRouteFollow}
             onRetry={retryRoute}
@@ -3464,6 +3493,8 @@ export default function LiveMapScreen() {
             event={selectedEvent}
             gpsUnavailable={!navigationLocation}
             routeUnavailable={!route}
+            routeUpdating={routeStatus === "rerouting"}
+            routeOffCourse={(eventRouteProjection?.distanceFromRouteMeters ?? 0) > QUICK_DRIVE_REROUTE_METERS}
             following={isRouteFollowing}
             nextManeuver={routeNextManeuver}
             onExit={closeRouteMode}
