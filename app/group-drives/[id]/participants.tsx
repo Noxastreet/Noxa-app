@@ -1,7 +1,8 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { NoxaAvatar, NoxaEmptyState, NoxaLoadingState } from '@/src/components/ui';
@@ -184,19 +185,18 @@ export default function ActiveDriveParticipantsScreen() {
                     <Ionicons name="key-outline" size={15} color={colors.textMuted} />
                   </View>
                 ) : canRemove ? (
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityLabel={`Remove ${name} from Group Drive`}
                     accessibilityRole="button"
                     disabled={Boolean(removingUserId)}
                     onPress={() => confirmRemove(participant)}
-                    style={({ pressed }) => [
+                    style={[
                       styles.removeButton,
-                      pressed && styles.pressed,
                       removingUserId && !isRemoving && styles.disabled,
                     ]}
                   >
                     <Text style={styles.removeText}>{isRemoving ? 'Removing…' : 'Remove'}</Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 ) : null}
               </View>
             );
