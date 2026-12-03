@@ -57,6 +57,8 @@ import {
   projectDriveLocation,
   isReliableNavigationFix,
   isConfirmedNavigationArrival,
+  projectContinuousNavigationLocation,
+  type NavigationProjectionHistory,
   type PreparedDriveRoute,
 } from "@/src/features/group-drive/runtime/routeProgress";
 import { emptyQuickRerouteState, updateQuickRerouteState, QUICK_DRIVE_REROUTE_METERS } from "@/src/features/group-drive/runtime/quickNavigation";
@@ -968,6 +970,7 @@ export default function LiveMapScreen() {
   const [isCameraAwayFromUser, setIsCameraAwayFromUser] = useState(false);
   const routeRequestKeyRef = useRef<string | null>(null);
   const soloRerouteRef = useRef(emptyQuickRerouteState());
+  const soloProjectionHistoryRef = useRef<NavigationProjectionHistory | null>(null);
   const routeRequestIdRef = useRef(0);
   const routeAbortControllerRef = useRef<AbortController | null>(null);
   const eventRouteLiveActivityIdRef = useRef<string | null>(null);
@@ -1091,14 +1094,25 @@ export default function LiveMapScreen() {
   const eventRouteProjection = useMemo(
     () =>
       preparedEventRoute && navigationLocation
-        ? projectDriveLocation(
-            preparedEventRoute,
-            navigationLocation.latitude,
-            navigationLocation.longitude,
+        ? projectContinuousNavigationLocation(
+            preparedEventRoute, navigationLocation, soloProjectionHistoryRef.current,
           )
         : null,
     [navigationLocation, preparedEventRoute],
   );
+  useEffect(() => {
+    if (!preparedEventRoute || !navigationLocation) {
+      soloProjectionHistoryRef.current = null;
+      return;
+    }
+    if (eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= 45) {
+      soloProjectionHistoryRef.current = {
+        route: preparedEventRoute, fix: navigationLocation,
+        progressFraction: eventRouteProjection.progressFraction,
+        distanceFromRouteMeters: eventRouteProjection.distanceFromRouteMeters,
+      };
+    }
+  }, [preparedEventRoute, navigationLocation, eventRouteProjection]);
   const routeRemainingDistanceMeters = eventRouteProjection && navigationLocation && selectedEvent
     ? Math.max(eventRouteProjection.remainingMeters, distanceBetweenMeters(navigationLocation, selectedEvent))
     : isRouteFocusMode ? null : route?.distanceMeters ?? null;
