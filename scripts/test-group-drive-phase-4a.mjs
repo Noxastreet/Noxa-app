@@ -69,13 +69,37 @@ assert.ok(
 const physicallyAtDestination = quickNavigation.projectQuickNavigation(
   route,
   [],
-  { latitude: 0, longitude: 0.02, heading: null },
+  { latitude: 0, longitude: 0.02, heading: null, accuracy: 5, timestamp: Date.now() },
 );
 assert.equal(
   physicallyAtDestination.arrived,
   true,
   'arrival is allowed when the device is physically at the route destination',
 );
+
+const accurateFix = { latitude: 0, longitude: 0.02, heading: null, accuracy: 5, timestamp: Date.now() };
+for (const fix of [
+  { ...accurateFix, accuracy: 150 },
+  { ...accurateFix, accuracy: null },
+  { ...accurateFix, timestamp: Date.now() - 60_000 },
+  { ...accurateFix, timestamp: Date.now() + 60_000 },
+]) {
+  assert.equal(quickNavigation.projectQuickNavigation(route, [], fix).arrived, false,
+    'Uncertain, stale or future GPS must never confirm arrival');
+}
+const offsetTarget = { latitude: 0.002, longitude: 0.02 };
+const offsetProjection = quickNavigation.projectQuickNavigation(route, [], accurateFix, offsetTarget);
+assert.equal(offsetProjection.arrived, false, 'Snapped route endpoint must not substitute for actual destination');
+assert.ok(offsetProjection.remainingDistanceMeters > 200);
+const loopRoute = routeProgress.prepareDriveRoute({
+  type: 'LineString', coordinates: [[0, 0], [0.01, 0], [0.01, 0.01], [0, 0]],
+}, 3_500);
+assert.equal(quickNavigation.projectQuickNavigation(loopRoute, [], {
+  ...accurateFix, latitude: 0, longitude: 0,
+}).arrived, false, 'A loop that starts at its destination must not complete immediately');
+assert.equal(routeProgress.isReliableNavigationFix(accurateFix), true);
+assert.equal(routeProgress.isReliableNavigationFix({ ...accurateFix, accuracy: 101 }), false);
+assert.equal(routeProgress.isReliableNavigationFix({ ...accurateFix, latitude: 91 }), false);
 
 const row = (id, userId, longitude, latitude, updatedAt, status = 'moving') => ({
   id,
@@ -233,4 +257,4 @@ assert.deepEqual(window.visibleUserIds, ['user-1', 'user-2', 'user-7']);
 assert.equal(window.hiddenCount, 4);
 assert.equal(window.currentUserReserved, true);
 
-console.log('Group Drive Phase 4A route progress/stack smoke: PASS (48 checks)');
+console.log('Group Drive Phase 4A route progress/stack smoke: PASS (arrival confidence and route progress checks)');
