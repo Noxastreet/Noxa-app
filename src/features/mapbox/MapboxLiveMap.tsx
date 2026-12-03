@@ -184,6 +184,16 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
     const [isLoaded, setIsLoaded] = useState(false);
     const [hasError, setHasError] = useState(false);
     const [useCourseBearing, setUseCourseBearing] = useState(false);
+    const pendingCameraCommand = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+      if (followUserLocation) return;
+      const command = pendingCameraCommand.current;
+      pendingCameraCommand.current = null;
+      if (!command) return;
+      const frame = requestAnimationFrame(command);
+      return () => cancelAnimationFrame(frame);
+    }, [followUserLocation]);
 
     const driverFeatures = useMemo(
       () => createDriverFeatureCollection(activeDrivers, selectedDriverId),
@@ -236,27 +246,26 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
 
     const animateToRegion = useCallback(
       (region: MapRegion, duration = 550) => {
-        if (followUserLocation) {
-          onFollowUserLocationChange(false);
-          return;
-        }
-        cameraRef.current?.setCamera({
+        const command = () => cameraRef.current?.setCamera({
           centerCoordinate: toPosition(region),
           zoomLevel: DEFAULT_ZOOM,
           pitch: isRouteMode ? ROUTE_MODE_PITCH : 28,
           animationDuration: duration,
           animationMode: "easeTo",
         });
+        if (followUserLocation) {
+          pendingCameraCommand.current = command;
+          onFollowUserLocationChange(false);
+          return;
+        }
+        pendingCameraCommand.current = null;
+        command();
       },
       [followUserLocation, isRouteMode, onFollowUserLocationChange],
     );
 
     const fitToCoordinates: LiveMapHandle["fitToCoordinates"] = useCallback(
       (points, options) => {
-        if (followUserLocation) {
-          onFollowUserLocationChange(false);
-          return;
-        }
         const validPoints = points.filter(
           (point) =>
             Number.isFinite(point.latitude) &&
@@ -269,7 +278,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
         if (validPoints.length < 2) return;
         const longitudes = validPoints.map((point) => point.longitude);
         const latitudes = validPoints.map((point) => point.latitude);
-        cameraRef.current?.setCamera({
+        const command = () => cameraRef.current?.setCamera({
           bounds: {
             ne: [Math.max(...longitudes), Math.max(...latitudes)],
             sw: [Math.min(...longitudes), Math.min(...latitudes)],
@@ -284,6 +293,13 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
           animationDuration: options?.animated === false ? 0 : 650,
           animationMode: options?.animated === false ? "none" : "easeTo",
         });
+        if (followUserLocation) {
+          pendingCameraCommand.current = command;
+          onFollowUserLocationChange(false);
+          return;
+        }
+        pendingCameraCommand.current = null;
+        command();
       },
       [followUserLocation, isRouteMode, onFollowUserLocationChange],
     );
@@ -399,6 +415,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
           }}
           onCameraChanged={(state) => {
             if (state.gestures.isGestureActive) {
+              pendingCameraCommand.current = null;
               onUserPan();
               if (followUserLocation) {
                 onFollowUserLocationChange(false);
