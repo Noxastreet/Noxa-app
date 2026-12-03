@@ -1,6 +1,6 @@
 import type { EventCategory } from "@/src/lib/eventExperience";
 
-export type LatLng = { latitude: number; longitude: number };
+export type LatLng = { latitude: number; longitude: number; timestamp?: number; accuracy?: number | null };
 
 export type MapRegion = LatLng & {
   latitudeDelta: number;

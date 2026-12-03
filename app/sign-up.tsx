@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NoxaAuthField, NoxaAuthScreen, NoxaSocialAuth } from '@/src/components/auth';
@@ -14,10 +14,8 @@ import { resetToAuthenticatedApp } from '@/src/navigation/authNavigation';
 import { geometry, colors, radius, spacing, typography } from '@/src/theme';
 
 type SignUpErrors = {
-  displayName?: string;
   email?: string;
   password?: string;
-  confirmPassword?: string;
   submit?: string;
 };
 
@@ -36,6 +34,7 @@ export default function SignUpScreen() {
           </Text>
         </Pressable>
       }
+      compact
       onBack={() => {
         if (pendingEmail) {
           setPendingEmail(null);
@@ -47,7 +46,7 @@ export default function SignUpScreen() {
       subtitle={
         pendingEmail
           ? `If this is a new NOXA account, check ${pendingEmail} for a confirmation email.`
-          : 'Start your automotive journey today.'
+          : 'Create your account with Apple, Google or email.'
       }
       title={pendingEmail ? 'Check your inbox.' : 'Join NOXA.'}>
       {pendingEmail ? (
@@ -144,20 +143,18 @@ function SignUpForm({
 }: {
   onConfirmationRequired: (email: string) => void;
 }) {
-  const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<SignUpErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [socialBusy, setSocialBusy] = useState(false);
+  const submitting = useRef(false);
+  const busy = isSubmitting || socialBusy;
 
   const validate = () => {
     const nextErrors: SignUpErrors = {};
 
-    if (!displayName.trim()) {
-      nextErrors.displayName = 'Display name is required.';
-    }
     if (!email.trim()) {
       nextErrors.email = 'Email is required.';
     } else if (!emailPattern.test(email.trim())) {
@@ -168,18 +165,13 @@ function SignUpForm({
     } else if (password.length < 8) {
       nextErrors.password = 'Password must be at least 8 characters.';
     }
-    if (!confirmPassword) {
-      nextErrors.confirmPassword = 'Confirm your password.';
-    } else if (confirmPassword !== password) {
-      nextErrors.confirmPassword = 'Passwords must match.';
-    }
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
 
   const handleCreateAccount = async () => {
-    if (isSubmitting) {
+    if (submitting.current || socialBusy) {
       return;
     }
 
@@ -187,6 +179,7 @@ function SignUpForm({
       return;
     }
 
+    submitting.current = true;
     setIsSubmitting(true);
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -196,14 +189,13 @@ function SignUpForm({
         password,
         options: {
           emailRedirectTo: AUTH_CALLBACK_REDIRECT_URI,
-          data: {
-            display_name: displayName.trim(),
-          },
+          data: { display_name: 'Driver' },
         },
       });
 
       if (error) {
-        setErrors({ submit: error.message });
+        const code = error.code;
+        setErrors({ submit: code === 'weak_password' ? 'Choose a stronger password.' : code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' ? 'Please wait before trying again.' : 'Unable to create account. Check your details or sign in if you already have an account.' });
         return;
       }
 
@@ -212,75 +204,19 @@ function SignUpForm({
         return;
       }
 
-      if (data.user) {
-        onConfirmationRequired(normalizedEmail);
-      }
+      onConfirmationRequired(normalizedEmail);
     } catch {
       setErrors({ submit: 'Unable to create your account. Please try again.' });
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
     <View style={styles.form}>
-      <NoxaAuthField
-        editable={!isSubmitting}
-        error={errors.displayName}
-        label="Full Name"
-        onChangeText={setDisplayName}
-        placeholder="Matteo Romano"
-        returnKeyType="next"
-        textContentType="name"
-        value={displayName}
-      />
-      <NoxaAuthField
-        autoCapitalize="none"
-        autoComplete="email"
-        editable={!isSubmitting}
-        error={errors.email}
-        inputMode="email"
-        keyboardType="email-address"
-        label="Email"
-        onChangeText={setEmail}
-        placeholder="you@example.com"
-        returnKeyType="next"
-        textContentType="emailAddress"
-        value={email}
-      />
-      <NoxaAuthField
-        autoCapitalize="none"
-        autoComplete="new-password"
-        editable={!isSubmitting}
-        error={errors.password}
-        label="Password"
-        onChangeText={setPassword}
-        onTogglePassword={() => setShowPassword((current) => !current)}
-        passwordVisible={showPassword}
-        placeholder="••••••••"
-        returnKeyType="next"
-        secureTextEntry={!showPassword}
-        textContentType="newPassword"
-        value={password}
-      />
-      <NoxaAuthField
-        autoCapitalize="none"
-        autoComplete="new-password"
-        editable={!isSubmitting}
-        error={errors.confirmPassword}
-        label="Confirm Password"
-        onChangeText={setConfirmPassword}
-        onTogglePassword={() => setShowPassword((current) => !current)}
-        passwordVisible={showPassword}
-        placeholder="••••••••"
-        returnKeyType="done"
-        secureTextEntry={!showPassword}
-        textContentType="newPassword"
-        value={confirmPassword}
-      />
-
       <Text style={styles.agreement}>
-        By creating an account, you confirm you are at least 16 and agree to the NOXA{' '}
+        By continuing, you confirm you are at least 16 and agree to the NOXA{' '}
         <Text
           accessibilityRole="link"
           onPress={() => router.push('/terms-of-service')}
@@ -296,18 +232,51 @@ function SignUpForm({
         </Text>
         .
       </Text>
+      <NoxaSocialAuth disabled={isSubmitting} onBusyChange={setSocialBusy} placement="first" />
+      <NoxaAuthField
+        autoCapitalize="none"
+        autoComplete="email"
+        editable={!busy}
+        error={errors.email}
+        inputMode="email"
+        keyboardType="email-address"
+        label="Email"
+        onChangeText={value => { setEmail(value); setErrors(current => ({ ...current, email: undefined, submit: undefined })); }}
+        placeholder="you@example.com"
+        returnKeyType="next"
+        textContentType="emailAddress"
+        value={email}
+      />
+      <NoxaAuthField
+        autoCapitalize="none"
+        autoComplete="new-password"
+        editable={!busy}
+        error={errors.password}
+        label="Password"
+        accessibilityHint="At least 8 characters"
+        onChangeText={value => { setPassword(value); setErrors(current => ({ ...current, password: undefined, submit: undefined })); }}
+        onTogglePassword={() => setShowPassword((current) => !current)}
+        passwordVisible={showPassword}
+        placeholder="••••••••"
+        returnKeyType="done"
+        onSubmitEditing={() => void handleCreateAccount()}
+        secureTextEntry={!showPassword}
+        textContentType="newPassword"
+        value={password}
+      />
+
+      <Text style={styles.passwordHint}>At least 8 characters. Use a strong password.</Text>
       {errors.submit ? <Text style={styles.error}>{errors.submit}</Text> : null}
 
       <View style={styles.submit}>
         <NoxaButton
-          disabled={isSubmitting}
+          disabled={busy}
           fullWidth
           loading={isSubmitting}
           onPress={handleCreateAccount}
-          title="Create Account"
+          title="Create account with email"
         />
       </View>
-      <NoxaSocialAuth />
     </View>
   );
 }
@@ -316,6 +285,7 @@ const styles = StyleSheet.create({
   form: {
     gap: 14,
   },
+  passwordHint: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
   agreement: {
     color: colors.textQuiet,
     fontFamily: typography.fontFamily.body,

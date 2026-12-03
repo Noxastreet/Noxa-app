@@ -263,9 +263,12 @@ assert(
   'Drive Together must expose navigation chrome and restore follow mode after a manual map pan.',
 );
 assert(
-  /followPadding=\{\{[\s\S]{0,180}paddingTop: 110[\s\S]{0,180}paddingBottom: 260/.test(mapRuntime)
-    && /followUserMode=\{UserTrackingMode\.FollowWithCourse\}/.test(mapRuntime),
-  'Driving camera must keep forward-looking screen space and follow the user course.',
+  /followPadding=\{\{[\s\S]{0,180}paddingTop: isRouteMode \? 220 : 100[\s\S]{0,180}paddingBottom: isRouteMode \? 110 : 100/.test(mapRuntime)
+    && /followUserMode=\{isRouteMode && useCourseBearing \? UserTrackingMode\.FollowWithCourse : UserTrackingMode\.Follow\}/.test(mapRuntime)
+    && /followUserLocation=\{followUserLocation && Boolean\(driverLocation\)\}/.test(mapRuntime)
+    && /COURSE_BEARING_ENTER_SPEED_MPS = 1\.5/.test(mapRuntime)
+    && /COURSE_BEARING_EXIT_SPEED_MPS = 0\.8/.test(mapRuntime),
+  'Driving camera must position the puck lower with forward screen space, follow course at driving speed, and avoid unstable course at rest.',
 );
 
 assert(
