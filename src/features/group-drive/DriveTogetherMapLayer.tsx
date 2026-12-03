@@ -65,6 +65,7 @@ import {
   type QuickDriveRoomState,
   type DriveTogetherSheetSnap,
 } from '@/src/features/group-drive';
+import { QUICK_DRIVE_REROUTE_METERS } from '@/src/features/group-drive/runtime/quickNavigation';
 import { driveTogetherRouteChangedMessage } from '@/src/features/group-drive/driveTogetherCopy';
 import {
   searchMapboxPlaces,
@@ -784,11 +785,11 @@ export function DriveTogetherMapLayer({
       1,
       details?.participants.filter((participant) => participant.status === 'active').length ?? 1,
     );
-    const remainingDurationSeconds = navigation.route
+    const remainingDurationSeconds = navigation.route && navigation.projection
+      && navigation.projection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS
       ? Math.max(
           0,
-          navigation.route.durationSeconds
-            * (1 - (navigation.projection?.progressFraction ?? 0)),
+          navigation.route.durationSeconds * (1 - navigation.projection.progressFraction),
         )
       : null;
 
@@ -975,10 +976,10 @@ export function DriveTogetherMapLayer({
             : null;
         const ownDistance =
           self
-            ? navigation.projection?.remainingDistanceMeters ?? serverDistance
+            ? navigation.projection?.remainingDistanceMeters ?? null
             : serverDistance;
         const directDestinationDistance =
-          serverMatchesDestination && server
+          !self && serverMatchesDestination && server
             ? geodesicDistanceMeters(
                 server.latitude,
                 server.longitude,
