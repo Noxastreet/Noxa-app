@@ -1,3 +1,5 @@
+import { createLatestReadGate } from '@/src/lib/latestReadGate';
+import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
 import { ImageBackground, type ImageStyle } from 'expo-image';
 import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
@@ -223,42 +225,70 @@ export default function GarageScreen() {
   const [hasVehicleError, setHasVehicleError] = useState(false);
   const [primaryBusyId, setPrimaryBusyId] = useState<string | null>(null);
   const hasLoadedVehiclesRef = useRef(false);
+  const focusedRef = useRef(false);
+  const loadedUserIdRef = useRef<string | null>(null);
+  const [readGate] = useState(createLatestReadGate);
 
   const loadVehicles = useCallback(async () => {
-    setIsLoadingVehicles(!hasLoadedVehiclesRef.current);
-    setHasVehicleError(false);
+    if (!focusedRef.current) return;
+    const request = readGate.start();
+    try {
+      setIsLoadingVehicles(!hasLoadedVehiclesRef.current);
+      setHasVehicleError(false);
 
-    const user = await getCurrentSessionUser();
+      const user = await getCurrentSessionUser();
+      if (!readGate.isCurrent(request)) return;
+      if (loadedUserIdRef.current !== (user?.id ?? null)) {
+        loadedUserIdRef.current = user?.id ?? null;
+        hasLoadedVehiclesRef.current = false;
+        setVehicles([]);
+        setIsLoadingVehicles(true);
+      }
 
-    if (!user) {
-      setVehicles([]);
-      setHasVehicleError(true);
-      hasLoadedVehiclesRef.current = true;
-      setIsLoadingVehicles(false);
-      return;
+      if (!user) {
+        setVehicles([]);
+        setHasVehicleError(true);
+        hasLoadedVehiclesRef.current = true;
+        setIsLoadingVehicles(false);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('vehicles')
+        .select(vehicleSelect)
+        .eq('owner_id', user.id)
+        .order('is_primary', { ascending: false })
+        .order('created_at', { ascending: false })
+        .abortSignal(request.signal);
+
+      if (!readGate.isCurrent(request)) return;
+
+      if (error) {
+        setHasVehicleError(true);
+      } else {
+        setVehicles(previous => retainEqualSnapshot(previous, (data ?? []) as GarageVehicle[], equalScalarRows));
+      }
+
+    } catch {
+      if (readGate.isCurrent(request)) setHasVehicleError(true);
+    } finally {
+      if (readGate.isCurrent(request)) {
+        hasLoadedVehiclesRef.current = true;
+        setIsLoadingVehicles(false);
+        readGate.finish(request);
+      }
     }
-
-    const { data, error } = await supabase
-      .from('vehicles')
-      .select(vehicleSelect)
-      .eq('owner_id', user.id)
-      .order('is_primary', { ascending: false })
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      setHasVehicleError(true);
-    } else {
-      setVehicles((data ?? []) as GarageVehicle[]);
-    }
-
-    hasLoadedVehiclesRef.current = true;
-    setIsLoadingVehicles(false);
-  }, []);
+  }, [readGate]);
 
   useFocusEffect(
     useCallback(() => {
+      focusedRef.current = true;
       void loadVehicles();
-    }, [loadVehicles]),
+      return () => {
+        focusedRef.current = false;
+        readGate.cancel();
+      };
+    }, [loadVehicles, readGate]),
   );
 
   const makePrimary = useCallback(async (vehicle: GarageVehicle) => {
