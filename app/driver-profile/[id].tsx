@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -5,7 +6,6 @@ import {
   Alert,
   Image,
   ImageBackground,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -178,21 +178,21 @@ function CommunityRow({
         <Text style={styles.communityLabel}>Vehicles</Text>
       </View>
       <View style={styles.communityDivider} />
-      <Pressable
+      <NoxaMotionPressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: "/social-list", params: { userId: profileId, mode: "followers" } })}
-        style={({ pressed }) => [styles.communityMetric, pressed && styles.pressed]}>
+        style={[styles.communityMetric]}>
         <Text style={styles.communityValue}>{followersCount}</Text>
         <Text style={styles.communityLabel}>Followers</Text>
-      </Pressable>
+      </NoxaMotionPressable>
       <View style={styles.communityDivider} />
-      <Pressable
+      <NoxaMotionPressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: "/social-list", params: { userId: profileId, mode: "following" } })}
-        style={({ pressed }) => [styles.communityMetric, pressed && styles.pressed]}>
+        style={[styles.communityMetric]}>
         <Text style={styles.communityValue}>{followingCount}</Text>
         <Text style={styles.communityLabel}>Following</Text>
-      </Pressable>
+      </NoxaMotionPressable>
     </View>
   );
 }
@@ -221,11 +221,11 @@ function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
   );
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`Open ${vehicleName(vehicle)}`}
       accessibilityRole="button"
       onPress={() => router.push({ pathname: "/vehicle-details", params: { id: vehicle.id } })}
-      style={({ pressed }) => [styles.featuredVehicle, pressed && styles.pressed]}>
+      style={[styles.featuredVehicle]}>
       <NoxaSurface maskChildren style={styles.vehicleArtwork}>
       {vehicle.cover_image_url && vehicle.cover_image_url !== failedCoverUrl ? (
         <ImageBackground
@@ -243,7 +243,7 @@ function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
         </View>
       )}
       </NoxaSurface>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -256,12 +256,12 @@ function VehicleCollection({ vehicles, featuredId }: { vehicles: PublicVehicle[]
       <Text style={styles.sectionEyebrow}>PUBLIC GARAGE</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vehicleList}>
         {rest.map((vehicle) => (
-          <Pressable
+          <NoxaMotionPressable
             key={vehicle.id}
             accessibilityLabel={`Open ${vehicleName(vehicle)}`}
             accessibilityRole="button"
             onPress={() => router.push({ pathname: "/vehicle-details", params: { id: vehicle.id } })}
-            style={({ pressed }) => [styles.smallVehicle, pressed && styles.pressed]}>
+            style={[styles.smallVehicle]}>
             {vehicle.cover_image_url ? (
               <Image source={{ uri: vehicle.cover_image_url }} style={styles.smallVehicleImage} />
             ) : (
@@ -274,7 +274,7 @@ function VehicleCollection({ vehicles, featuredId }: { vehicles: PublicVehicle[]
               <Text numberOfLines={1} style={styles.smallVehicleName}>{vehicleName(vehicle)}</Text>
               <Text style={styles.smallVehicleMeta}>{vehicle.year || (vehicle.vehicle_type === "motorcycle" ? "Motorcycle" : "Car")}</Text>
             </View>
-          </Pressable>
+          </NoxaMotionPressable>
         ))}
       </ScrollView>
     </View>
@@ -292,14 +292,14 @@ function Moments({ posts }: { posts: PublicPost[] }) {
       </View>
       <View style={styles.postGrid}>
         {posts.slice(0, 6).map((post) => (
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Open post"
             accessibilityRole="button"
             key={post.id}
             onPress={() => router.push({ pathname: "/post-details", params: { id: post.id } })}
-            style={({ pressed }) => [styles.postTile, pressed && styles.pressed]}>
+            style={[styles.postTile]}>
             <Image source={{ uri: post.image_url }} style={styles.postImage} />
-          </Pressable>
+          </NoxaMotionPressable>
         ))}
       </View>
     </View>
@@ -555,9 +555,9 @@ export default function PublicDriverProfileScreen() {
               <View style={styles.warningRow}>
                 <Ionicons name="information-circle-outline" size={17} color={colors.textMuted} />
                 <Text style={styles.warningText}>{errorMessage}</Text>
-                <Pressable accessibilityRole="button" onPress={loadDriverProfile}>
+                <NoxaMotionPressable accessibilityRole="button" onPress={loadDriverProfile}>
                   <Text style={styles.warningAction}>RETRY</Text>
-                </Pressable>
+                </NoxaMotionPressable>
               </View>
             ) : null}
 
