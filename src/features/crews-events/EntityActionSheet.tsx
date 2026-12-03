@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import {
@@ -263,17 +264,16 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
               maskChildren
               style={styles.actions}>
               {actions.map((action, index) => (
-                <Pressable
+                <NoxaMotionPressable
                   key={action.key}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: Boolean(action.disabled) }}
                   disabled={action.disabled}
                   onPress={() => run(action)}
-                  style={({ pressed }) => [
+                  style={[
                     styles.row,
                     action.destructive && index > 0 && !actions[index - 1].destructive && styles.destructiveDivider,
                     index < actions.length - 1 && styles.rowDivider,
-                    pressed && !action.disabled && styles.pressed,
                     action.disabled && styles.disabled,
                   ]}>
                   <View style={styles.iconWrap}>
@@ -290,7 +290,7 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
                     ]}>
                     {action.label}
                   </Text>
-                </Pressable>
+                </NoxaMotionPressable>
               ))}
             </NoxaSurface>
             </ScrollView>
@@ -377,6 +377,5 @@ const styles = StyleSheet.create({
   },
   destructiveDivider: { marginTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong },
   destructiveLabel: { color: colors.textCritical },
-  pressed: { opacity: animations.pressOpacity },
   disabled: { opacity: 0.4 },
 });
