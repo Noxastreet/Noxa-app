@@ -19,6 +19,8 @@ function subject(path, name) {
     if (module === 'react') return react;
     if (module === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (module === 'react-native') return native;
+    if (module === 'expo-image') return { ImageBackground: 'ImageBackground', Image: 'Image' };
+    if (module === '@/src/components/ui/remoteImageCachePolicy') return { remoteImageCachePolicy: () => 'none' };
     if (module === 'react-native-reanimated') return { __esModule: true, default: { View: 'Animated.View', Image: 'Animated.Image' }, useReducedMotion: () => false };
     return new Proxy({}, { get: () => token });
   } });
