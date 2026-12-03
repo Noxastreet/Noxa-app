@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -5,7 +6,6 @@ import {
   Alert,
   Image,
   ImageBackground,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -181,10 +181,10 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
     return (
       <NoxaDetailReveal style={styles.section}>
         <Text style={styles.sectionEyebrow}>YOUR GARAGE</Text>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           onPress={() => router.push('/vehicle-picker')}
-          style={({ pressed }) => [styles.emptyGarage, pressed && styles.pressed]}>
+          style={styles.emptyGarage}>
           <View style={styles.emptyGarageIcon}>
             <Ionicons name="add" size={21} color={colors.primaryHover} />
           </View>
@@ -193,7 +193,7 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
             <Text style={styles.emptyGarageText}>Make your automotive identity visible in NOXA.</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} />
-        </Pressable>
+        </NoxaMotionPressable>
       </NoxaDetailReveal>
     );
   }
@@ -226,9 +226,9 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
     <NoxaDetailReveal style={styles.section}>
       <View style={styles.sectionHeaderRow}>
         <Text style={styles.sectionEyebrow}>YOUR GARAGE</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/garage')}>
+        <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/(tabs)/garage')}>
           <Text style={styles.sectionLink}>VIEW ALL</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
       <NoxaPressableSurface
         accessibilityLabel={`Open ${vehicle.brand} ${vehicle.model || ''}`.trim()}
@@ -276,23 +276,23 @@ function SocialContext({
     <NoxaDetailReveal style={styles.section}>
       <Text style={styles.sectionEyebrow}>COMMUNITY</Text>
       <View style={styles.socialRow}>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           disabled={!profileId}
           onPress={profileId ? () => router.push({ pathname: '/social-list', params: { userId: profileId, mode: 'followers' } }) : undefined}
-          style={({ pressed }) => [styles.socialMetric, pressed && styles.pressed]}>
+          style={styles.socialMetric}>
           <Text style={styles.socialValue}>{followersCount}</Text>
           <Text style={styles.socialLabel}>Followers</Text>
-        </Pressable>
+        </NoxaMotionPressable>
         <View style={styles.socialDivider} />
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           disabled={!profileId}
           onPress={profileId ? () => router.push({ pathname: '/social-list', params: { userId: profileId, mode: 'following' } }) : undefined}
-          style={({ pressed }) => [styles.socialMetric, pressed && styles.pressed]}>
+          style={styles.socialMetric}>
           <Text style={styles.socialValue}>{followingCount}</Text>
           <Text style={styles.socialLabel}>Following</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
     </NoxaDetailReveal>
   );
@@ -306,9 +306,9 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
           <Text style={styles.sectionEyebrow}>MOMENTS</Text>
           <Text style={styles.sectionCaption}>{posts.length === 1 ? '1 shared moment' : `${posts.length} shared moments`}</Text>
         </View>
-        <Pressable accessibilityLabel="Create post" accessibilityRole="button" onPress={() => router.push('/post-editor')}>
+        <NoxaMotionPressable accessibilityLabel="Create post" accessibilityRole="button" onPress={() => router.push('/post-editor')}>
           <Ionicons name="add" size={20} color={colors.textMuted} />
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
 
       {isLoading ? (
@@ -316,22 +316,22 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
       ) : posts.length ? (
         <View style={styles.postGrid}>
           {posts.slice(0, 6).map((post) => (
-            <Pressable
+            <NoxaMotionPressable
               key={post.id}
               accessibilityLabel="Open post"
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/post-details', params: { id: post.id } })}
-              style={({ pressed }) => [styles.postTile, pressed && styles.pressed]}>
+              style={styles.postTile}>
               <Image source={{ uri: post.image_url }} style={styles.postImage} />
-            </Pressable>
+            </NoxaMotionPressable>
           ))}
         </View>
       ) : (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/post-editor')} style={({ pressed }) => [styles.momentEmpty, pressed && styles.pressed]}>
+        <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/post-editor')} style={styles.momentEmpty}>
           <Ionicons name="camera-outline" size={20} color={colors.textMuted} />
           <Text style={styles.mutedText}>Share a photo when you want to.</Text>
           <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-        </Pressable>
+        </NoxaMotionPressable>
       )}
     </NoxaDetailReveal>
   );
@@ -502,7 +502,6 @@ const styles = StyleSheet.create({
     paddingBottom: 144,
     gap: spacing.xl,
   },
-  pressed: { opacity: 0.82, transform: [{ translateY: 1 }, { scale: 0.987 }] },
   disabled: { opacity: 0.45 },
   topBar: {
     minHeight: 48,
