@@ -286,10 +286,6 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
         last[1],
       ].join(":");
     }, [routeFeature]);
-    const selectedEvent = useMemo(
-      () => events.find((event) => event.id === selectedEventId) ?? null,
-      [events, selectedEventId],
-    );
     const shouldClusterDrivers = activeDrivers.length >= DRIVER_CLUSTER_LIMIT;
     // Native marker children retain their element identity across unrelated UI ticks.
     // GPS metadata (timestamp/accuracy) does not affect a marker's displayed distance.
