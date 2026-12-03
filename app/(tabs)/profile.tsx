@@ -1,16 +1,15 @@
+import { Image, ImageBackground, type ImageStyle } from 'expo-image';
+import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   Alert,
-  Image,
-  ImageBackground,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  type ImageStyle,
 } from 'react-native';
 
 import {
@@ -244,7 +243,10 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
           <ImageBackground
             onError={() => setFailedCoverUrl(vehicle.cover_image_url)}
             source={{ uri: vehicle.cover_image_url }}
-            resizeMode="cover"
+            cachePolicy={remoteImageCachePolicy(vehicle.cover_image_url)}
+            recyclingKey={vehicle.cover_image_url}
+            allowDownscaling
+            contentFit="cover"
             style={styles.vehicleArtwork}
             imageStyle={styles.vehicleArtworkRadius as ImageStyle}>
             {content}
@@ -322,7 +324,7 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/post-details', params: { id: post.id } })}
               style={styles.postTile}>
-              <Image source={{ uri: post.image_url }} style={styles.postImage} />
+              <Image source={{ uri: post.image_url }} cachePolicy={remoteImageCachePolicy(post.image_url)} recyclingKey={post.image_url} allowDownscaling contentFit="cover" style={styles.postImage} />
             </NoxaMotionPressable>
           ))}
         </View>
