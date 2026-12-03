@@ -155,7 +155,7 @@ assert(
   'Cancel room must confirm, validate the backend result, and fail visibly instead of clearing UI optimistically.',
 );
 assert(
-  /onPanelVisibilityChange\(sheetVisible\)/.test(layer)
+  /onPanelVisibilityChange\(sheetPresented\)/.test(layer)
     && /!driveTogetherPanelVisible && !driveTogetherNavigation && selectedEvent/.test(map),
   'Drive Together must suppress competing event/route cards while its panel is visible.',
 );
