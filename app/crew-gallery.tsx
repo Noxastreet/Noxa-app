@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
@@ -7,7 +8,6 @@ import {
   Alert,
   Image,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -308,28 +308,28 @@ export default function CrewGalleryScreen() {
   return (
     <NoxaScreen padded={false}>
       <View style={styles.header}>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityLabel="Go back"
           accessibilityRole="button"
           onPress={() => router.back()}
-          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+          style={[styles.headerButton]}
         >
           <Ionicons name="chevron-back" size={21} color={colors.text} />
-        </Pressable>
+        </NoxaMotionPressable>
         <View style={styles.headerCopy}>
           <Text style={styles.headerTitle}>CREW GALLERY</Text>
           <Text numberOfLines={1} style={styles.headerSubtitle}>{crew?.name ?? "NOXA crew"}</Text>
         </View>
         <Text style={styles.photoCount}>{items.length} PHOTOS</Text>
         {canUpload ? (
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Add crew photo"
             accessibilityRole="button"
             onPress={() => void chooseImage()}
-            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+            style={[styles.addButton]}
           >
             <Ionicons name="add" size={22} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
         ) : null}
       </View>
 
@@ -414,15 +414,14 @@ export default function CrewGalleryScreen() {
               {items.map((item, index) => {
                 const wide = index % 5 === 0;
                 return (
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityLabel={item.caption || "Open crew photo"}
                     accessibilityRole="imagebutton"
                     key={item.id}
                     onPress={() => setSelectedItem(item)}
-                    style={({ pressed }) => [
+                    style={[
                       styles.tile,
                       wide && styles.tileWide,
-                      pressed && styles.pressed,
                     ]}
                   >
                     <Image source={{ uri: item.signedUrl }} style={styles.tileImage} />
@@ -443,7 +442,7 @@ export default function CrewGalleryScreen() {
                         </Text>
                       </View>
                     </View>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 );
               })}
             </View>
@@ -458,17 +457,17 @@ export default function CrewGalleryScreen() {
       >
         <View style={styles.lightbox}>
           <View style={styles.lightboxHeader}>
-            <Pressable accessibilityRole="button"
+            <NoxaMotionPressable accessibilityRole="button"
               accessibilityLabel="Close photo"
               onPress={() => setSelectedItem(null)}
               style={styles.lightboxButton}
             >
               <Ionicons name="close" size={22} color={colors.text} />
-            </Pressable>
+            </NoxaMotionPressable>
             <Text style={styles.lightboxTitle}>CREW PHOTO</Text>
             {selectedItem
             && (selectedItem.uploader_id === currentUserId || canManage) ? (
-              <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(deleting) }}
+              <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(deleting) }}
                 accessibilityLabel="Remove photo"
                 disabled={deleting}
                 onPress={confirmDelete}
@@ -479,7 +478,7 @@ export default function CrewGalleryScreen() {
                 ) : (
                   <Ionicons name="trash-outline" size={20} color={colors.primaryHover} />
                 )}
-              </Pressable>
+              </NoxaMotionPressable>
             ) : <View style={styles.lightboxButton} />}
           </View>
           {selectedItem ? (
