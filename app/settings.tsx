@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router, useFocusEffect, type Href } from 'expo-router';
@@ -6,7 +7,6 @@ import {
   Alert,
   Image,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -186,11 +186,11 @@ export default function SettingsScreen() {
         />
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityRole={profile ? 'button' : undefined}
             disabled={!profile}
             onPress={() => router.push('/edit-profile')}
-            style={({ pressed }) => [styles.profileRow, pressed && profile && styles.pressed]}>
+            style={styles.profileRow}>
             <View style={styles.avatarRing}>
               {profile?.avatar_url ? (
                 <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
@@ -209,16 +209,16 @@ export default function SettingsScreen() {
               </Text>
             </View>
             {profile ? <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} /> : null}
-          </Pressable>
+          </NoxaMotionPressable>
 
           {errorMessage ? (
-            <Pressable
+            <NoxaMotionPressable
               accessibilityRole="button"
               onPress={() => void loadSettings()}
-              style={({ pressed }) => [styles.errorRow, pressed && styles.pressed]}>
+              style={styles.errorRow}>
               <Ionicons name="cloud-offline-outline" size={18} color={colors.primaryHover} />
               <Text style={styles.errorText}>{errorMessage} Tap to retry.</Text>
-            </Pressable>
+            </NoxaMotionPressable>
           ) : null}
 
           {isLoading ? (
@@ -311,14 +311,14 @@ export default function SettingsScreen() {
                   <Text style={styles.dangerDescription}>
                     Permanently remove your NOXA account and associated data. Identity verification is required before deletion.
                   </Text>
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityRole="button"
                     onPress={() => router.push('/delete-account')}
-                    style={({ pressed }) => [styles.deleteAccountButton, pressed && styles.pressed]}>
+                    style={styles.deleteAccountButton}>
                     <Ionicons name="trash-outline" size={17} color={colors.primaryHover} />
                     <Text style={styles.deleteAccountText}>DELETE ACCOUNT</Text>
                     <Ionicons name="chevron-forward" size={16} color={colors.primaryHover} />
-                  </Pressable>
+                  </NoxaMotionPressable>
                 </View>
               ) : null}
 
@@ -341,7 +341,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xl,
     backgroundColor: colors.background,
   },
-  pressed: { opacity: 0.74, transform: [{ scale: 0.985 }] },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.xl },
   profileRow: {
     minHeight: 82,
