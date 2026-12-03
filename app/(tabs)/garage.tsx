@@ -1,15 +1,15 @@
+import { ImageBackground, type ImageStyle } from 'expo-image';
+import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  ImageBackground,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  type ImageStyle,
 } from 'react-native';
 
 import {
@@ -108,7 +108,10 @@ function VehicleArtwork({ vehicle }: { vehicle: GarageVehicle }) {
       <ImageBackground
         onError={() => setFailedCoverUrl(vehicle.cover_image_url)}
         source={{ uri: vehicle.cover_image_url }}
-        resizeMode="cover"
+        cachePolicy={remoteImageCachePolicy(vehicle.cover_image_url)}
+        recyclingKey={vehicle.cover_image_url}
+        allowDownscaling
+        contentFit="cover"
         style={styles.heroImage}
         imageStyle={styles.heroImageRadius as ImageStyle}>
         {content}
