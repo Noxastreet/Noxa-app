@@ -59,6 +59,9 @@ const ROUTE_MODE_PITCH = 48;
 const DRIVER_CLUSTER_LIMIT = 80;
 const COURSE_BEARING_ENTER_SPEED_MPS = 1.5;
 const COURSE_BEARING_EXIT_SPEED_MPS = 0.8;
+const FOLLOW_RECOVERY_DELAY_MS = 350;
+const FOLLOW_REARM_MS = 100;
+const FOLLOW_RECOVERY_LIMIT = 2;
 const STANDARD_BASEMAP_CONFIG = {
   lightPreset: "night" as const,
   // Keep the aggregate flag for older Standard behavior, and explicitly
@@ -185,6 +188,46 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
     const [hasError, setHasError] = useState(false);
     const [useCourseBearing, setUseCourseBearing] = useState(false);
     const pendingCameraCommand = useRef<(() => void) | null>(null);
+    const [nativeFollowSuspended, setNativeFollowSuspended] = useState(false);
+    const followRecoveryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const followRecoveryAttempts = useRef(0);
+    const followIntent = useRef(false);
+    const userGestureActive = useRef(false);
+    const wantsNativeFollow = followUserLocation && Boolean(driverLocation);
+
+    const cancelFollowRecovery = useCallback(() => {
+      if (followRecoveryTimer.current !== null) clearTimeout(followRecoveryTimer.current);
+      followRecoveryTimer.current = null;
+      setNativeFollowSuspended(false);
+    }, []);
+
+    useEffect(() => {
+      followIntent.current = wantsNativeFollow;
+      followRecoveryAttempts.current = 0;
+      userGestureActive.current = false;
+      cancelFollowRecovery();
+      return () => {
+        followIntent.current = false;
+        if (followRecoveryTimer.current !== null) clearTimeout(followRecoveryTimer.current);
+        followRecoveryTimer.current = null;
+      };
+    }, [wantsNativeFollow, cancelFollowRecovery]);
+
+    const recoverNativeFollow = useCallback(() => {
+      if (!followIntent.current || userGestureActive.current || pendingCameraCommand.current
+          || followRecoveryTimer.current !== null || followRecoveryAttempts.current >= FOLLOW_RECOVERY_LIMIT) return;
+      followRecoveryTimer.current = setTimeout(() => {
+        followRecoveryTimer.current = null;
+        if (!followIntent.current || userGestureActive.current || pendingCameraCommand.current) return;
+        followRecoveryAttempts.current += 1;
+        setNativeFollowSuspended(true);
+        followRecoveryTimer.current = setTimeout(() => {
+          followRecoveryTimer.current = null;
+          setNativeFollowSuspended(false);
+        }, FOLLOW_REARM_MS);
+      }, FOLLOW_RECOVERY_DELAY_MS);
+    }, []);
+
 
     useEffect(() => {
       if (followUserLocation) return;
@@ -415,6 +458,9 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
           }}
           onCameraChanged={(state) => {
             if (state.gestures.isGestureActive) {
+              userGestureActive.current = true;
+              followIntent.current = false;
+              cancelFollowRecovery();
               pendingCameraCommand.current = null;
               onUserPan();
               if (followUserLocation) {
@@ -469,15 +515,14 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
               paddingLeft: spacing.xl,
             }}
             followPitch={isRouteMode ? ROUTE_FOLLOW_PITCH : 28}
-            followUserLocation={followUserLocation && Boolean(driverLocation)}
+            followUserLocation={followUserLocation && Boolean(driverLocation) && !nativeFollowSuspended}
             followUserMode={isRouteMode && useCourseBearing ? UserTrackingMode.FollowWithCourse : UserTrackingMode.Follow}
             followZoomLevel={isRouteMode ? ROUTE_FOLLOW_ZOOM : DEFAULT_ZOOM}
             onUserTrackingModeChange={(event) => {
-              if (
-                followUserLocation &&
-                !event.nativeEvent.payload.followUserLocation
-              ) {
-                onFollowUserLocationChange(false);
+              // Native transitions (including a course-mode change) are not user intent.
+              // Only explicit camera commands and actual gestures release app-level follow.
+              if (!event.nativeEvent.payload.followUserLocation && isLoaded) {
+                recoverNativeFollow();
               }
             }}
           />
