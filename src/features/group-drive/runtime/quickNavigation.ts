@@ -58,8 +58,9 @@ export function nextQuickDriveManeuver(
 ) {
   let candidate: { maneuver: DriveRouteManeuver; progress: number } | null = null;
   for (const maneuver of maneuvers) {
+    if (maneuver.type === 'depart') continue;
     const progress = maneuverProgress(route, maneuver);
-    if (progress === null || progress + 0.002 < progressFraction) continue;
+    if (progress === null || progress < progressFraction) continue;
     if (!candidate || progress < candidate.progress) {
       candidate = { maneuver, progress };
     }
@@ -142,8 +143,8 @@ export function destinationChanged(
 
 export function formatQuickRemainingDistance(meters: number | null) {
   if (meters === null || !Number.isFinite(meters)) return '—';
-  if (meters <= QUICK_DRIVE_ARRIVAL_METERS) return 'ARRIVED';
-  if (meters < 1000) return `${Math.max(1, Math.round(meters))} m`;
+  // A distance is not an arrival state (especially distance to a turn).
+  if (meters < 1000) return `${Math.max(0, Math.round(meters))} m`;
   const kilometers = meters / 1000;
   return `${kilometers.toFixed(kilometers < 10 ? 1 : 0)} km`;
 }

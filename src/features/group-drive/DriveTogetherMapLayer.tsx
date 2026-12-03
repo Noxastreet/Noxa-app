@@ -750,28 +750,15 @@ export function DriveTogetherMapLayer({
     onDriversChange(driveDrivers);
   }, [driveDrivers, onDriversChange]);
 
-  const ownNavigationLocation = useMemo(() => {
-    if (details && snapshot) {
-      const own = groupDriveLocations(snapshot.locations).find(
-        (location) => location.userId === details.currentUserId,
-      );
-      if (own) {
-        return {
-          latitude: own.latitude,
-          longitude: own.longitude,
-          heading: own.heading,
-        };
+  // Navigation stays local even in Ghost mode. Never steer from delayed
+  // published participant coordinates or use them as a substitute for GPS.
+  const ownNavigationLocation = useMemo(() => currentLocation
+    ? {
+        latitude: currentLocation.latitude,
+        longitude: currentLocation.longitude,
+        heading: null,
       }
-    }
-
-    return currentLocation
-      ? {
-          latitude: currentLocation.latitude,
-          longitude: currentLocation.longitude,
-          heading: null,
-        }
-      : null;
-  }, [currentLocation, details, snapshot]);
+    : null, [currentLocation]);
 
   const navigation = useQuickDriveNavigation({
     driveSessionId: roomActive ? roomId : null,
@@ -999,7 +986,7 @@ export function DriveTogetherMapLayer({
           && directDestinationDistance <= QUICK_DRIVE_ARRIVAL_METERS;
         const arrived =
           self
-            ? Boolean(navigation.projection?.arrived) || serverArrivalIsPlausible
+            ? Boolean(navigation.projection?.arrived)
             : serverArrivalIsPlausible;
         const displayDistance =
           !arrived
@@ -1881,7 +1868,7 @@ export function DriveTogetherMapLayer({
               </Text>
               {roomActive && myDistance !== null ? (
                 <Text style={styles.myDistance}>
-                  {formatQuickRemainingDistance(myDistance)}
+                  {navigation.projection?.arrived ? 'ARRIVED' : formatQuickRemainingDistance(myDistance)}
                 </Text>
               ) : null}
             </View>

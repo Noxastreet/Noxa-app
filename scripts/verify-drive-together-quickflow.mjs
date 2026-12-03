@@ -218,6 +218,22 @@ assert(
   'Drive Together arrival must be gated by physical distance to the destination, not route projection alone.',
 );
 
+const quickNavigationRuntime = fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8');
+assert(
+  /if \(maneuver\.type === 'depart'\) continue;/.test(quickNavigationRuntime)
+    && /progress === null \|\| progress < progressFraction/.test(quickNavigationRuntime),
+  'Departure and passed maneuvers must not freeze the next-turn instruction.',
+);
+assert(
+  !/return 'ARRIVED'/.test(quickNavigationRuntime.slice(quickNavigationRuntime.indexOf('export function formatQuickRemainingDistance')))
+    && /navigation\.projection\?\.arrived \? 'ARRIVED' : formatQuickRemainingDistance\(myDistance\)/.test(layer),
+  'Only confirmed arrival may display ARRIVED; turn distance is always numeric.',
+);
+assert(
+  /const ownNavigationLocation = useMemo\(\(\) => currentLocation[\s\S]{0,250}: null, \[currentLocation\]\)/.test(layer),
+  'Local Drive Together navigation must never depend on delayed shared server positions.',
+);
+
 assert(
   !/watchLocalNavigationLocation|readLocalNavigationLocation|watchPositionAsync|startLocationUpdatesAsync/.test(navigation),
   'Quick navigation must not create a second GPS watcher or background location task.',
