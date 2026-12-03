@@ -54,7 +54,7 @@ assert(
 );
 
 assert(
-  /onCameraChanged=\{\(state\) => \{[\s\S]{0,180}state\.gestures\.isGestureActive[\s\S]{0,120}onUserPan\(\)[\s\S]{0,140}onFollowUserLocationChange\(false\)/.test(runtime),
+  /onCameraChanged=\{\(state\) => \{[\s\S]{0,180}state\.gestures\.isGestureActive[\s\S]{0,300}followIntent\.current = false;[\s\S]{0,180}cancelFollowRecovery\(\)[\s\S]{0,180}onUserPan\(\)[\s\S]{0,140}onFollowUserLocationChange\(false\)/.test(runtime),
   'Native Mapbox user gestures must remain authoritative over programmatic follow.',
 );
 
@@ -70,6 +70,14 @@ assert(
     && /setUseCourseBearing[\s\S]{0,260}COURSE_BEARING_EXIT_SPEED_MPS[\s\S]{0,140}COURSE_BEARING_ENTER_SPEED_MPS/.test(runtime)
     && /puckBearing=\{isRouteMode && useCourseBearing \? "course" : "heading"\}/.test(runtime),
   'The NOXA location arrow must use heading while stationary and course while moving, with hysteresis.',
+);
+
+assert(
+  /onUserTrackingModeChange=\{\(event\) => \{[\s\S]{0,400}recoverNativeFollow\(\)/.test(runtime)
+    && !/onFollowUserLocationChange\(false\)/.test(runtime.slice(runtime.indexOf('onUserTrackingModeChange='), runtime.indexOf('<LocationPuck')))
+    && /followUserLocation=\{followUserLocation && Boolean\(driverLocation\) && !nativeFollowSuspended\}/.test(runtime)
+    && /followRecoveryAttempts\.current >= FOLLOW_RECOVERY_LIMIT/.test(runtime),
+  'Transient native tracking events must recover bounded native follow, not cancel user intent.',
 );
 
 console.log('PASS: NOXA Map camera ownership contract');
