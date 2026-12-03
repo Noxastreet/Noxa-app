@@ -212,7 +212,7 @@ assert(
     && /Math\.max\([\s\S]*projection\.remainingMeters[\s\S]*directDestinationMeters/.test(
       fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8'),
     )
-    && /arrived:\s*directDestinationMeters <= QUICK_DRIVE_ARRIVAL_METERS/.test(
+    && /arrived:\s*isConfirmedNavigationArrival\(route, projection, location, target, QUICK_DRIVE_ARRIVAL_METERS\)/.test(
       fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8'),
     ),
   'Drive Together arrival must be gated by physical distance to the destination, not route projection alone.',
@@ -230,7 +230,7 @@ assert(
   'Only confirmed arrival may display ARRIVED; turn distance is always numeric.',
 );
 assert(
-  /const ownNavigationLocation = useMemo\(\(\) => currentLocation[\s\S]{0,250}: null, \[currentLocation\]\)/.test(layer),
+  /const ownNavigationLocation = useMemo\(\(\) => currentLocation[\s\S]{0,420}accuracy: currentLocation\.accuracy,[\s\S]{0,120}timestamp: currentLocation\.timestamp,[\s\S]{0,100}: null, \[currentLocation\]\)/.test(layer),
   'Local Drive Together navigation must never depend on delayed shared server positions.',
 );
 
