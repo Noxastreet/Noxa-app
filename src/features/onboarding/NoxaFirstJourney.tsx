@@ -1,6 +1,7 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { useIsFocused } from '@react-navigation/native';
 
@@ -69,7 +70,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
       <View style={styles.top}>
         {step > 0 ? <NoxaIconButton icon="chevron-back" accessibilityLabel="Previous step" variant="ghost" onPress={previous} /> : <NoxaCompactLogo />}
         <Text style={styles.progress} accessibilityLabel={'Step ' + (step + 1) + ' of ' + STEPS.length}>{step + 1} / {STEPS.length}</Text>
-        <Pressable accessibilityRole="button" onPress={onFinish} style={styles.linkTarget}><Text style={styles.link}>{replay ? 'Close' : 'Skip tour'}</Text></Pressable>
+        <NoxaMotionPressable accessibilityRole="button" onPress={onFinish} style={styles.linkTarget}><Text style={styles.link}>{replay ? 'Close' : 'Skip tour'}</Text></NoxaMotionPressable>
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, compact && styles.pageCompact]} showsVerticalScrollIndicator={false}>
@@ -78,7 +79,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
             <View style={[styles.mapViewport, { height: compact ? 300 : Math.max(360, Math.min(490, height * 0.52)) }]}>
               {focused && <JourneyMap driving={step === 1} selected={destinationSelected} />}
               <View pointerEvents="box-none" style={styles.mapHeader}>
-                <Pressable
+                <NoxaMotionPressable
                   accessibilityRole="button"
                   accessibilityLabel="Preview location visibility"
                   accessibilityState={{ expanded: privacyOpen }}
@@ -87,7 +88,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
                   <Ionicons name="eye-off-outline" color={colors.text} size={19} />
                   <Text style={styles.identityText}>Ghost</Text>
                   <Ionicons name={privacyOpen ? 'chevron-up' : 'chevron-down'} color={colors.textMuted} size={13} />
-                </Pressable>
+                </NoxaMotionPressable>
                 <View style={styles.previewLabel}><Text style={styles.previewText}>MAP PREVIEW</Text></View>
               </View>
               <View pointerEvents="box-none" style={styles.mapAction}>
@@ -112,11 +113,11 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
               ) : step === 1 ? (
                 <NoxaButton variant="secondary" title={destinationSelected ? 'Stop demo drive' : 'Start demo drive'} onPress={() => setDestinationSelected(value => !value)} />
               ) : (
-                <Pressable accessibilityRole="button" onPress={() => setPrivacyOpen(true)} style={styles.inlineAction}>
+                <NoxaMotionPressable accessibilityRole="button" onPress={() => setPrivacyOpen(true)} style={styles.inlineAction}>
                   <Ionicons name="eye-off-outline" size={18} color={colors.textMuted} />
                   <Text style={styles.note}>Location sharing is optional. See how it works.</Text>
                   <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
-                </Pressable>
+                </NoxaMotionPressable>
               )}
               {step === 1 && destinationSelected && <Text style={styles.note}>Demo only · route follows public roads; drivers are simulated. No live drive or invitation is created.</Text>}
             </View>
@@ -161,11 +162,11 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
       <View style={styles.footer}>
         <NoxaButton fullWidth onPress={next} title={step === 2 ? (replay ? 'Done' : 'Create Account') : step === 0 ? 'Drive Together' : 'Continue'} />
         {!replay && <>
-          <Pressable accessibilityRole="button" onPress={onSignIn} style={styles.linkTarget}><Text style={styles.signIn}>Sign In</Text></Pressable>
+          <NoxaMotionPressable accessibilityRole="button" onPress={onSignIn} style={styles.linkTarget}><Text style={styles.signIn}>Sign In</Text></NoxaMotionPressable>
           <View style={styles.legalRow}>
-            <Pressable accessibilityRole="link" onPress={onTerms} style={styles.legalTarget}><Text style={styles.note}>Terms of Service</Text></Pressable>
+            <NoxaMotionPressable accessibilityRole="link" onPress={onTerms} style={styles.legalTarget}><Text style={styles.note}>Terms of Service</Text></NoxaMotionPressable>
             <Text style={styles.note}>·</Text>
-            <Pressable accessibilityRole="link" onPress={onPrivacy} style={styles.legalTarget}><Text style={styles.note}>Privacy Policy</Text></Pressable>
+            <NoxaMotionPressable accessibilityRole="link" onPress={onPrivacy} style={styles.legalTarget}><Text style={styles.note}>Privacy Policy</Text></NoxaMotionPressable>
           </View>
         </>}
       </View>
