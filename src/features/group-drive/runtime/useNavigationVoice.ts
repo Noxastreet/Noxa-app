@@ -20,11 +20,14 @@ export function useNavigationVoice(guidance: VoiceGuidance) {
   const stop = useCallback(() => {
     generation.current += 1;
     if (!nativeSupported) return Promise.resolve();
+    const previousStop = stopping.current;
+    let requestedStop: Promise<void>;
     try {
-      stopping.current = Speech.stop().catch(() => undefined);
+      requestedStop = Speech.stop().catch(() => undefined);
     } catch {
-      stopping.current = Promise.resolve();
+      requestedStop = Promise.resolve();
     }
+    stopping.current = Promise.all([previousStop, requestedStop]).then(() => undefined);
     return stopping.current;
   }, []);
 
