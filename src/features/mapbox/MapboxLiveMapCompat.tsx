@@ -3,6 +3,7 @@ import {
   type ComponentType,
   type RefAttributes,
   forwardRef,
+  memo,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -39,7 +40,7 @@ function safeHomeDriver(driver: MapboxDriver): MapboxDriver {
   };
 }
 
-export const MapboxLiveMapCompat = forwardRef<
+export const MapboxLiveMapCompat = memo(forwardRef<
   LiveMapHandle,
   MapboxLiveMapProps
 >((props, ref) => {
@@ -137,7 +138,7 @@ export const MapboxLiveMapCompat = forwardRef<
 
     </View>
   );
-});
+}));
 
 MapboxLiveMapCompat.displayName = "MapboxLiveMapCompat";
 

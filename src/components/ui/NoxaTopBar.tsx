@@ -14,20 +14,20 @@ type NoxaTopBarProps = {
 export function NoxaTopBar({ centered = false, left, right, subtitle, title }: NoxaTopBarProps) {
   return (
     <View style={styles.bar}>
-      <View style={styles.side}>{left}</View>
+      {left || centered ? <View style={styles.side}>{left}</View> : null}
       <View style={[styles.copy, centered && styles.copyCentered]}>
         {title ? (
-          <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
+          <Text accessibilityRole="header" numberOfLines={2} style={[styles.title, centered && styles.centeredText]}>
             {title}
           </Text>
         ) : null}
         {subtitle ? (
-          <Text numberOfLines={2} style={styles.subtitle}>
+          <Text numberOfLines={2} style={[styles.subtitle, centered && styles.centeredText]}>
             {subtitle}
           </Text>
         ) : null}
       </View>
-      <View style={[styles.side, styles.right]}>{right}</View>
+      {right || centered ? <View style={[styles.side, styles.right]}>{right}</View> : null}
     </View>
   );
 }
@@ -43,6 +43,7 @@ const styles = StyleSheet.create({
   right: { alignItems: 'flex-end' },
   copy: { flex: 1, minWidth: 0 },
   copyCentered: { alignItems: 'center' },
+  centeredText: { textAlign: 'center' },
   title: {
     color: colors.text,
     fontFamily: typography.fontFamily.display,

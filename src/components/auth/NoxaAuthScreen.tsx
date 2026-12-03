@@ -1,7 +1,8 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg';
 
@@ -47,14 +48,14 @@ export function NoxaAuthScreen({ children, compact = false, footer, onBack, subt
       </>}
 
       <View style={[styles.header, { paddingTop: Math.max(insets.top, spacing.md) + spacing.sm }]}>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityLabel="Go back"
           accessibilityRole="button"
           hitSlop={8}
           onPress={onBack}
-          style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}>
+          style={styles.backButton}>
           <Ionicons color={colors.primaryHover} name="chevron-back" size={22} />
-        </Pressable>
+        </NoxaMotionPressable>
         <NoxaCompactLogo size="sm" />
       </View>
 
@@ -129,9 +130,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: -8,
-  },
-  backButtonPressed: {
-    opacity: 0.6,
   },
   heroSpace: {
     height: 82,

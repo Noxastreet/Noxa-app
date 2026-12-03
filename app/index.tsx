@@ -1,6 +1,7 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Redirect, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { resolveOnboardingCompletion } from '@/src/lib/onboarding';
 import { supabase } from '@/src/lib/supabase';
@@ -90,15 +91,15 @@ export default function IndexRoute() {
         <Text style={styles.recoveryBody}>
           NOXA could not verify your profile setup. Your account has not been changed.
         </Text>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           onPress={() => {
             setDestination(null);
             setRetryKey((value) => value + 1);
           }}
-          style={({ pressed }) => [styles.retryButton, pressed && styles.retryPressed]}>
+          style={[styles.retryButton]}>
           <Text style={styles.retryText}>TRY AGAIN</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
     );
   }

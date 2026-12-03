@@ -1,8 +1,8 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -145,16 +145,16 @@ export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCi
           <View style={styles.progressFill} />
         </View>
 
-        <Pressable
+        <NoxaMotionPressable
           accessibilityLabel="Back to identity"
           accessibilityRole="button"
           disabled={isSaving}
           onPress={onBack}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+          style={[styles.backButton]}>
           <View style={styles.backOrb}>
             <Ionicons color={colors.textMuted} name="arrow-back" size={17} />
           </View>
-        </Pressable>
+        </NoxaMotionPressable>
 
         <View style={styles.questionBlock}>
           <Text style={styles.eyebrow}>02 · CITY</Text>

@@ -1,7 +1,8 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -401,13 +402,13 @@ export default function ActiveDriveScreen() {
         <Ionicons name="alert-circle-outline" size={28} color={colors.primaryHover} />
         <Text style={styles.stateTitle}>Active Drive unavailable</Text>
         <Text style={styles.stateText}>{error ?? 'You no longer have access to this Group Drive.'}</Text>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           onPress={() => router.replace('/group-drives')}
           style={styles.stateButton}
         >
           <Text style={styles.stateButtonText}>Back to Group Drives</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
     );
   }
@@ -437,14 +438,14 @@ export default function ActiveDriveScreen() {
 
       <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
         <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Back to Group Drive"
             accessibilityRole="button"
             onPress={() => router.replace({ pathname: '/group-drives/[id]', params: { id: driveSessionId } })}
             style={styles.iconButton}
           >
             <Ionicons name="chevron-back" size={21} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
           <View style={styles.titleWrap}>
             <Text numberOfLines={1} style={styles.eyebrow}>ACTIVE DRIVE</Text>
             <Text numberOfLines={1} style={styles.title}>{details.title}</Text>
@@ -454,22 +455,22 @@ export default function ActiveDriveScreen() {
               <View style={[styles.connectionDot, connection !== 'subscribed' && styles.connectionDotMuted]} />
               <Text style={styles.connectionText}>{connectionLabel(connection)}</Text>
             </View>
-            <Pressable
+            <NoxaMotionPressable
               accessibilityLabel="View participants"
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/group-drives/[id]/participants', params: { id: driveSessionId } })}
               style={styles.moreButton}
             >
               <Ionicons name="people-outline" size={18} color={colors.text} />
-            </Pressable>
-            <Pressable
+            </NoxaMotionPressable>
+            <NoxaMotionPressable
               accessibilityLabel="Drive controls"
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/group-drives/[id]/controls', params: { id: driveSessionId } })}
               style={styles.moreButton}
             >
               <Ionicons name="ellipsis-horizontal" size={18} color={colors.text} />
-            </Pressable>
+            </NoxaMotionPressable>
           </View>
         </View>
 
@@ -487,18 +488,17 @@ export default function ActiveDriveScreen() {
         />
 
         <View style={[styles.bottomControls, { bottom: insets.bottom + spacing.lg }]}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Recenter on me"
             accessibilityRole="button"
             onPress={() => void recenter()}
-            style={({ pressed }) => [
+            style={[
               styles.recenterButton,
               !cameraLocation && styles.recenterButtonNeedsPermission,
-              pressed && styles.pressedButton,
             ]}
           >
             <Ionicons name="navigate" size={21} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
         </View>
       </View>
 

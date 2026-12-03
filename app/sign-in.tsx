@@ -1,6 +1,7 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { NoxaAuthField, NoxaAuthScreen, NoxaSocialAuth } from '@/src/components/auth';
 import { NoxaButton } from '@/src/components/ui';
@@ -50,17 +51,17 @@ export default function SignInScreen() {
     <NoxaAuthScreen
       footer={
         <View style={styles.footer}>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/sign-up')} style={styles.switchButton}>
+          <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/sign-up')} style={styles.switchButton}>
             <Text style={styles.switchText}>
               Don&apos;t have an account? <Text style={styles.switchLink}>Sign Up</Text>
             </Text>
-          </Pressable>
-          <Pressable
+          </NoxaMotionPressable>
+          <NoxaMotionPressable
             accessibilityRole="button"
             onPress={() => router.push('/forgot-password')}
             style={styles.forgotButton}>
             <Text style={styles.forgotText}>Forgot password?</Text>
-          </Pressable>
+          </NoxaMotionPressable>
         </View>
       }
       onBack={() => router.back()}

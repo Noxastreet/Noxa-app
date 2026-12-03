@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Easing,
   Modal,
   Pressable,
   ScrollView,
@@ -56,8 +57,9 @@ export function NoxaConfirmationSheet({
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const [rendered, setRendered] = useState(visible);
-  const translateY = useRef(new Animated.Value(visible ? 0 : 44)).current;
-  const backdropOpacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
+  const translateY = useRef(new Animated.Value(reduceMotion && visible ? 0 : windowHeight)).current;
+  const sheetHeight = useRef(windowHeight);
+  const backdropOpacity = useRef(new Animated.Value(reduceMotion && visible ? 1 : 0)).current;
   const dismissingRef = useRef(false);
   const motionEpoch = useRef(0);
   const contentRef = useRef({
@@ -87,6 +89,7 @@ export function NoxaConfirmationSheet({
 
   const animateIn = useCallback(() => {
     motionEpoch.current += 1;
+    dismissingRef.current = false;
     translateY.stopAnimation();
     backdropOpacity.stopAnimation();
 
@@ -126,7 +129,7 @@ export function NoxaConfirmationSheet({
       };
 
       if (reduceMotion) {
-        translateY.setValue(44);
+        translateY.setValue(sheetHeight.current);
         backdropOpacity.setValue(0);
         complete();
         return;
@@ -134,13 +137,15 @@ export function NoxaConfirmationSheet({
 
       Animated.parallel([
         Animated.timing(translateY, {
-          toValue: 44,
-          duration: animations.fast,
+          toValue: sheetHeight.current,
+          duration: animations.step,
+          easing: Easing.inOut(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(backdropOpacity, {
           toValue: 0,
-          duration: animations.fast,
+          duration: animations.step,
+          easing: Easing.inOut(Easing.cubic),
           useNativeDriver: true,
         }),
       ]).start(({ finished }) => {
@@ -157,11 +162,11 @@ export function NoxaConfirmationSheet({
 
   useEffect(() => {
     if (visible) {
-      motionEpoch.current += 1;
-      dismissingRef.current = false;
-      translateY.setValue(reduceMotion ? 0 : 44);
-      backdropOpacity.setValue(reduceMotion ? 1 : 0);
-      setRendered(true);
+      if (!rendered) {
+        translateY.setValue(reduceMotion ? 0 : sheetHeight.current);
+        backdropOpacity.setValue(reduceMotion ? 1 : 0);
+        setRendered(true);
+      }
       return;
     }
 
@@ -211,6 +216,7 @@ export function NoxaConfirmationSheet({
         />
 
         <Animated.View
+          onLayout={({ nativeEvent }) => { sheetHeight.current = Math.max(1, nativeEvent.layout.height); }}
           style={[
             styles.motionLayer,
             {

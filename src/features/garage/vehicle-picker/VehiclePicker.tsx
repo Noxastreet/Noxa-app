@@ -1,6 +1,7 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { NoxaButton } from '@/src/components/ui';
@@ -76,9 +77,9 @@ function SearchField({ onChangeText, placeholder, value }: { onChangeText: (valu
         value={value}
       />
       {value ? (
-        <Pressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => onChangeText('')}>
+        <NoxaMotionPressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => onChangeText('')}>
           <Ionicons name="close-circle" size={18} color={colors.textQuiet} />
-        </Pressable>
+        </NoxaMotionPressable>
       ) : null}
     </View>
   );
@@ -86,10 +87,10 @@ function SearchField({ onChangeText, placeholder, value }: { onChangeText: (valu
 
 function ManualEntryAction({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.manualAction, pressed && styles.pressed]}>
+    <NoxaMotionPressable accessibilityRole="button" onPress={onPress} style={[styles.manualAction]}>
       <Ionicons name="create-outline" size={17} color={colors.textMuted} />
       <Text style={styles.manualText}>CAN’T FIND IT? ADD MANUALLY</Text>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -97,10 +98,11 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
   const [step, setStep] = useState<VehiclePickerStep>(initialSelection?.year ? 'year' : 'type');
   const [selection, setSelection] = useState<VehiclePickerSelection>(initialSelection ? { ...initialSelection, generationId: quickSetup ? null : initialSelection.generationId } : emptyVehiclePickerSelection);
   const [query, setQuery] = useState('');
+  const [direction, setDirection] = useState<'forward' | 'back'>('forward');
   const scrollRef = useRef<ScrollView>(null);
   const reduceMotion = useReducedMotion();
   useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); }, [step]);
-  function feedback() { if (!reduceMotion) void Haptics.selectionAsync().catch(() => undefined); }
+  function feedback() { setDirection('forward'); if (!reduceMotion) void Haptics.selectionAsync().catch(() => undefined); }
 
   const make = selection.vehicleType && selection.makeId
     ? getCatalogVehicleMake(selection.vehicleType, selection.makeId)
@@ -200,6 +202,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
   };
 
   const goBack = () => {
+    setDirection('back');
     setQuery('');
     if (step === 'type') {
       onCancel();
@@ -253,6 +256,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
         showsVerticalScrollIndicator={false}>
         {step === 'type' ? (
           <VehiclePickerStage
+            direction={direction}
             eyebrow="NOXA GARAGE"
             onBack={goBack}
             subtitle="Start with the machine that represents you."
@@ -267,6 +271,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
 
         {step === 'make' && selection.vehicleType ? (
           <VehiclePickerStage
+            direction={direction}
             eyebrow={selection.vehicleType === 'car' ? 'CAR' : 'MOTORCYCLE'}
             onBack={goBack}
             subtitle="Search or choose a manufacturer."
@@ -315,6 +320,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
 
         {step === 'model' && selection.vehicleType && selection.makeId ? (
           <VehiclePickerStage
+            direction={direction}
             eyebrow={make?.name ?? 'MODEL'}
             onBack={goBack}
             subtitle="Select your model."
@@ -333,6 +339,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
 
         {step === 'generation' && selection.vehicleType && selection.makeId && selection.modelId ? (
           <VehiclePickerStage
+            direction={direction}
             eyebrow={model?.name ?? 'GENERATION'}
             onBack={goBack}
             subtitle="Pick the generation that matches your vehicle."
@@ -348,6 +355,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
 
         {step === 'year' && selection.vehicleType && selection.makeId && selection.modelId ? (
           <VehiclePickerStage
+            direction={direction}
             eyebrow={generation?.label ?? model?.name ?? 'YEAR'}
             onBack={goBack}
             subtitle="Choose the production year."
@@ -370,6 +378,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
 
         {step === 'confirm' && selection.vehicleType && selection.makeId && selection.modelId && selection.year ? (
           <VehiclePickerStage
+            direction={direction}
             eyebrow="YOUR VEHICLE"
             onBack={goBack}
             subtitle="Confirm the identity before adding details."
@@ -383,13 +392,13 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
               </View>
               <Text style={styles.confirmTitle}>{[make?.name, model?.name].filter(Boolean).join(' ')}</Text>
               <Text style={styles.confirmMeta}>{[generation?.label, selection.year].filter(Boolean).join(' · ')}</Text>
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 onPress={() => onComplete(selection)}
-                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+                style={[styles.primaryButton]}>
                 <Text style={styles.primaryButtonText}>USE THIS VEHICLE</Text>
                 <Ionicons name="arrow-forward" size={17} color={colors.text} />
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
           </VehiclePickerStage>
         ) : null}

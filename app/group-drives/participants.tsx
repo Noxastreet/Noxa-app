@@ -1,7 +1,8 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { NoxaAvatar, NoxaButton, NoxaInput, NoxaLoadingState } from '@/src/components/ui';
@@ -34,31 +35,31 @@ function SelectMark({ selected, disabled }: { selected: boolean; disabled?: bool
 
 function FriendRow({ friend, selected, onPress }: { friend: DriveInviteFriend; selected: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${friend.displayName}, ${friend.unavailable ? 'already invited' : selected ? 'selected' : 'not selected'}`}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected || friend.unavailable, disabled: friend.unavailable }}
       disabled={friend.unavailable}
       onPress={onPress}
-      style={({ pressed }) => [styles.optionRow, pressed && styles.pressed, friend.unavailable && styles.disabled]}>
+      style={[styles.optionRow, friend.unavailable && styles.disabled]}>
       <NoxaAvatar initials={initials(friend.displayName)} size={44} />
       <View style={styles.optionCopy}>
         <Text numberOfLines={1} style={styles.optionTitle}>{friend.displayName}</Text>
         <Text style={styles.optionCaption}>{friend.unavailable ? 'Already part of this drive' : 'Mutual friend'}</Text>
       </View>
       <SelectMark selected={selected || friend.unavailable} disabled={friend.unavailable} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 function CrewRow({ crew, selected, onPress }: { crew: DriveInviteCrew; selected: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${crew.name}, ${crew.memberCount} individual invitations, ${selected ? 'selected' : 'not selected'}`}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.optionRow, pressed && styles.pressed]}>
+      style={[styles.optionRow]}>
       <View style={styles.crewIcon}><Ionicons name="people" size={20} color={colors.text} /></View>
       <View style={styles.optionCopy}>
         <Text numberOfLines={1} style={styles.optionTitle}>{crew.name}</Text>
@@ -67,7 +68,7 @@ function CrewRow({ crew, selected, onPress }: { crew: DriveInviteCrew; selected:
         </Text>
       </View>
       <SelectMark selected={selected} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 

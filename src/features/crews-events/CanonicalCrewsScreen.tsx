@@ -1,3 +1,5 @@
+import { useReducedMotion } from 'react-native-reanimated';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -6,7 +8,6 @@ import {
   Alert,
   Image,
   Modal,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -18,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   NoxaButton,
+  NoxaDetailReveal,
   NoxaPressableSurface,
   NoxaRootHeader,
   NoxaScreen,
@@ -340,6 +342,7 @@ function CreateCrewModal({
     joinPolicy: JoinPolicy;
   }) => void;
 }) {
+  const reduceMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
@@ -359,7 +362,7 @@ function CreateCrewModal({
 
   return (
     <Modal
-      animationType="slide"
+      animationType={reduceMotion ? "none" : "slide"}
       presentationStyle="fullScreen"
       visible={visible}
       onRequestClose={close}
@@ -371,14 +374,14 @@ function CreateCrewModal({
             { height: 58 + insets.top, paddingTop: insets.top },
           ]}
         >
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Close"
             accessibilityRole="button"
             onPress={close}
-            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+            style={styles.iconButton}
           >
             <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
           <Text style={styles.modalTitle}>CREATE CREW</Text>
           <View style={styles.iconButton} />
         </View>
@@ -455,15 +458,14 @@ function CreateCrewModal({
                 { label: "PUBLIC", value: true },
                 { label: "PRIVATE", value: false },
               ].map((option) => (
-                <Pressable
+                <NoxaMotionPressable
                   key={option.label}
                   accessibilityRole="button"
                   accessibilityState={{ selected: option.value === isPublic }}
                   onPress={() => setIsPublic(option.value)}
-                  style={({ pressed }) => [
+                  style={[
                     styles.option,
                     option.value === isPublic && styles.optionActive,
-                    pressed && styles.pressed,
                   ]}
                 >
                   <Text
@@ -474,7 +476,7 @@ function CreateCrewModal({
                   >
                     {option.label}
                   </Text>
-                </Pressable>
+                </NoxaMotionPressable>
               ))}
             </View>
           </View>
@@ -488,15 +490,14 @@ function CreateCrewModal({
                   { label: "APPROVAL", value: "approval" as JoinPolicy },
                   { label: "INVITE", value: "invite_only" as JoinPolicy },
                 ].map((option) => (
-                  <Pressable
+                  <NoxaMotionPressable
                     key={option.value}
                     accessibilityRole="button"
                     accessibilityState={{ selected: option.value === joinPolicy }}
                     onPress={() => setJoinPolicy(option.value)}
-                    style={({ pressed }) => [
+                    style={[
                       styles.option,
                       option.value === joinPolicy && styles.optionActive,
-                      pressed && styles.pressed,
                     ]}
                   >
                     <Text
@@ -507,7 +508,7 @@ function CreateCrewModal({
                     >
                       {option.label}
                     </Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 ))}
               </View>
             </View>
@@ -960,7 +961,9 @@ export default function CanonicalCrewsScreen() {
           </NoxaPressableSurface>
         ) : null}
 
-        {content}
+        <NoxaDetailReveal key={`${filter}:${loading ? "loading" : hero ? "ready" : "empty"}`} style={styles.contentStage}>
+          {content}
+        </NoxaDetailReveal>
       </ScrollView>
 
       <CreateCrewModal
@@ -974,13 +977,13 @@ export default function CanonicalCrewsScreen() {
 }
 
 const styles = StyleSheet.create({
+  contentStage: { gap: spacing.lg },
   content: {
     paddingHorizontal: 0,
     paddingTop: spacing.lg,
     paddingBottom: 136,
     gap: spacing.lg,
   },
-  pressed: { opacity: 0.8, transform: [{ scale: 0.99 }] },
   topBar: {
     minHeight: 72,
     flexDirection: "row",

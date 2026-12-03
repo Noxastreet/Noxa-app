@@ -1,9 +1,9 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -25,14 +25,14 @@ export function CrewModuleHeader({
 }) {
   return (
     <View style={styles.header}>
-      <Pressable
+      <NoxaMotionPressable
         accessibilityLabel="Go back"
         accessibilityRole="button"
         onPress={() => router.back()}
-        style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+        style={[styles.headerButton]}
       >
         <Ionicons name="chevron-back" size={21} color={colors.text} />
-      </Pressable>
+      </NoxaMotionPressable>
       <View style={styles.headerCopy}>
         <View style={styles.titleRow}>
           <Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>
@@ -62,19 +62,18 @@ export function CrewModuleIconButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={label}
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.headerButton,
         disabled && styles.disabled,
-        pressed && !disabled && styles.pressed,
       ]}
     >
       <Ionicons name={icon} size={18} color={colors.textMuted} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
   Animated,
+  Easing,
   PanResponder,
   Platform,
   StyleSheet,
@@ -21,6 +22,8 @@ type Props = {
   topOffset: number;
   snap: DriveTogetherSheetSnap;
   onSnapChange: (snap: DriveTogetherSheetSnap) => void;
+  visible: boolean;
+  onHidden: () => void;
   children: React.ReactNode;
 };
 
@@ -34,6 +37,8 @@ export function DriveTogetherSheet({
   topOffset,
   snap,
   onSnapChange,
+  visible,
+  onHidden,
   children,
 }: Props) {
   const reduceMotion = useReducedMotion();
@@ -63,15 +68,21 @@ export function DriveTogetherSheet({
 
   const translateY = useRef(
     new Animated.Value(
-      translateForSnap(reduceMotion ? snap : 'collapsed'),
+      reduceMotion ? translateForSnap(snap) : heights.expanded,
     ),
   ).current;
-  const startTranslateRef = useRef(
-    translateForSnap(reduceMotion ? snap : 'collapsed'),
-  );
+  const startTranslateRef = useRef(reduceMotion ? translateForSnap(snap) : heights.expanded);
+  const visibleRef = useRef(visible);
+  const motionEpoch = useRef(0);
+  const lastVisibleContent = useRef(children);
+  useLayoutEffect(() => {
+    visibleRef.current = visible;
+    if (visible) lastVisibleContent.current = children;
+  }, [children, visible]);
 
   const settleTo = useCallback(
     (target: DriveTogetherSheetSnap) => {
+      if (!visibleRef.current) return;
       const next = translateForSnap(target);
       startTranslateRef.current = next;
       translateY.stopAnimation();
@@ -91,21 +102,46 @@ export function DriveTogetherSheet({
   );
 
   useEffect(() => {
-    settleTo(snap);
-  }, [settleTo, snap]);
+    const epoch = ++motionEpoch.current;
+    if (visible) {
+      settleTo(snap);
+    } else {
+      translateY.stopAnimation();
+      const finish = () => {
+        if (motionEpoch.current === epoch && !visibleRef.current) onHidden();
+      };
+      if (reduceMotion) {
+        translateY.setValue(heights.expanded);
+        finish();
+      } else {
+        Animated.timing(translateY, {
+          toValue: heights.expanded,
+          duration: animations.step,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: true,
+        }).start(({ finished }) => { if (finished) finish(); });
+      }
+    }
+    return () => {
+      motionEpoch.current += 1;
+      translateY.stopAnimation();
+    };
+  }, [heights.expanded, onHidden, reduceMotion, settleTo, snap, translateY, visible]);
 
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_, gesture) =>
-          Math.abs(gesture.dy) > 5 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+          visibleRef.current && Math.abs(gesture.dy) > 5 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
         onPanResponderGrant: () => {
+          if (!visibleRef.current) return;
           startTranslateRef.current = translateForSnap(snap);
           translateY.stopAnimation((value) => {
             startTranslateRef.current = value;
           });
         },
         onPanResponderMove: (_, gesture) => {
+          if (!visibleRef.current) return;
           const next = Math.max(
             0,
             Math.min(
@@ -116,6 +152,7 @@ export function DriveTogetherSheet({
           translateY.setValue(next);
         },
         onPanResponderRelease: (_, gesture) => {
+          if (!visibleRef.current) return;
           const projected = Math.max(
             0,
             Math.min(
@@ -152,6 +189,9 @@ export function DriveTogetherSheet({
 
   return (
     <Animated.View
+      pointerEvents={visible ? 'auto' : 'none'}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
       style={[
         styles.sheet,
         {
@@ -173,7 +213,7 @@ export function DriveTogetherSheet({
           styles.content,
           { paddingBottom: Math.max(spacing.md, bottomInset + spacing.sm) },
         ]}>
-        {children}
+        {visible ? children : lastVisibleContent.current}
       </View>
       </NoxaSurface>
     </Animated.View>

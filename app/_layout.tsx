@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import 'react-native-reanimated';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import '@/src/features/group-drive/runtime/nativeLocation';
 import '@/src/lib/liveDrive';
@@ -23,7 +23,7 @@ SplashScreen.setOptions({
   fade: true,
 });
 
-const detailScreenOptions = {
+const nativeCardOptions = {
   animation: 'default' as const,
   gestureEnabled: true,
   presentation: 'card' as const,
@@ -140,6 +140,8 @@ function QuickConnectDeepLinkBridge() {
 }
 
 export default function RootLayout() {
+  const reduceMotion = useReducedMotion();
+  const detailScreenOptions = { ...nativeCardOptions, animation: reduceMotion ? 'none' as const : nativeCardOptions.animation };
   return (
     <SafeAreaProvider>
       <ThemeProvider value={noxaTheme}>
@@ -147,7 +149,7 @@ export default function RootLayout() {
         <AuthDeepLinkBridge />
         <NoxaLiveActivityDeepLinkBridge />
         <QuickConnectDeepLinkBridge />
-        <Stack screenOptions={{ headerShown: false }}>
+        <Stack screenOptions={{ ...detailScreenOptions, headerShown: false }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="welcome" />
           <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />

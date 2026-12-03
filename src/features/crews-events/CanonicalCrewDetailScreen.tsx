@@ -1,9 +1,9 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   Alert,
-  Pressable,
   ScrollView,
   Share,
   StyleSheet,
@@ -320,13 +320,13 @@ function SectionTitle({ title, meta }: { title: string; meta?: string }) {
 
 function EventRow({ event }: { event: CrewEvent }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`Open ${event.title}`}
       accessibilityRole="button"
       onPress={() =>
         router.push({ pathname: "/event-details", params: { id: event.id } })
       }
-      style={({ pressed }) => [styles.eventRow, pressed && styles.pressed]}
+      style={styles.eventRow}
     >
       <CanonicalArtwork
         uri={event.cover_image_url}
@@ -346,7 +346,7 @@ function EventRow({ event }: { event: CrewEvent }) {
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={19} color={colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -404,13 +404,13 @@ function ActivityTab({
       </View>
 
       <SectionTitle title="CREW GARAGE" meta={`${vehicles.length} CARS`} />
-      <Pressable
+      <NoxaMotionPressable
         accessibilityLabel="Open crew garage"
         accessibilityRole="button"
         onPress={() =>
           router.push({ pathname: "/crew-garage", params: { id: crew.id } })
         }
-        style={({ pressed }) => [styles.garageCard, pressed && styles.pressed]}
+        style={styles.garageCard}
       >
         <CanonicalArtwork
           uri={vehicles[0]?.cover_image_url}
@@ -427,7 +427,7 @@ function ActivityTab({
             <Ionicons name="arrow-forward" size={18} color={colors.text} />
           </View>
         </CanonicalArtwork>
-      </Pressable>
+      </NoxaMotionPressable>
 
       {vehicles.length ? (
         <ScrollView
@@ -930,7 +930,7 @@ export default function CanonicalCrewDetailScreen() {
         />
 
         {error ? (
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Retry crew loading"
             accessibilityRole="button"
             onPress={() => void load()}
@@ -944,11 +944,12 @@ export default function CanonicalCrewDetailScreen() {
             <Text numberOfLines={2} style={styles.errorText}>
               {error}
             </Text>
-          </Pressable>
+          </NoxaMotionPressable>
         ) : null}
 
         <TabBar onChange={setActiveTab} value={activeTab} />
 
+        <NoxaDetailReveal key={activeTab} style={styles.loadedContent}>
         {activeTab === "activity" ? (
           <ActivityTab
             crew={crew}
@@ -962,6 +963,7 @@ export default function CanonicalCrewDetailScreen() {
           <MembersTab members={members} ownerId={crew.owner_id} />
         ) : null}
         {activeTab === "about" ? <AboutTab crew={crew} owner={owner} /> : null}
+        </NoxaDetailReveal>
         </NoxaDetailReveal>
       </ScrollView>
 
@@ -978,7 +980,6 @@ export default function CanonicalCrewDetailScreen() {
 const styles = StyleSheet.create({
   content: { paddingBottom: 104, gap: spacing.md },
   loadedContent: { gap: spacing.md },
-  pressed: { opacity: 0.8, transform: [{ scale: 0.99 }] },
   header: {
     minHeight: 64,
     paddingHorizontal: spacing.md,

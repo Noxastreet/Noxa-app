@@ -1,3 +1,5 @@
+import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Image } from "expo-image";
@@ -11,7 +13,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import Animated, {
@@ -923,10 +924,9 @@ function DriveTogetherNavigationChrome({
               />
             </View>
           ) : null}
-          <TouchableOpacity
+          <NoxaMotionPressable
             accessibilityLabel="Open Drive Together details"
             accessibilityRole="button"
-            activeOpacity={0.82}
             onPress={onOpenPanel}
             style={styles.driveNavigationSummaryPressable}
           >
@@ -934,7 +934,7 @@ function DriveTogetherNavigationChrome({
               meters={waiting ? null : navigation.remainingDistanceMeters}
               seconds={waiting ? null : navigation.remainingDurationSeconds}
               participantCount={navigation.participantCount} />
-          </TouchableOpacity>
+          </NoxaMotionPressable>
         </View>
       ) : null}
     </View>
@@ -1991,12 +1991,13 @@ export default function LiveMapScreen() {
           return lifecycle === "scheduled" || lifecycle === "live";
         });
 
-      eventsRef.current = rows;
+      const stableRows = retainEqualSnapshot(eventsRef.current, rows, equalScalarRows);
+      eventsRef.current = stableRows;
       if (isMountedRef.current) {
-        setEvents(rows);
+        setEvents(stableRows);
         setEventsRequestState("ready");
       }
-      return rows;
+      return stableRows;
     } catch (error) {
       logMapDataFailure("events", error);
       if (isMountedRef.current) setEventsRequestState("error");
@@ -2012,7 +2013,8 @@ export default function LiveMapScreen() {
     activeDriversRefreshInFlightRef.current = true;
     const requestId = activeDriversRequestIdRef.current + 1;
     activeDriversRequestIdRef.current = requestId;
-    if (isMountedRef.current) setActiveDriversRequestState("loading");
+    // A background reconciliation must not flash the initial loading state.
+    if (isMountedRef.current) setActiveDriversRequestState(current => current === "ready" ? current : "loading");
 
     try {
       const { data: sessionData, error: sessionError } =
@@ -2121,8 +2123,14 @@ export default function LiveMapScreen() {
           : driver;
       });
 
-      activeDriversRef.current = mergedDrivers;
-      setActiveDrivers(mergedDrivers);
+      const stableDrivers = retainEqualSnapshot(activeDriversRef.current, mergedDrivers, (a, b) => {
+        const { profile: aProfile, ...aPresence } = a;
+        const { profile: bProfile, ...bPresence } = b;
+        return equalScalarRows(aPresence, bPresence)
+          && (aProfile === bProfile || (aProfile !== null && bProfile !== null && equalScalarRows(aProfile, bProfile)));
+      });
+      activeDriversRef.current = stableDrivers;
+      setActiveDrivers(stableDrivers);
       setActiveDriversRequestState("ready");
     } catch (error) {
       logMapDataFailure("drivers", error);
@@ -3136,6 +3144,10 @@ export default function LiveMapScreen() {
     [events, mapObjectSelectionLocked, selectEvent],
   );
 
+  const handleHomeFollowChange = useCallback((following: boolean) => {
+    setIsCameraAwayFromUser(!following);
+  }, []);
+
   const handleUserPan = useCallback(() => {
     setIsCameraAwayFromUser(true);
     setIsRouteFollowing(false);
@@ -3237,7 +3249,7 @@ export default function LiveMapScreen() {
             ? setIsDriveTogetherFollowing
             : isRouteMode
               ? setIsRouteFollowing
-              : (following) => setIsCameraAwayFromUser(!following)
+              : handleHomeFollowChange
         }
         onMapPress={handleDriveTogetherMapPress}
         onUserLocationChange={handleMapboxUserLocation}
@@ -3360,11 +3372,10 @@ export default function LiveMapScreen() {
               {VISIBILITY_MODES.map((mode) => {
                 const selected = visibilityMode === mode.id;
                 return (
-                  <TouchableOpacity
+                  <NoxaMotionPressable
                     accessibilityLabel={`${mode.label}. ${mode.description}`}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
-                    activeOpacity={0.76}
                     key={mode.id}
                     onPress={() => void changeVisibilityMode(mode.id)}
                     style={[
@@ -3404,7 +3415,7 @@ export default function LiveMapScreen() {
                         color={colors.primaryHover}
                       />
                     ) : null}
-                  </TouchableOpacity>
+                  </NoxaMotionPressable>
                 );
               })}
             </NoxaSurface>
@@ -3593,7 +3604,7 @@ export default function LiveMapScreen() {
         initialFriendId={driveTogetherQuickStartFriendId}
         initialDestination={driveTogetherInitialDestination}
         eventDestinations={driveTogetherEventDestinations}
-        bottomOffset={driveTogetherPanelVisible ? 0 : eventCardBottom + spacing.sm}
+        bottomOffset={0}
         currentLocation={navigationLocation}
         following={isDriveTogetherFollowing}
         invitationId={normalizedDriveInvitationId ?? null}

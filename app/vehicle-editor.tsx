@@ -1,9 +1,10 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { NoxaButton, NoxaInput, NoxaScreen } from '@/src/components/ui';
 import { VehicleTypeIcon } from '@/src/features/garage/vehicle-picker/components/VehicleTypeIcon';
@@ -252,14 +253,14 @@ function getSaveErrorMessage(error: { message?: string } | unknown) {
 
 function BackButton({ disabled }: { disabled: boolean }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel="Go back"
       accessibilityRole="button"
       disabled={disabled}
       onPress={() => router.back()}
-      style={({ pressed }) => [styles.backButton, disabled && styles.disabled, pressed && !disabled && styles.pressed]}>
+      style={[styles.backButton, disabled && styles.disabled]}>
       <Ionicons name="chevron-back" size={22} color={colors.text} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -282,18 +283,18 @@ function ColorSelector({ disabled, error, onSelect, selectedColor }: { disabled:
           const isSelected = selectedColor === option.name;
 
           return (
-            <Pressable
+            <NoxaMotionPressable
               key={option.name}
               accessibilityRole="radio"
               accessibilityLabel={`Select ${option.name}`}
               accessibilityState={{ checked: isSelected }}
               disabled={disabled}
               onPress={() => onSelect(option.name)}
-              style={({ pressed }) => [styles.colorChip, isSelected && styles.colorChipSelected, pressed && styles.pressed, disabled && styles.disabled]}
+              style={[styles.colorChip, isSelected && styles.colorChipSelected, disabled && styles.disabled]}
             >
               <View style={[styles.swatch, { backgroundColor: option.value }]} />
               <Text style={styles.colorName}>{option.name}</Text>
-            </Pressable>
+            </NoxaMotionPressable>
           );
         })}
       </View>
@@ -365,15 +366,15 @@ function VehicleCoverEditor({
         </View>
       </View>
       <View style={styles.coverActions}>
-        <Pressable accessibilityRole="button" disabled={disabled} onPress={onChoose} style={({ pressed }) => [styles.coverActionButton, pressed && styles.pressed, disabled && styles.disabled]}>
+        <NoxaMotionPressable accessibilityRole="button" disabled={disabled} onPress={onChoose} style={[styles.coverActionButton, disabled && styles.disabled]}>
           <Ionicons name="image" size={16} color={colors.text} />
           <Text style={styles.coverActionText}>{hasImage ? 'CHANGE COVER' : 'CHOOSE COVER'}</Text>
-        </Pressable>
+        </NoxaMotionPressable>
         {hasImage ? (
-          <Pressable accessibilityRole="button" disabled={disabled} onPress={onRemove} style={({ pressed }) => [styles.coverActionButton, styles.coverRemoveButton, pressed && styles.pressed, disabled && styles.disabled]}>
+          <NoxaMotionPressable accessibilityRole="button" disabled={disabled} onPress={onRemove} style={[styles.coverActionButton, styles.coverRemoveButton, disabled && styles.disabled]}>
             <Ionicons name="trash-outline" size={16} color={colors.primary} />
             <Text style={[styles.coverActionText, styles.coverRemoveText]}>REMOVE</Text>
-          </Pressable>
+          </NoxaMotionPressable>
         ) : null}
         {isBusy ? <ActivityIndicator color={colors.primary} size="small" /> : null}
       </View>
@@ -384,14 +385,14 @@ function VehicleCoverEditor({
 
 function VisibilityOption({ active, description, disabled, icon, label, onPress }: { active: boolean; description: string; disabled: boolean; icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ checked: active }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.visibilityOption, active && styles.visibilityOptionActive, pressed && styles.pressed, disabled && styles.disabled]}>
+    <NoxaMotionPressable accessibilityRole="radio" accessibilityState={{ checked: active }} disabled={disabled} onPress={onPress} style={[styles.visibilityOption, active && styles.visibilityOptionActive, disabled && styles.disabled]}>
       <View style={[styles.visibilityIcon, active && styles.visibilityIconActive]}>
         <Ionicons name={icon} size={20} color={active ? colors.primaryHover : colors.textMuted} />
       </View>
       <Text style={styles.visibilityTitle}>{label}</Text>
       <Text style={styles.visibilityDescription}>{description}</Text>
       <View style={[styles.radio, active && styles.radioActive]}>{active ? <View style={styles.radioDot} /> : null}</View>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 

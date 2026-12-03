@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -5,7 +6,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -86,13 +86,13 @@ const activityVisuals: Record<
 
 function BackButton() {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel="Go back"
       accessibilityRole="button"
       onPress={() => router.back()}
-      style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}>
+      style={[styles.headerAction]}>
       <Ionicons name="chevron-back" size={22} color={colors.text} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -180,11 +180,11 @@ function ActivityRow({
     : formatRelativeTime(item.timestamp);
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${item.title}. ${item.subtitle}`}
       accessibilityRole="button"
       onPress={() => onOpen(item)}
-      style={({ pressed }) => [styles.activityRow, pressed && styles.rowPressed]}>
+      style={[styles.activityRow]}>
       <ActivityArtwork item={item} />
       <View style={styles.activityCopy}>
         <Text numberOfLines={1} style={styles.activityTitle}>{item.title}</Text>
@@ -193,31 +193,31 @@ function ActivityRow({
 
         {item.kind === 'crew' || item.kind === 'drive' ? (
           <View style={styles.invitationActions}>
-            <Pressable
+            <NoxaMotionPressable
               accessibilityRole="button"
               disabled={isBusy}
               onPress={(event) => {
                 event.stopPropagation();
                 onRespond(item, true);
               }}
-              style={({ pressed }) => [styles.acceptButton, pressed && styles.pressed, isBusy && styles.disabled]}>
+              style={[styles.acceptButton, isBusy && styles.disabled]}>
               <Text style={styles.acceptText}>{isBusy ? 'Working…' : 'Accept'}</Text>
-            </Pressable>
-            <Pressable
+            </NoxaMotionPressable>
+            <NoxaMotionPressable
               accessibilityRole="button"
               disabled={isBusy}
               onPress={(event) => {
                 event.stopPropagation();
                 onRespond(item, false);
               }}
-              style={({ pressed }) => [styles.declineButton, pressed && styles.pressed, isBusy && styles.disabled]}>
+              style={[styles.declineButton, isBusy && styles.disabled]}>
               <Text style={styles.declineText}>Decline</Text>
-            </Pressable>
+            </NoxaMotionPressable>
           </View>
         ) : null}
       </View>
       <Ionicons name="chevron-forward" size={16} color={colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -522,13 +522,13 @@ export default function NotificationsScreen() {
         <NoxaHeader
           left={<BackButton />}
           right={
-            <Pressable
+            <NoxaMotionPressable
               accessibilityLabel="Refresh activity"
               accessibilityRole="button"
               onPress={() => void loadActivities(true)}
-              style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}>
+              style={[styles.headerAction]}>
               <Ionicons name="refresh" size={18} color={colors.textMuted} />
-            </Pressable>
+            </NoxaMotionPressable>
           }
           title="NOTIFICATIONS"
           subtitle="Real activity from your NOXA world"
@@ -557,22 +557,22 @@ export default function NotificationsScreen() {
                   title="Sign in to see activity"
                   body="Followers, Crew invitations and upcoming Events will appear here."
                 />
-                <Pressable
+                <NoxaMotionPressable
                   accessibilityRole="button"
                   onPress={() => router.push('/sign-in')}
-                  style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]}>
+                  style={[styles.primaryAction]}>
                   <Text style={styles.primaryActionText}>SIGN IN</Text>
-                </Pressable>
+                </NoxaMotionPressable>
               </View>
             ) : errorMessage ? (
               <View style={styles.emptyStack}>
                 <NoxaEmptyState icon="cloud-offline-outline" title="Notifications unavailable" body={errorMessage} />
-                <Pressable
+                <NoxaMotionPressable
                   accessibilityRole="button"
                   onPress={() => void loadActivities()}
-                  style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]}>
+                  style={[styles.primaryAction]}>
                   <Text style={styles.primaryActionText}>TRY AGAIN</Text>
-                </Pressable>
+                </NoxaMotionPressable>
               </View>
             ) : activities.length === 0 ? (
               <NoxaEmptyState

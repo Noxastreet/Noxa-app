@@ -19,7 +19,7 @@ const vehicleDetail = read('app/vehicle-details.tsx');
 const detailReveal = read('src/components/ui/NoxaDetailReveal.tsx');
 
 assert(
-  /const detailScreenOptions = \{[\s\S]*animation:\s*'default'[\s\S]*gestureEnabled:\s*true[\s\S]*presentation:\s*'card'[\s\S]*backgroundColor:\s*colors\.background/.test(layout),
+  /const nativeCardOptions = \{[\s\S]*animation:\s*'default'[\s\S]*gestureEnabled:\s*true[\s\S]*presentation:\s*'card'[\s\S]*backgroundColor:\s*colors\.background/.test(layout),
   'Detail navigation must use native hierarchical card transitions with gestures and a stable NOXA background.',
 );
 
@@ -87,4 +87,10 @@ assert(
   'Root/detail navigation must not reintroduce whole-screen fade transitions.',
 );
 
+assert(
+  /const reduceMotion = useReducedMotion\(\)/.test(layout)
+    && /animation: reduceMotion \? 'none' as const : nativeCardOptions\.animation/.test(layout)
+    && /screenOptions=\{\{ \.\.\.detailScreenOptions, headerShown: false \}\}/.test(layout),
+  'All native stack routes must have a stable background and obey Reduced Motion.',
+);
 console.log('PASS: NOXA detail navigation motion foundation');

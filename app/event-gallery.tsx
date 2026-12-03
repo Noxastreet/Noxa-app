@@ -1,3 +1,5 @@
+import { useReducedMotion } from 'react-native-reanimated';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
@@ -7,7 +9,6 @@ import {
   Alert,
   Image,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -71,6 +72,7 @@ function safeExtension(asset: ImagePicker.ImagePickerAsset, contentType: string)
 }
 
 export default function EventGalleryScreen() {
+  const reduceMotion = useReducedMotion();
   const params = useLocalSearchParams<{ id?: string }>();
   const eventId = typeof params.id === "string" ? params.id : "";
   const [event, setEvent] = useState<EventRow | null>(null);
@@ -299,28 +301,28 @@ export default function EventGalleryScreen() {
   return (
     <NoxaScreen padded={false}>
       <View style={styles.header}>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityLabel="Go back"
           accessibilityRole="button"
           onPress={() => router.back()}
-          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+          style={[styles.headerButton]}
         >
           <Ionicons name="chevron-back" size={21} color={colors.text} />
-        </Pressable>
+        </NoxaMotionPressable>
         <View style={styles.headerCopy}>
           <Text style={styles.headerTitle}>EVENT GALLERY</Text>
           <Text numberOfLines={1} style={styles.headerSubtitle}>{event?.title ?? "NOXA event"}</Text>
         </View>
         <Text style={styles.photoCount}>{items.length} PHOTOS</Text>
         {canUpload ? (
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Add event photo"
             accessibilityRole="button"
             onPress={() => void chooseImage()}
-            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+            style={[styles.addButton]}
           >
             <Ionicons name="add" size={22} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
         ) : null}
       </View>
 
@@ -405,15 +407,14 @@ export default function EventGalleryScreen() {
               {items.map((item, index) => {
                 const wide = index % 5 === 0;
                 return (
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityLabel={item.caption || "Open event photo"}
                     accessibilityRole="imagebutton"
                     key={item.id}
                     onPress={() => setSelectedItem(item)}
-                    style={({ pressed }) => [
+                    style={[
                       styles.tile,
                       wide && styles.tileWide,
-                      pressed && styles.pressed,
                     ]}
                   >
                     <Image source={{ uri: item.signedUrl }} style={styles.tileImage} />
@@ -434,7 +435,7 @@ export default function EventGalleryScreen() {
                         </Text>
                       </View>
                     </View>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 );
               })}
             </View>
@@ -443,23 +444,23 @@ export default function EventGalleryScreen() {
       )}
 
       <Modal
-        animationType="fade"
+        animationType={reduceMotion ? "none" : "fade"}
         visible={selectedItem !== null}
         onRequestClose={() => setSelectedItem(null)}
       >
         <View style={styles.lightbox}>
           <View style={styles.lightboxHeader}>
-            <Pressable accessibilityRole="button"
+            <NoxaMotionPressable accessibilityRole="button"
               accessibilityLabel="Close photo"
               onPress={() => setSelectedItem(null)}
               style={styles.lightboxButton}
             >
               <Ionicons name="close" size={22} color={colors.text} />
-            </Pressable>
+            </NoxaMotionPressable>
             <Text style={styles.lightboxTitle}>EVENT PHOTO</Text>
             {selectedItem
             && (selectedItem.uploader_id === currentUserId || isHost) ? (
-              <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(deleting) }}
+              <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(deleting) }}
                 accessibilityLabel="Remove photo"
                 disabled={deleting}
                 onPress={confirmDelete}
@@ -470,7 +471,7 @@ export default function EventGalleryScreen() {
                 ) : (
                   <Ionicons name="trash-outline" size={20} color={colors.primaryHover} />
                 )}
-              </Pressable>
+              </NoxaMotionPressable>
             ) : <View style={styles.lightboxButton} />}
           </View>
           {selectedItem ? (

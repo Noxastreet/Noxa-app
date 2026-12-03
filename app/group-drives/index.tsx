@@ -1,9 +1,9 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -48,11 +48,11 @@ function DriveRow({ item }: { item: GroupDriveListItem }) {
   };
   const dateValue = terminal ? item.completedAt : item.scheduledStartAt;
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${item.title}, ${item.sessionStatus}`}
       accessibilityRole="button"
       onPress={open}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+      style={[styles.row]}>
       <View style={styles.rowTop}>
         <DriveStatus status={item.sessionStatus} />
         {invited ? <Text style={styles.invited}>Invitation</Text> : null}
@@ -69,7 +69,7 @@ function DriveRow({ item }: { item: GroupDriveListItem }) {
         <Text style={styles.meta}>{formatDriveDistance(item.routeDistanceMeters)}</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} style={styles.chevron} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 

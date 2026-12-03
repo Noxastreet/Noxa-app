@@ -1,8 +1,10 @@
+import { useReducedMotion } from 'react-native-reanimated';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { NoxaButton } from '@/src/components/ui';
@@ -60,11 +62,11 @@ function PointRow({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${label}, ${point?.label ?? 'not selected'}`}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.pointRow, pressed && styles.pressed]}>
+      style={[styles.pointRow]}>
       <View style={styles.pointIcon}>
         <Ionicons name={icon} size={20} color={point ? colors.primaryHover : colors.textMuted} />
       </View>
@@ -75,11 +77,12 @@ function PointRow({
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 export default function GroupDriveRouteScreen() {
+  const reduceMotion = useReducedMotion();
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const editMode = params.mode === 'edit';
@@ -217,7 +220,7 @@ export default function GroupDriveRouteScreen() {
         title={editMode ? 'Save route' : 'Calculate route'}
         trailingIcon={editMode ? undefined : <Ionicons name="arrow-forward" size={18} color={colors.text} />}
       />
-      <Modal animationType="slide" visible={pickerTarget !== null} onRequestClose={() => setPickerTarget(null)}>
+      <Modal animationType={reduceMotion ? "none" : "slide"} visible={pickerTarget !== null} onRequestClose={() => setPickerTarget(null)}>
         <MapboxEventLocationPickerCompat
           confirmLabel={pickerTarget === 'start' ? 'Confirm Start' : 'Confirm Destination'}
           headerTitle={pickerTarget === 'start' ? 'Group Drive start' : 'Group Drive destination'}

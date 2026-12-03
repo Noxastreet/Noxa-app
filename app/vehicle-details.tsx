@@ -1,7 +1,8 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ImageBackground, Pressable, ScrollView, StyleSheet, Text, View, type ImageStyle } from 'react-native';
+import { ActivityIndicator, Alert, ImageBackground, ScrollView, StyleSheet, Text, View, type ImageStyle } from 'react-native';
 
 import { NoxaAvatar, NoxaBadge, NoxaButton, NoxaDetailReveal, NoxaIconButton, NoxaScreen, NoxaSurface } from '@/src/components/ui';
 import { EntityActionSheet, type EntityAction } from '@/src/features/crews-events/EntityActionSheet';
@@ -172,11 +173,11 @@ function OwnerCard({ owner }: { owner: VehicleOwner }) {
   }
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="button"
       accessibilityLabel="View owner profile"
       onPress={() => router.push({ pathname: '/driver-profile/[id]', params: { id: owner.id } })}
-      style={({ pressed }) => [styles.ownerCard, pressed && styles.pressed]}>
+      style={[styles.ownerCard]}>
       <NoxaAvatar imageUrl={owner.avatar_url} initials={formatOwnerInitials(owner)} size={48} />
       <View style={styles.ownerCopy}>
         <Text style={styles.eyebrow}>OWNER</Text>
@@ -184,7 +185,7 @@ function OwnerCard({ owner }: { owner: VehicleOwner }) {
         {ownerMeta ? <Text style={styles.ownerMeta}>{ownerMeta}</Text> : null}
       </View>
       <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 

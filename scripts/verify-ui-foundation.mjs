@@ -78,6 +78,27 @@ assert(
   'Empty states must remain flat L1 content rather than becoming another card.',
 );
 
+const rows = fs.readFileSync('src/components/ui/NoxaListRow.tsx', 'utf8');
+const topBar = fs.readFileSync('src/components/ui/NoxaTopBar.tsx', 'utf8');
+assert(
+  /style=\{\[styles\.content, loading && styles\.hiddenContent\]\}/.test(button)
+    && /hiddenContent: \{ opacity: 0 \}/.test(button)
+    && /loadingOverlay: \{ \.\.\.StyleSheet\.absoluteFillObject/.test(button)
+    && /accessibilityElementsHidden=\{loading\}/.test(button),
+  'Loading must preserve the complete action geometry while showing one accessible busy state.',
+);
+assert(
+  /maxWidth: '36%', flexShrink: 1/.test(rows)
+    && /accessibilityLabel=\{\[label, value, caption\]\.filter\(Boolean\)\.join/.test(rows)
+    && /caption: \{[^\n]+fontSize: 13, lineHeight: 18/.test(rows),
+  'List rows must preserve readable labels and include supporting content in accessible names.',
+);
+assert(
+  /left \|\| centered \?/.test(topBar) && /right \|\| centered \?/.test(topBar)
+    && /centeredText: \{ textAlign: 'center' \}/.test(topBar),
+  'Header must reserve balanced side slots only when needed and center wrapped titles.',
+);
+
 if (!process.exitCode) {
   console.log('NOXA UI foundation contract passed.');
 }

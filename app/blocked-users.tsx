@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -5,7 +6,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -81,13 +81,13 @@ export default function BlockedUsersScreen() {
       <View style={styles.shell}>
         <NoxaHeader
           left={
-            <Pressable
+            <NoxaMotionPressable
               accessibilityLabel="Go back"
               accessibilityRole="button"
               onPress={() => router.back()}
-              style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+              style={[styles.backButton]}>
               <Ionicons name="chevron-back" size={22} color={colors.text} />
-            </Pressable>
+            </NoxaMotionPressable>
           }
           title="BLOCKED USERS"
           subtitle="People hidden from your NOXA experience"
@@ -107,11 +107,11 @@ export default function BlockedUsersScreen() {
               <Text style={styles.stateText}>Loading blocked users…</Text>
             </View>
           ) : error ? (
-            <Pressable accessibilityRole="button" onPress={() => void load()} style={({ pressed }) => [styles.state, pressed && styles.pressed]}>
+            <NoxaMotionPressable accessibilityRole="button" onPress={() => void load()} style={[styles.state]}>
               <Ionicons name="cloud-offline-outline" size={25} color={colors.primaryHover} />
               <Text style={styles.stateTitle}>Unable to load</Text>
               <Text style={styles.stateText}>{error} Tap to retry.</Text>
-            </Pressable>
+            </NoxaMotionPressable>
           ) : users.length ? (
             <View style={styles.list}>
               {users.map((user, index) => {
@@ -135,14 +135,14 @@ export default function BlockedUsersScreen() {
                       <Text numberOfLines={1} style={styles.userName}>{user.blocked_display_name}</Text>
                       <Text numberOfLines={1} style={styles.userHandle}>{handle}</Text>
                     </View>
-                    <Pressable
+                    <NoxaMotionPressable
                       accessibilityLabel={`Unblock ${user.blocked_display_name}`}
                       accessibilityRole="button"
                       disabled={busy}
                       onPress={() => confirmUnblock(user)}
-                      style={({ pressed }) => [styles.unblockButton, pressed && styles.pressed, busy && styles.disabled]}>
+                      style={[styles.unblockButton, busy && styles.disabled]}>
                       {busy ? <ActivityIndicator color={colors.textMuted} size="small" /> : <Text style={styles.unblockText}>UNBLOCK</Text>}
-                    </Pressable>
+                    </NoxaMotionPressable>
                   </View>
                 );
               })}

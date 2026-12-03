@@ -1,11 +1,12 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
 import {
   FlatList,
   type ListRenderItemInfo,
   Modal,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -46,11 +47,11 @@ function CountryRow({
   selected: boolean;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={selected ? `${country.name}, selected` : country.name}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.row, !isLast && styles.rowDivider, pressed && styles.rowPressed]}>
+      style={[styles.row, !isLast && styles.rowDivider]}>
       <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.flag}>
         {flagEmojiForCountryCode(country.code)}
       </Text>
@@ -61,13 +62,14 @@ function CountryRow({
       {selected ? (
         <Ionicons color={colors.primaryHover} name="checkmark-circle" size={20} style={styles.rowCheck} />
       ) : null}
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 type ListRow = { key: string; kind: 'label'; label: string } | { key: string; kind: 'country'; country: Country };
 
 export function CountryPicker({ onClose, onSelect, selectedCode, visible }: CountryPickerProps) {
+  const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState('');
 
   const filteredCountries = useMemo(
@@ -123,17 +125,17 @@ export function CountryPicker({ onClose, onSelect, selectedCode, visible }: Coun
   };
 
   return (
-    <Modal animationType="slide" onRequestClose={closePicker} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} visible={visible}>
+    <Modal animationType={reduceMotion ? "none" : "slide"} onRequestClose={closePicker} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} visible={visible}>
       <View style={styles.root}>
         <View style={styles.header}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Close country picker"
             accessibilityRole="button"
             hitSlop={8}
             onPress={closePicker}
-            style={({ pressed }) => [styles.closeButton, pressed && styles.rowPressed]}>
+            style={[styles.closeButton]}>
             <Ionicons color={colors.text} name="close" size={22} />
-          </Pressable>
+          </NoxaMotionPressable>
           <View style={styles.headerCopy}>
             <Text style={styles.title}>Country</Text>
             <Text style={styles.subtitle}>Search or pick from popular countries.</Text>
@@ -153,9 +155,9 @@ export function CountryPicker({ onClose, onSelect, selectedCode, visible }: Coun
             value={query}
           />
           {query ? (
-            <Pressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => setQuery('')}>
+            <NoxaMotionPressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => setQuery('')}>
               <Ionicons color={colors.textQuiet} name="close-circle" size={18} />
-            </Pressable>
+            </NoxaMotionPressable>
           ) : null}
         </View>
 

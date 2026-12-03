@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -6,7 +7,6 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -201,14 +201,14 @@ export default function CrewChatScreen() {
         style={styles.flex}
       >
         <View style={styles.header}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Go back"
             accessibilityRole="button"
             onPress={() => router.back()}
-            style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+            style={[styles.headerButton]}
           >
             <Ionicons name="chevron-back" size={21} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
           <View style={styles.headerCopy}>
             <View style={styles.titleRow}>
               <Text numberOfLines={1} style={styles.headerTitle}>CREW CHAT</Text>
@@ -221,14 +221,14 @@ export default function CrewChatScreen() {
               {crew?.name ?? "NOXA crew"} · {memberCount} members
             </Text>
           </View>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Refresh crew chat"
             accessibilityRole="button"
             onPress={() => void loadMessages()}
-            style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+            style={[styles.headerButton]}
           >
             <Ionicons name="refresh" size={18} color={colors.textMuted} />
-          </Pressable>
+          </NoxaMotionPressable>
         </View>
 
         {loading ? (
@@ -268,13 +268,13 @@ export default function CrewChatScreen() {
                     <Text style={styles.noticeLabel}>CREW NOTICE</Text>
                     <Text style={styles.noticeText}>{crew.description}</Text>
                   </View>
-                  <Pressable accessibilityRole="button"
+                  <NoxaMotionPressable accessibilityRole="button"
                     accessibilityLabel="Hide crew notice"
                     onPress={() => setNoticeVisible(false)}
                     style={styles.noticeClose}
                   >
                     <Ionicons name="close" size={15} color={colors.textQuiet} />
-                  </Pressable>
+                  </NoxaMotionPressable>
                 </View>
               ) : null}
 
@@ -340,15 +340,14 @@ export default function CrewChatScreen() {
                 style={styles.input}
                 value={draft}
               />
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityLabel="Send message"
                 accessibilityRole="button"
                 disabled={!draft.trim() || sending}
                 onPress={() => void sendMessage()}
-                style={({ pressed }) => [
+                style={[
                   styles.sendButton,
                   (!draft.trim() || sending) && styles.sendDisabled,
-                  pressed && styles.pressed,
                 ]}
               >
                 {sending ? (
@@ -356,7 +355,7 @@ export default function CrewChatScreen() {
                 ) : (
                   <Ionicons name="arrow-up" size={20} color={colors.text} />
                 )}
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
           </>
         )}

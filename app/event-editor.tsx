@@ -1,3 +1,5 @@
+import { useReducedMotion } from 'react-native-reanimated';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -11,7 +13,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -172,6 +173,7 @@ function prefillFromEvent(event: EventRow): EventForm {
 }
 
 export default function EventEditorScreen() {
+  const reduceMotion = useReducedMotion();
   const navigation = useNavigation();
   const savingRef = useRef(false);
   const allowNavigationRef = useRef(false);
@@ -558,19 +560,18 @@ export default function EventEditorScreen() {
         style={styles.flex}
       >
         <View style={styles.editorHeader}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Go back"
             accessibilityRole="button"
             disabled={saving}
             onPress={() => router.back()}
-            style={({ pressed }) => [
+            style={[
               styles.backButton,
               saving && styles.disabled,
-              pressed && !saving && styles.pressed,
             ]}
           >
             <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
           <Text style={styles.headerTitle}>{title}</Text>
           <View style={styles.headerSpacer} />
         </View>
@@ -672,15 +673,14 @@ export default function EventEditorScreen() {
               {eventCategories.map((category) => {
                 const active = form.category === category.value;
                 return (
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityRole="radio"
                     accessibilityState={{ checked: active }}
                     key={category.value}
                     onPress={() => updateField("category", category.value)}
-                    style={({ pressed }) => [
+                    style={[
                       styles.categoryOption,
                       active && styles.categoryOptionActive,
-                      pressed && styles.pressed,
                     ]}
                   >
                     <Ionicons
@@ -691,7 +691,7 @@ export default function EventEditorScreen() {
                     <Text style={[styles.categoryText, active && styles.categoryTextActive]}>
                       {category.label}
                     </Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 );
               })}
             </View>
@@ -727,25 +727,23 @@ export default function EventEditorScreen() {
               </View>
             </View>
             <View style={styles.locationButtons}>
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 onPress={openMapSelector}
-                style={({ pressed }) => [
+                style={[
                   styles.locationAction,
                   styles.locationActionPrimary,
-                  pressed && styles.pressed,
                 ]}
               >
                 <Ionicons name="map-outline" size={17} color={colors.text} />
                 <Text style={styles.locationActionText}>CHOOSE ON MAP</Text>
-              </Pressable>
-              <Pressable
+              </NoxaMotionPressable>
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 onPress={useCurrentLocation}
                 disabled={isLocating}
-                style={({ pressed }) => [
+                style={[
                   styles.locationAction,
-                  pressed && styles.pressed,
                   isLocating && styles.disabled,
                 ]}
               >
@@ -757,7 +755,7 @@ export default function EventEditorScreen() {
                 <Text style={styles.locationActionText}>
                   {isLocating ? "LOCATING…" : "USE CURRENT"}
                 </Text>
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
             {coordinatesAttached ? (
               <View style={styles.verifiedRow}>
@@ -811,11 +809,10 @@ export default function EventEditorScreen() {
               />
             </View>
             {form.endAt ? (
-              <Pressable accessibilityRole="button"
+              <NoxaMotionPressable accessibilityRole="button"
                 onPress={() => updateField("endAt", null)}
-                style={({ pressed }) => [
+                style={[
                   styles.clearEnd,
-                  pressed && styles.pressed,
                 ]}
               >
                 <Ionicons
@@ -824,7 +821,7 @@ export default function EventEditorScreen() {
                   color={colors.textMuted}
                 />
                 <Text style={styles.clearEndText}>CLEAR END TIME</Text>
-              </Pressable>
+              </NoxaMotionPressable>
             ) : null}
           </View>
 
@@ -889,7 +886,7 @@ export default function EventEditorScreen() {
           />
         </View>
         <Modal
-          animationType="slide"
+          animationType={reduceMotion ? "none" : "slide"}
           visible={mapModalVisible}
           onRequestClose={() => setMapModalVisible(false)}
         >
@@ -916,7 +913,7 @@ export default function EventEditorScreen() {
           />
         ) : (
           <Modal
-            animationType="fade"
+            animationType={reduceMotion ? "none" : "fade"}
             transparent
             visible={pickerTarget !== null}
             onRequestClose={() => setPickerTarget(null)}
@@ -924,17 +921,17 @@ export default function EventEditorScreen() {
             <View style={styles.modalBackdrop}>
               <View style={styles.pickerSheet}>
                 <View style={styles.pickerHeader}>
-                  <Pressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerTarget(null)}>
+                  <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerTarget(null)}>
                     <Text style={styles.pickerAction}>Cancel</Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                   <Text style={styles.pickerTitle}>
                     {pickerTarget?.includes("Date")
                       ? "Select date"
                       : "Select time"}
                   </Text>
-                  <Pressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}>
+                  <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}>
                     <Text style={styles.pickerDone}>Done</Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 </View>
                 <DateTimePicker
                   value={draftDate}
@@ -965,13 +962,13 @@ function PickerRow({
   onPress: () => void;
 }) {
   return (
-    <Pressable accessibilityRole="button"
+    <NoxaMotionPressable accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.pickerRow, pressed && styles.pressed]}
+      style={[styles.pickerRow]}
     >
       <Text style={styles.pickerLabel}>{label}</Text>
       <Text style={styles.pickerValue}>{value}</Text>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -987,14 +984,13 @@ function HostOption({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="radio"
       accessibilityState={{ checked: active }}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.hostOption,
         active && styles.hostOptionActive,
-        pressed && styles.pressed,
       ]}>
       <View style={[styles.hostOptionIcon, active && styles.hostOptionIconActive]}>
         <Ionicons name={icon} size={18} color={active ? colors.primaryHover : colors.textMuted} />
@@ -1007,7 +1003,7 @@ function HostOption({
         size={18}
         color={active ? colors.primaryHover : colors.textQuiet}
       />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -1025,14 +1021,13 @@ function VisibilityOption({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="radio"
       accessibilityState={{ checked: active }}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.visibilityOption,
         active && styles.visibilityOptionActive,
-        pressed && styles.pressed,
       ]}
     >
       <View style={[styles.visibilityIcon, active && styles.visibilityIconActive]}>
@@ -1047,7 +1042,7 @@ function VisibilityOption({
       <View style={[styles.radio, active && styles.radioActive]}>
         {active ? <View style={styles.radioDot} /> : null}
       </View>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 

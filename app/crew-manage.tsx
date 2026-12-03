@@ -1,7 +1,8 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { NoxaButton, NoxaScreen } from '@/src/components/ui';
 import { CanonicalAvatar, CanonicalPill, type CanonicalProfile } from '@/src/features/crews-events/CanonicalPrimitives';
@@ -29,14 +30,14 @@ function handleOf(profile: CanonicalProfile | null) {
 
 function MiniAction({ title, danger, disabled, onPress }: { title: string; danger?: boolean; disabled?: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.miniAction, danger && styles.miniDanger, disabled && styles.disabled, pressed && !disabled && styles.pressed]}
+      style={[styles.miniAction, danger && styles.miniDanger, disabled && styles.disabled]}
     >
       <Text style={[styles.miniText, danger && styles.miniDangerText]}>{title}</Text>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -250,9 +251,9 @@ export default function CrewManageScreen() {
   return (
     <NoxaScreen padded={false}>
       <View style={styles.header}>
-        <Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+        <NoxaMotionPressable accessibilityLabel="Go back" accessibilityRole="button" onPress={() => router.back()} style={[styles.iconButton]}>
           <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </Pressable>
+        </NoxaMotionPressable>
         <View style={styles.headerCopy}>
           <Text style={styles.title}>CREW MANAGEMENT</Text>
           <Text numberOfLines={1} style={styles.subtitle}>{crew?.name ?? 'Crew'}</Text>
@@ -270,7 +271,7 @@ export default function CrewManageScreen() {
           <View style={styles.state}><Ionicons name="lock-closed-outline" size={32} color={colors.primary} /><Text style={styles.stateTitle}>Management unavailable</Text><Text style={styles.muted}>{error}</Text></View>
         ) : (
           <>
-            {error ? <Pressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)} style={styles.error}><Text style={styles.errorText}>{error}</Text></Pressable> : null}
+            {error ? <NoxaMotionPressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)} style={styles.error}><Text style={styles.errorText}>{error}</Text></NoxaMotionPressable> : null}
 
             <View style={styles.quickList}>
               <NoxaButton fullWidth title="Create Crew Event" onPress={() => router.push({ pathname: '/event-editor', params: { crewId } })} />

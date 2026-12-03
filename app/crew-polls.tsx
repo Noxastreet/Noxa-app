@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -5,7 +6,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -104,16 +104,15 @@ function PollOptionRow({
     ? Math.round((option.voteCount / totalVotes) * 100)
     : 0;
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${option.label}, ${percentage} percent, ${option.voteCount} votes`}
       accessibilityRole="button"
       disabled={closed || disabled}
       onPress={onVote}
-      style={({ pressed }) => [
+      style={[
         styles.option,
         option.selected && styles.optionSelected,
         (closed || disabled) && styles.optionDisabled,
-        pressed && !closed && !disabled && styles.pressed,
       ]}
     >
       <View
@@ -136,7 +135,7 @@ function PollOptionRow({
         </Text>
         <Text style={styles.optionVotes}>{option.voteCount}</Text>
       </View>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -166,16 +165,16 @@ function PollCard({
           </Text>
         </View>
         {canManage && !closed ? (
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Close poll"
             accessibilityRole="button"
             disabled={working}
             onPress={onClose}
-            style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
+            style={[styles.closeButton]}
           >
             <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
             <Text style={styles.closeText}>CLOSE</Text>
-          </Pressable>
+          </NoxaMotionPressable>
         ) : null}
       </View>
 
@@ -243,14 +242,14 @@ function PollComposer({
           <Text style={styles.composerEyebrow}>MANAGER TOOL</Text>
           <Text style={styles.composerTitle}>NEW CREW POLL</Text>
         </View>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityLabel="Close poll composer"
           accessibilityRole="button"
           onPress={onCancel}
-          style={({ pressed }) => [styles.dismissButton, pressed && styles.pressed]}
+          style={[styles.dismissButton]}
         >
           <Ionicons name="close" size={18} color={colors.textMuted} />
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
 
       <Text style={styles.fieldLabel}>QUESTION</Text>
@@ -287,29 +286,29 @@ function PollComposer({
               value={option}
             />
             {options.length > 2 ? (
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityLabel={`Remove option ${index + 1}`}
                 accessibilityRole="button"
                 onPress={() =>
                   setOptions((current) => current.filter((_, itemIndex) => itemIndex !== index))
                 }
-                style={({ pressed }) => [styles.removeOption, pressed && styles.pressed]}
+                style={[styles.removeOption]}
               >
                 <Ionicons name="remove" size={17} color={colors.textMuted} />
-              </Pressable>
+              </NoxaMotionPressable>
             ) : null}
           </View>
         ))}
       </View>
       {options.length < 6 ? (
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           onPress={() => setOptions((current) => [...current, ""])}
-          style={({ pressed }) => [styles.addOption, pressed && styles.pressed]}
+          style={[styles.addOption]}
         >
           <Ionicons name="add" size={16} color={colors.primaryHover} />
           <Text style={styles.addOptionText}>ADD OPTION</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       ) : null}
 
       <Text style={styles.fieldLabel}>VOTING WINDOW</Text>
@@ -317,20 +316,19 @@ function PollComposer({
         {durationOptions.map((item) => {
           const active = duration === item.hours;
           return (
-            <Pressable
+            <NoxaMotionPressable
               accessibilityRole="button"
               key={item.label}
               onPress={() => setDuration(item.hours)}
-              style={({ pressed }) => [
+              style={[
                 styles.durationButton,
                 active && styles.durationButtonActive,
-                pressed && styles.pressed,
               ]}
             >
               <Text style={[styles.durationText, active && styles.durationTextActive]}>
                 {item.label}
               </Text>
-            </Pressable>
+            </NoxaMotionPressable>
           );
         })}
       </View>
@@ -670,13 +668,13 @@ export default function CrewPollsScreen() {
               <View style={styles.errorBanner}>
                 <Ionicons name="alert-circle-outline" size={17} color={colors.warning} />
                 <Text style={styles.errorText}>{actionError}</Text>
-                <Pressable
+                <NoxaMotionPressable
                   accessibilityLabel="Dismiss error"
                   accessibilityRole="button"
                   onPress={() => setActionError(null)}
                 >
                   <Ionicons name="close" size={17} color={colors.textMuted} />
-                </Pressable>
+                </NoxaMotionPressable>
               </View>
             ) : null}
 
@@ -701,21 +699,20 @@ export default function CrewPollsScreen() {
                   item === "all" ? true : item === "closed" ? isPollClosed(poll) : !isPollClosed(poll),
                 ).length;
                 return (
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityRole="button"
                     key={item}
                     onPress={() => setFilter(item)}
-                    style={({ pressed }) => [
+                    style={[
                       styles.filterButton,
                       active && styles.filterButtonActive,
-                      pressed && styles.pressed,
                     ]}
                   >
                     <Text style={[styles.filterText, active && styles.filterTextActive]}>
                       {item.toUpperCase()}
                     </Text>
                     <Text style={[styles.filterCount, active && styles.filterCountActive]}>{count}</Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 );
               })}
             </View>

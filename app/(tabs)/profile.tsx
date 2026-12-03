@@ -1,16 +1,17 @@
+import { createLatestReadGate } from '@/src/lib/latestReadGate';
+import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
+import { Image, ImageBackground, type ImageStyle } from 'expo-image';
+import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   Alert,
-  Image,
-  ImageBackground,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  type ImageStyle,
 } from 'react-native';
 
 import {
@@ -181,10 +182,10 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
     return (
       <NoxaDetailReveal style={styles.section}>
         <Text style={styles.sectionEyebrow}>YOUR GARAGE</Text>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           onPress={() => router.push('/vehicle-picker')}
-          style={({ pressed }) => [styles.emptyGarage, pressed && styles.pressed]}>
+          style={styles.emptyGarage}>
           <View style={styles.emptyGarageIcon}>
             <Ionicons name="add" size={21} color={colors.primaryHover} />
           </View>
@@ -193,7 +194,7 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
             <Text style={styles.emptyGarageText}>Make your automotive identity visible in NOXA.</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} />
-        </Pressable>
+        </NoxaMotionPressable>
       </NoxaDetailReveal>
     );
   }
@@ -226,9 +227,9 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
     <NoxaDetailReveal style={styles.section}>
       <View style={styles.sectionHeaderRow}>
         <Text style={styles.sectionEyebrow}>YOUR GARAGE</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/garage')}>
+        <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/(tabs)/garage')}>
           <Text style={styles.sectionLink}>VIEW ALL</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
       <NoxaPressableSurface
         accessibilityLabel={`Open ${vehicle.brand} ${vehicle.model || ''}`.trim()}
@@ -244,7 +245,10 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
           <ImageBackground
             onError={() => setFailedCoverUrl(vehicle.cover_image_url)}
             source={{ uri: vehicle.cover_image_url }}
-            resizeMode="cover"
+            cachePolicy={remoteImageCachePolicy(vehicle.cover_image_url)}
+            recyclingKey={vehicle.cover_image_url}
+            allowDownscaling
+            contentFit="cover"
             style={styles.vehicleArtwork}
             imageStyle={styles.vehicleArtworkRadius as ImageStyle}>
             {content}
@@ -276,23 +280,23 @@ function SocialContext({
     <NoxaDetailReveal style={styles.section}>
       <Text style={styles.sectionEyebrow}>COMMUNITY</Text>
       <View style={styles.socialRow}>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           disabled={!profileId}
           onPress={profileId ? () => router.push({ pathname: '/social-list', params: { userId: profileId, mode: 'followers' } }) : undefined}
-          style={({ pressed }) => [styles.socialMetric, pressed && styles.pressed]}>
+          style={styles.socialMetric}>
           <Text style={styles.socialValue}>{followersCount}</Text>
           <Text style={styles.socialLabel}>Followers</Text>
-        </Pressable>
+        </NoxaMotionPressable>
         <View style={styles.socialDivider} />
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           disabled={!profileId}
           onPress={profileId ? () => router.push({ pathname: '/social-list', params: { userId: profileId, mode: 'following' } }) : undefined}
-          style={({ pressed }) => [styles.socialMetric, pressed && styles.pressed]}>
+          style={styles.socialMetric}>
           <Text style={styles.socialValue}>{followingCount}</Text>
           <Text style={styles.socialLabel}>Following</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
     </NoxaDetailReveal>
   );
@@ -306,9 +310,9 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
           <Text style={styles.sectionEyebrow}>MOMENTS</Text>
           <Text style={styles.sectionCaption}>{posts.length === 1 ? '1 shared moment' : `${posts.length} shared moments`}</Text>
         </View>
-        <Pressable accessibilityLabel="Create post" accessibilityRole="button" onPress={() => router.push('/post-editor')}>
+        <NoxaMotionPressable accessibilityLabel="Create post" accessibilityRole="button" onPress={() => router.push('/post-editor')}>
           <Ionicons name="add" size={20} color={colors.textMuted} />
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
 
       {isLoading ? (
@@ -316,22 +320,22 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
       ) : posts.length ? (
         <View style={styles.postGrid}>
           {posts.slice(0, 6).map((post) => (
-            <Pressable
+            <NoxaMotionPressable
               key={post.id}
               accessibilityLabel="Open post"
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/post-details', params: { id: post.id } })}
-              style={({ pressed }) => [styles.postTile, pressed && styles.pressed]}>
-              <Image source={{ uri: post.image_url }} style={styles.postImage} />
-            </Pressable>
+              style={styles.postTile}>
+              <Image source={{ uri: post.image_url }} cachePolicy={remoteImageCachePolicy(post.image_url)} recyclingKey={post.image_url} allowDownscaling contentFit="cover" style={styles.postImage} />
+            </NoxaMotionPressable>
           ))}
         </View>
       ) : (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/post-editor')} style={({ pressed }) => [styles.momentEmpty, pressed && styles.pressed]}>
+        <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/post-editor')} style={styles.momentEmpty}>
           <Ionicons name="camera-outline" size={20} color={colors.textMuted} />
           <Text style={styles.mutedText}>Share a photo when you want to.</Text>
           <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-        </Pressable>
+        </NoxaMotionPressable>
       )}
     </NoxaDetailReveal>
   );
@@ -369,78 +373,116 @@ export default function ProfileScreen() {
   const [featuredVehicle, setFeaturedVehicle] = useState<ProfileVehicle | null>(null);
   const [posts, setPosts] = useState<ProfilePost[]>([]);
   const hasLoadedProfileRef = useRef(false);
+  const focusedRef = useRef(false);
+  const loadedUserIdRef = useRef<string | null>(null);
+  const [readGate] = useState(createLatestReadGate);
 
   const loadProfile = useCallback(async () => {
-    if (!hasLoadedProfileRef.current) setIsProfileLoading(true);
-    setProfileError(null);
+    if (!focusedRef.current) return;
+    const request = readGate.start();
+    try {
+      if (!hasLoadedProfileRef.current) setIsProfileLoading(true);
+      setProfileError(null);
 
-    const user = await getCurrentSessionUser();
+      const user = await getCurrentSessionUser();
+      if (!readGate.isCurrent(request)) return;
+      if (loadedUserIdRef.current !== (user?.id ?? null)) {
+        loadedUserIdRef.current = user?.id ?? null;
+        hasLoadedProfileRef.current = false;
+        setProfileData(null);
+        setFollowersCount(0);
+        setFollowingCount(0);
+        setVehiclesCount(0);
+        setFeaturedVehicle(null);
+        setPosts([]);
+        setIsProfileLoading(true);
+      }
 
-    if (!user) {
-      setProfileData(null);
-      setProfileError('Sign in to load profile.');
-      setFollowersCount(0);
-      setFollowingCount(0);
-      setVehiclesCount(0);
-      setFeaturedVehicle(null);
-      setPosts([]);
-      hasLoadedProfileRef.current = true;
-      setIsProfileLoading(false);
-      return;
+      if (!user) {
+        setProfileData(null);
+        setProfileError('Sign in to load profile.');
+        setFollowersCount(0);
+        setFollowingCount(0);
+        setVehiclesCount(0);
+        setFeaturedVehicle(null);
+        setPosts([]);
+        hasLoadedProfileRef.current = true;
+        setIsProfileLoading(false);
+        return;
+      }
+
+      const [profileResult, followersResult, followingResult, vehiclesResult, postsResult] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, display_name, username, avatar_url, bio, city, country_code')
+          .eq('id', user.id)
+          .abortSignal(request.signal)
+          .single(),
+        supabase
+          .from('follows')
+          .select('follower_id', { count: 'exact', head: true })
+          .eq('following_id', user.id)
+          .abortSignal(request.signal),
+        supabase
+          .from('follows')
+          .select('following_id', { count: 'exact', head: true })
+          .eq('follower_id', user.id)
+          .abortSignal(request.signal),
+        supabase
+          .from('vehicles')
+          .select('id, vehicle_type, brand, model, year, horsepower, color, cover_image_url, is_primary', { count: 'exact' })
+          .eq('owner_id', user.id)
+          .order('is_primary', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .abortSignal(request.signal)
+          .maybeSingle(),
+        supabase
+          .from('posts')
+          .select('id,image_url,created_at')
+          .eq('author_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(12)
+          .abortSignal(request.signal),
+      ]);
+      if (!readGate.isCurrent(request)) return;
+
+      if (profileResult.error || followersResult.error || followingResult.error || vehiclesResult.error) {
+        setProfileError('Unable to load profile.');
+        hasLoadedProfileRef.current = true;
+        setIsProfileLoading(false);
+        return;
+      }
+
+      const nextProfile = profileResult.data as CurrentUserProfile;
+      setProfileData(previous => previous && equalScalarRows(previous, nextProfile) ? previous : nextProfile);
+      setFollowersCount(followersResult.count ?? 0);
+      setFollowingCount(followingResult.count ?? 0);
+      setVehiclesCount(vehiclesResult.count ?? 0);
+      const nextVehicle = (vehiclesResult.data as ProfileVehicle | null) ?? null;
+      setFeaturedVehicle(previous => previous && nextVehicle && equalScalarRows(previous, nextVehicle) ? previous : nextVehicle);
+      setPosts(previous => retainEqualSnapshot(previous, postsResult.error ? [] : (postsResult.data ?? []) as ProfilePost[], equalScalarRows));
+      if (postsResult.error) setProfileError('Profile loaded, but moments are unavailable.');
+    } catch {
+      if (readGate.isCurrent(request)) setProfileError('Unable to load profile.');
+    } finally {
+      if (readGate.isCurrent(request)) {
+        hasLoadedProfileRef.current = true;
+        setIsProfileLoading(false);
+        readGate.finish(request);
+      }
     }
-
-    const [profileResult, followersResult, followingResult, vehiclesResult, postsResult] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('id, display_name, username, avatar_url, bio, city, country_code')
-        .eq('id', user.id)
-        .single(),
-      supabase
-        .from('follows')
-        .select('follower_id', { count: 'exact', head: true })
-        .eq('following_id', user.id),
-      supabase
-        .from('follows')
-        .select('following_id', { count: 'exact', head: true })
-        .eq('follower_id', user.id),
-      supabase
-        .from('vehicles')
-        .select('id, vehicle_type, brand, model, year, horsepower, color, cover_image_url, is_primary', { count: 'exact' })
-        .eq('owner_id', user.id)
-        .order('is_primary', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from('posts')
-        .select('id,image_url,created_at')
-        .eq('author_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(12),
-    ]);
-
-    if (profileResult.error || followersResult.error || followingResult.error || vehiclesResult.error) {
-      setProfileError('Unable to load profile.');
-      hasLoadedProfileRef.current = true;
-      setIsProfileLoading(false);
-      return;
-    }
-
-    setProfileData(profileResult.data as CurrentUserProfile);
-    setFollowersCount(followersResult.count ?? 0);
-    setFollowingCount(followingResult.count ?? 0);
-    setVehiclesCount(vehiclesResult.count ?? 0);
-    setFeaturedVehicle((vehiclesResult.data as ProfileVehicle | null) ?? null);
-    setPosts(postsResult.error ? [] : (postsResult.data ?? []) as ProfilePost[]);
-    if (postsResult.error) setProfileError('Profile loaded, but moments are unavailable.');
-    hasLoadedProfileRef.current = true;
-    setIsProfileLoading(false);
-  }, []);
+  }, [readGate]);
 
   useFocusEffect(
     useCallback(() => {
+      focusedRef.current = true;
       void loadProfile();
-    }, [loadProfile]),
+      return () => {
+        focusedRef.current = false;
+        readGate.cancel();
+      };
+    }, [loadProfile, readGate]),
   );
 
   const signOut = async () => {
@@ -502,7 +544,6 @@ const styles = StyleSheet.create({
     paddingBottom: 144,
     gap: spacing.xl,
   },
-  pressed: { opacity: 0.82, transform: [{ translateY: 1 }, { scale: 0.987 }] },
   disabled: { opacity: 0.45 },
   topBar: {
     minHeight: 48,

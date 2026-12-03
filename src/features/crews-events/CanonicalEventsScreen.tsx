@@ -12,6 +12,7 @@ import {
 
 import {
   NoxaButton,
+  NoxaDetailReveal,
   NoxaPressableSurface,
   NoxaRootHeader,
   NoxaScreen,
@@ -617,13 +618,16 @@ export default function CanonicalEventsScreen() {
           </NoxaPressableSurface>
         ) : null}
 
-        {content}
+        <NoxaDetailReveal key={loading ? "loading" : hero ? "ready" : error ? "error" : "empty"} style={styles.contentStage}>
+          {content}
+        </NoxaDetailReveal>
       </ScrollView>
     </NoxaScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  contentStage: { gap: spacing.lg },
   content: {
     paddingHorizontal: 0,
     paddingTop: spacing.lg,
