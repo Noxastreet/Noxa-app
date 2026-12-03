@@ -146,6 +146,48 @@ export function distanceToPreparedRouteEndMeters(
   );
 }
 
+export type NavigationFix = {
+  latitude: number;
+  longitude: number;
+  accuracy?: number | null;
+  timestamp?: number;
+};
+
+export const NAVIGATION_FIX_MAX_AGE_MS = 30_000;
+export const NAVIGATION_FIX_MAX_ACCURACY_METERS = 100;
+
+export function isReliableNavigationFix(
+  fix: NavigationFix | null,
+  nowMs = Date.now(),
+  maxAccuracyMeters = NAVIGATION_FIX_MAX_ACCURACY_METERS,
+): fix is NavigationFix & { accuracy: number; timestamp: number } {
+  if (!fix || typeof fix.timestamp !== 'number' || typeof fix.accuracy !== 'number') return false;
+  const age = nowMs - fix.timestamp;
+  return Number.isFinite(age) && age >= -5_000 && age <= NAVIGATION_FIX_MAX_AGE_MS
+    && Number.isFinite(fix.accuracy) && fix.accuracy >= 0 && fix.accuracy <= maxAccuracyMeters
+    && geodesicDistanceMeters(fix.latitude, fix.longitude, fix.latitude, fix.longitude) !== null;
+}
+
+export function isConfirmedNavigationArrival(
+  route: PreparedDriveRoute,
+  projection: DriveRouteProjection,
+  fix: NavigationFix,
+  destination: { latitude: number; longitude: number },
+  thresholdMeters: number,
+  nowMs = Date.now(),
+) {
+  if (!isReliableNavigationFix(fix, nowMs, Math.min(35, thresholdMeters))) return false;
+  const endDistance = distanceToPreparedRouteEndMeters(route, fix.latitude, fix.longitude);
+  const targetDistance = geodesicDistanceMeters(
+    fix.latitude, fix.longitude, destination.latitude, destination.longitude,
+  );
+  return endDistance !== null && targetDistance !== null
+    && projection.remainingMeters <= thresholdMeters
+    && projection.distanceFromRouteMeters <= thresholdMeters
+    && endDistance <= thresholdMeters
+    && targetDistance <= thresholdMeters;
+}
+
 function projectToSegment(
   latitude: number,
   longitude: number,
