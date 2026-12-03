@@ -1,11 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 
 import { colors, radius, spacing, typography } from '@/src/theme';
 import type { VehicleColorOption } from '../vehicleColors';
@@ -19,42 +15,23 @@ type ColorCardProps = {
 
 export function ColorCard({ color, onPress, selected }: ColorCardProps) {
   const motionKey = `vehicle-picker:color:${color.id}`;
-  const scale = useSharedValue(1);
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  const pressIn = () => {
-    scale.value = withTiming(0.985, { duration: pickerMotion.pressInMs });
-  };
-
-  const pressOut = () => {
-    scale.value = withSpring(selected ? 1.01 : 1, {
-      damping: pickerMotion.pressOutDamping,
-      stiffness: pickerMotion.pressOutStiffness,
-    });
-  };
-
   return (
     <Animated.View
       entering={pickerMotion.cardEnter}
-      layout={pickerMotion.layout}
-      style={animatedStyle}>
-      <Pressable
+      layout={pickerMotion.layout}>
+      <NoxaMotionPressable
         accessibilityLabel={`Select ${color.name}`}
         accessibilityRole="radio"
         accessibilityState={{ checked: selected }}
         onPress={onPress}
-        onPressIn={pressIn}
-        onPressOut={pressOut}
         testID={motionKey}
-        style={({ pressed }) => [styles.card, selected && styles.selected, pressed && styles.pressed]}>
+        style={[styles.card, selected && styles.selected]}>
         <View style={[styles.swatchRing, selected && styles.swatchRingSelected]}>
           <View style={[styles.swatch, { backgroundColor: color.hex }]} />
         </View>
         <Text numberOfLines={1} style={[styles.label, selected && styles.labelSelected]}>{color.name}</Text>
         {selected ? <Ionicons name="checkmark-circle" size={18} color={colors.primaryHover} /> : null}
-      </Pressable>
+      </NoxaMotionPressable>
     </Animated.View>
   );
 }
