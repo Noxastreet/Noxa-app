@@ -1,0 +1,38 @@
+name: NOXA Build 104 - Submission Status
+on:
+  push:
+    branches:
+      - release/premium-motion-testflight-20261203
+    paths:
+      - .github/workflows/noxa-premium-motion-submission-status.yml
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: 25.3.0
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+      - name: Read existing submission only
+        shell: bash
+        run: |
+          set -euo pipefail
+          eas submit:list --platform ios --limit 50 --json --non-interactive > "$RUNNER_TEMP/submission-status.json"
+          node - "$RUNNER_TEMP/submission-status.json" <<'NODE'
+          const fs = require('node:fs');
+          const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const entries = Array.isArray(data) ? data : (data.submissions ?? data.data ?? []);
+          const submission = entries.find(s => s.id === '687c24fa-ae67-4f84-a6ce-9bc0fe840e07');
+          if (!submission) throw Error('Exact Build 104 submission not found in listing');
+          console.log('Build 104 existing submission status:', String(submission.status ?? 'UNKNOWN').toUpperCase());
+          if (submission.updatedAt) console.log('Submission updated:', submission.updatedAt);
+          if (submission.error?.errorCode) console.log('Submission error code:', String(submission.error.errorCode).slice(0,100));
+          NODE
