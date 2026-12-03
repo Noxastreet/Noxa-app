@@ -625,8 +625,8 @@ function RouteCard({
           onPress={onFollowToggle}
           size="md"
           style={styles.routeFollowButton}
-          title={following ? "Following" : "Follow"}
-          variant={following ? "primary" : "secondary"}
+          title={following ? "Following" : "Start navigation"}
+          variant="primary"
         />
       ) : null}
       {route ? (
@@ -671,6 +671,64 @@ function routeManeuverIcon(modifier: string | null | undefined): keyof typeof Io
   }
 }
 
+// Both solo and shared navigation use the same glanceable guidance and trip metrics.
+function DrivingGuidance({
+  instruction, distance, modifier, arrived = false,
+}: {
+  instruction: string;
+  distance: string | null;
+  modifier?: string | null;
+  arrived?: boolean;
+}) {
+  return (
+    <NoxaSurface level="overlay" style={styles.routeFocusInstruction}>
+      <View style={styles.routeFocusTurnIcon}>
+        <Ionicons name={arrived ? "checkmark" : routeManeuverIcon(modifier)}
+          size={36} color={arrived ? colors.success : colors.text} />
+      </View>
+      <View style={styles.routeFocusInstructionCopy}>
+        {distance ? <Text style={styles.routeFocusDistance}>{distance}</Text> : null}
+        <Text numberOfLines={2} style={styles.routeFocusInstructionText}>{instruction}</Text>
+      </View>
+    </NoxaSurface>
+  );
+}
+
+function DrivingTripMetrics({
+  destination, meters, seconds, participantCount,
+}: {
+  destination: string;
+  meters: number | null;
+  seconds: number | null;
+  participantCount?: number;
+}) {
+  return (
+    <NoxaSurface level="overlay" style={styles.routeFocusMetrics}>
+      <Text numberOfLines={1} style={styles.routeFocusDestination}>{destination}</Text>
+      <View style={styles.routeFocusMetricRow}>
+        <View style={styles.drivingMetric}>
+          <Text style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatDuration(seconds)}</Text>
+          <Text style={styles.drivingMetricLabel}>Remaining</Text>
+        </View>
+        <View style={styles.drivingMetric}>
+          <Text style={styles.routeFocusMetricStrong}>{meters === null ? "—" : formatDistance(meters)}</Text>
+          <Text style={styles.drivingMetricLabel}>Distance</Text>
+        </View>
+        <View style={styles.drivingMetric}>
+          <Text style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatArrivalTime(seconds)}</Text>
+          <Text style={styles.drivingMetricLabel}>ETA</Text>
+        </View>
+      </View>
+      {participantCount !== undefined ? (
+        <View style={styles.drivingGroupStatus}>
+          <Ionicons name="people-outline" size={16} color={colors.textMuted} />
+          <Text style={styles.drivingGroupText}>{participantCount} drivers · Drive Together</Text>
+        </View>
+      ) : null}
+    </NoxaSurface>
+  );
+}
+
 function RouteFocusOverlay({
   event,
   remainingDistanceMeters,
@@ -708,27 +766,8 @@ function RouteFocusOverlay({
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
       <View style={[styles.routeFocusTop, { top: topInset + spacing.sm }]}>
-        <NoxaSurface level="overlay" style={styles.routeFocusInstruction}>
-          <View style={styles.routeFocusTurnIcon}>
-            <Ionicons
-              name={
-                arrived
-                  ? "checkmark"
-                  : routeManeuverIcon(nextManeuver?.maneuver.modifier)
-              }
-              size={24}
-              color={arrived ? colors.success : colors.text}
-            />
-          </View>
-          <View style={styles.routeFocusInstructionCopy}>
-            {instructionDistance ? (
-              <Text style={styles.routeFocusDistance}>{instructionDistance}</Text>
-            ) : null}
-            <Text numberOfLines={2} style={styles.routeFocusInstructionText}>
-              {instruction}
-            </Text>
-          </View>
-        </NoxaSurface>
+        <DrivingGuidance instruction={instruction} distance={instructionDistance}
+          modifier={nextManeuver?.maneuver.modifier} arrived={arrived} />
 
         <NoxaIconButton
           accessibilityLabel="End route navigation"
@@ -741,25 +780,8 @@ function RouteFocusOverlay({
       </View>
 
       <View style={[styles.routeFocusBottom, { bottom: bottomInset + spacing.md }]}>
-        <NoxaSurface level="overlay" style={styles.routeFocusMetrics}>
-          <Text numberOfLines={1} style={styles.routeFocusDestination}>
-            {event.title}
-          </Text>
-          <View style={styles.routeFocusMetricRow}>
-            <Text style={styles.routeFocusMetricStrong}>
-              {formatDistance(remainingDistanceMeters ?? 0)}
-            </Text>
-            <View style={styles.routeFocusDot} />
-            <Text style={styles.routeFocusMetricStrong}>
-              {formatDuration(remainingDurationSeconds ?? 0)}
-            </Text>
-            <Text style={styles.routeFocusArrival}>
-              {remainingDurationSeconds === null
-                ? ""
-                : `ETA ${formatArrivalTime(remainingDurationSeconds)}`}
-            </Text>
-          </View>
-        </NoxaSurface>
+        <DrivingTripMetrics destination={event.title} meters={remainingDistanceMeters}
+          seconds={remainingDurationSeconds} />
 
         {!following ? (
           <NoxaIconButton
@@ -793,29 +815,24 @@ function DriveTogetherNavigationChrome({
   onRecenter: () => void;
   onOpenPanel: () => void;
 }) {
-  const instruction =
-    navigation.nextInstruction || `Continue to ${navigation.destinationTitle}`;
-  const instructionDistance =
-    navigation.distanceToNextManeuverMeters === null
-      ? null
-      : formatDistance(navigation.distanceToNextManeuverMeters);
+  const arrived = navigation.status === "arrived";
+  const waiting = navigation.status === "locating" || navigation.status === "routing"
+    || navigation.status === "rerouting" || navigation.status === "error";
+  const instruction = arrived ? "You have arrived"
+    : navigation.status === "locating" ? "Waiting for GPS"
+    : navigation.status === "routing" ? "Finding your route…"
+    : navigation.status === "rerouting" ? "Recalculating route…"
+    : navigation.status === "error" ? "Route unavailable"
+    : navigation.nextInstruction || `Continue to ${navigation.destinationTitle}`;
+  const instructionDistance = arrived ? "ARRIVED"
+    : waiting || navigation.distanceToNextManeuverMeters === null
+      ? null : formatDistance(navigation.distanceToNextManeuverMeters);
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
       <View style={[styles.driveNavigationTop, { top: topInset + spacing.sm }]}>
-        <NoxaSurface level="overlay" style={styles.driveNavigationInstruction}>
-          <View style={styles.routeFocusTurnIcon}>
-            <Ionicons name="navigate" size={24} color={colors.text} />
-          </View>
-          <View style={styles.routeFocusInstructionCopy}>
-            {instructionDistance ? (
-              <Text style={styles.routeFocusDistance}>{instructionDistance}</Text>
-            ) : null}
-            <Text numberOfLines={2} style={styles.routeFocusInstructionText}>
-              {instruction}
-            </Text>
-          </View>
-        </NoxaSurface>
+        <DrivingGuidance instruction={instruction} distance={instructionDistance}
+          modifier={waiting ? null : navigation.nextManeuverModifier} arrived={arrived} />
 
         {panelVisible && !following ? (
           <NoxaIconButton
@@ -847,23 +864,10 @@ function DriveTogetherNavigationChrome({
             onPress={onOpenPanel}
             style={styles.driveNavigationSummaryPressable}
           >
-            <NoxaSurface level="overlay" style={styles.driveNavigationSummary}>
-              <Text numberOfLines={1} style={styles.routeFocusDestination}>
-                {navigation.destinationTitle}
-              </Text>
-              <View style={styles.routeFocusMetricRow}>
-                <Text style={styles.routeFocusMetricStrong}>
-                  {formatDistance(navigation.remainingDistanceMeters ?? 0)}
-                </Text>
-                <View style={styles.routeFocusDot} />
-                <Text style={styles.routeFocusMetricStrong}>
-                  {formatDuration(navigation.remainingDurationSeconds ?? 0)}
-                </Text>
-                <Text style={styles.driveNavigationDrivers}>
-                  {navigation.participantCount} drivers
-                </Text>
-              </View>
-            </NoxaSurface>
+            <DrivingTripMetrics destination={navigation.destinationTitle}
+              meters={waiting ? null : navigation.remainingDistanceMeters}
+              seconds={waiting ? null : navigation.remainingDurationSeconds}
+              participantCount={navigation.participantCount} />
           </TouchableOpacity>
 
           {!following ? (
@@ -904,9 +908,9 @@ export default function LiveMapScreen() {
   const [driveTogetherNavigation, setDriveTogetherNavigation] =
     useState<DriveTogetherNavigationOverlay | null>(null);
 
+  const hideRootTabs =
+    driveTogetherPanelVisible || Boolean(driveTogetherNavigation) || isRouteFocusMode;
   useEffect(() => {
-    const hideRootTabs =
-      driveTogetherPanelVisible || Boolean(driveTogetherNavigation) || isRouteFocusMode;
     navigation.setOptions({
       tabBarStyle: hideRootTabs ? { display: "none" } : undefined,
     });
@@ -914,12 +918,7 @@ export default function LiveMapScreen() {
     return () => {
       navigation.setOptions({ tabBarStyle: undefined });
     };
-  }, [
-    driveTogetherNavigation,
-    driveTogetherPanelVisible,
-    isRouteFocusMode,
-    navigation,
-  ]);
+  }, [hideRootTabs, navigation]);
   const [isDriveTogetherFollowing, setIsDriveTogetherFollowing] = useState(false);
   const [isDriveTogetherDestinationPicking, setIsDriveTogetherDestinationPicking] =
     useState(false);
@@ -2581,6 +2580,8 @@ export default function LiveMapScreen() {
   }, []);
 
   const closeRouteMode = useCallback(() => {
+    setSelectedEvent(null);
+    setIsCameraAwayFromUser(false);
     const activityId = eventRouteLiveActivityIdRef.current;
     if (activityId) {
       eventRouteLiveActivityIdRef.current = null;
@@ -2765,6 +2766,9 @@ export default function LiveMapScreen() {
         if (enteringDrive) {
           setIsCameraAwayFromUser(false);
           setIsDriveTogetherFollowing(true);
+        } else {
+          // GPS progress updates must not reset route state or root navigation.
+          return;
         }
 
         setIsRouteFollowing(false);
@@ -2778,8 +2782,10 @@ export default function LiveMapScreen() {
         setRouteMessage(null);
         router.setParams({ mapMode: undefined, focusEventId: undefined });
       } else {
+        const wasDriving = driveTogetherFollowSessionRef.current !== null;
         driveTogetherFollowSessionRef.current = null;
         setIsDriveTogetherFollowing(false);
+        if (wasDriving) setIsCameraAwayFromUser(false);
       }
     },
     [],
@@ -3283,7 +3289,7 @@ export default function LiveMapScreen() {
           </View>
         ) : null}
 
-        {!isRouteFocusMode && ghostToastVisible ? (
+        {!isRouteFocusMode && !driveTogetherNavigation && ghostToastVisible ? (
           <Animated.View
             entering={VISIBILITY_MENU_ENTER}
             exiting={VISIBILITY_MENU_EXIT}
@@ -3307,7 +3313,7 @@ export default function LiveMapScreen() {
           </Animated.View>
         ) : null}
 
-        {!isRouteFocusMode && activeNotice ? (
+        {!isRouteFocusMode && !driveTogetherNavigation && activeNotice ? (
           <NoxaSurface
             accessibilityLiveRegion="polite"
             level="overlay"
@@ -3322,7 +3328,7 @@ export default function LiveMapScreen() {
           </NoxaSurface>
         ) : null}
 
-        {!isRouteFocusMode && mapDataHasError ? (
+        {!isRouteFocusMode && !driveTogetherNavigation && mapDataHasError ? (
           <NoxaSurface
             accessibilityLiveRegion="polite"
             level="overlay"
@@ -3433,7 +3439,7 @@ export default function LiveMapScreen() {
         onInitialDestinationConsumed={() => setDriveTogetherInitialDestination(null)}
         onPanelVisibilityChange={handleDriveTogetherPanelVisibilityChange}
         open={driveTogetherOpen}
-        topOffset={headerBottom + spacing.md}
+        topOffset={driveTogetherNavigation ? insets.top + 124 : headerBottom + spacing.md}
       />
 
       <LiveDrivePermissionRecoverySheet
@@ -3912,17 +3918,17 @@ const styles = StyleSheet.create({
   },
   routeFocusInstruction: {
     flex: 1,
-    minHeight: 76,
+    minHeight: 96,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
+    gap: spacing.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     backgroundColor: "transparent",
   },
   routeFocusTurnIcon: {
-    width: 44,
-    height: 44,
+    width: 54,
+    height: 54,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.md,
@@ -3933,16 +3939,16 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   routeFocusDistance: {
-    color: colors.textAccent,
-    fontSize: 12,
+    color: colors.text,
+    fontSize: 28,
     fontWeight: "900",
     fontVariant: ["tabular-nums"],
   },
   routeFocusInstructionText: {
     marginTop: 2,
     color: colors.text,
-    fontSize: 17,
-    lineHeight: 21,
+    fontSize: 18,
+    lineHeight: 23,
     fontWeight: "800",
   },
   routeFocusClose: {
@@ -3973,19 +3979,23 @@ const styles = StyleSheet.create({
   },
   routeFocusDestination: {
     color: colors.textMuted,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: "800",
     letterSpacing: 0.3,
   },
   routeFocusMetricRow: {
-    marginTop: 3,
+    marginTop: spacing.sm,
     flexDirection: "row",
-    alignItems: "baseline",
-    gap: spacing.xs,
+    alignItems: "flex-start",
+    gap: spacing.sm,
   },
+  drivingMetric: { flex: 1, minWidth: 0 },
+  drivingMetricLabel: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  drivingGroupStatus: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong },
+  drivingGroupText: { flex: 1, color: colors.text, fontSize: 13, fontWeight: "600" },
   routeFocusMetricStrong: {
     color: colors.text,
-    fontSize: 16,
+    fontSize: 21,
     fontWeight: "900",
     fontVariant: ["tabular-nums"],
   },
