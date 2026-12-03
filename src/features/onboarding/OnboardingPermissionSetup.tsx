@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
-import { useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
 import { NoxaButton } from '@/src/components/ui';
@@ -66,12 +66,20 @@ export function OnboardingPermissionSetup({ onBack, onContinue }: {
     setIndex(index + 1);
   }
 
-  function back() {
+  const back = useCallback(() => {
     if (inFlight.current) return;
     if (index === 0) { onBack(); return; }
     setResult(null);
     setIndex(index - 1);
-  }
+  }, [index, onBack]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      back();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [back]);
 
   async function requestCurrentPermission() {
     if (inFlight.current || !step.request) return;
