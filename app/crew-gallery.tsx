@@ -1,3 +1,4 @@
+import { useReducedMotion } from 'react-native-reanimated';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
@@ -72,6 +73,7 @@ function safeExtension(asset: ImagePicker.ImagePickerAsset, contentType: string)
 }
 
 export default function CrewGalleryScreen() {
+  const reduceMotion = useReducedMotion();
   const params = useLocalSearchParams<{ id?: string }>();
   const crewId = typeof params.id === "string" ? params.id : "";
   const [crew, setCrew] = useState<CrewRow | null>(null);
@@ -451,7 +453,7 @@ export default function CrewGalleryScreen() {
       )}
 
       <Modal
-        animationType="fade"
+        animationType={reduceMotion ? "none" : "fade"}
         visible={selectedItem !== null}
         onRequestClose={() => setSelectedItem(null)}
       >
