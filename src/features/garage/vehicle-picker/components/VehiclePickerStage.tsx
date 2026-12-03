@@ -1,6 +1,7 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { geometry, colors, spacing, typography } from '@/src/theme';
@@ -31,13 +32,13 @@ export function VehiclePickerStage({
       style={styles.root}>
       <View style={styles.headerRow}>
         {onBack ? (
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel="Go back"
             accessibilityRole="button"
             onPress={onBack}
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+            style={[styles.backButton]}>
             <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
         ) : <View style={styles.backSpacer} />}
         <View style={styles.heading}>
           <Text style={styles.eyebrow}>{eyebrow}</Text>
