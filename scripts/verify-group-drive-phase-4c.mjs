@@ -85,7 +85,9 @@ if (!failures.length) {
     /show3dLandmarks:\s*true/,
     /show3dTrees:\s*true/,
     /key=\{isLoaded \? "noxa-standard-3d-loaded" : "noxa-standard-3d-initial"\}/,
-    /followPitch=\{ROUTE_FOLLOW_PITCH\}/,
+    /followPitch=\{isRouteMode \? ROUTE_FOLLOW_PITCH : 28\}/,
+    /const ROUTE_FOLLOW_PITCH = 54;/,
+    /followZoomLevel=\{isRouteMode \? ROUTE_FOLLOW_ZOOM : DEFAULT_ZOOM\}/,
   ];
   for (const pattern of requiredStandard3dConfig) {
     if (!pattern.test(sharedMap)) failures.push(`shared Mapbox Standard 3D contract missing: ${pattern}`);
