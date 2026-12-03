@@ -167,4 +167,32 @@ assert(/<NoxaDetailReveal key=\{activeTab\}/.test(read('src/features/crews-event
 for (const path of ['src/features/crews-events/CanonicalCrewsScreen.tsx', 'src/features/crews-events/CanonicalEventsScreen.tsx']) {
   assert(/<NoxaDetailReveal key=/.test(read(path)), path + ' must reveal semantic feed states rather than animate each refresh.');
 }
+for (const path of [
+  'app/edit-profile.tsx', 'app/event-editor.tsx', 'app/post-editor.tsx',
+  'app/search.tsx', 'app/notifications.tsx', 'app/social-list.tsx',
+  'app/blocked-users.tsx', 'app/delete-account.tsx', 'app/quick-connect.tsx',
+  'app/vehicle-details.tsx', 'src/features/garage/vehicle-picker/VehiclePicker.tsx',
+  'src/features/garage/vehicle-picker/VehicleFinalizeFlow.tsx',
+  'src/features/garage/vehicle-picker/components/VehiclePickerStage.tsx',
+  'src/features/garage/vehicle-picker/components/VehiclePhotoCard.tsx',
+]) {
+  const source = read(path);
+  assert(/<NoxaMotionPressable\b/.test(source) && !/<Pressable\b|<TouchableOpacity\b/.test(source),
+    path + ' must use shared tactile feedback for ordinary actions.');
+}
+const pickerMotion = read('src/features/garage/vehicle-picker/motion.ts');
+const pickerStage = read('src/features/garage/vehicle-picker/components/VehiclePickerStage.tsx');
+assert(
+  /stageBackEnter: FadeInLeft\.duration\(animations\.sheet\)/.test(pickerMotion)
+    && /stageEnter: FadeInRight\.duration\(animations\.sheet\)/.test(pickerMotion)
+    && /stageExit: FadeOut\.duration\(animations\.rootTab\)/.test(pickerMotion)
+    && /direction === 'back' \? pickerMotion\.stageBackEnter : pickerMotion\.stageEnter/.test(pickerStage)
+    && /ReduceMotion\.System/.test(pickerMotion),
+  'Vehicle selection must reveal the correct forward/back direction with neutral exit and reduced motion.',
+);
+for (const path of ['src/features/garage/vehicle-picker/VehiclePicker.tsx', 'src/features/garage/vehicle-picker/VehicleFinalizeFlow.tsx']) {
+  const source = read(path);
+  assert(/setDirection\('back'\)/.test(source) && /setDirection\('forward'\)/.test(source)
+    && /direction=\{direction\}/.test(source), path + ' must send actual navigation intent to its stage.');
+}
 await import('./test-sheet-motion-interruption.mjs');
