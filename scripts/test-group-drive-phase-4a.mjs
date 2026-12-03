@@ -101,6 +101,30 @@ assert.equal(routeProgress.isReliableNavigationFix(accurateFix), true);
 assert.equal(routeProgress.isReliableNavigationFix({ ...accurateFix, accuracy: 101 }), false);
 assert.equal(routeProgress.isReliableNavigationFix({ ...accurateFix, latitude: 91 }), false);
 
+const rerouteNow = Date.now();
+const rerouteFix = { latitude: 0, longitude: 0.01, accuracy: 10, timestamp: rerouteNow };
+let reroute = quickNavigation.updateQuickRerouteState(
+  quickNavigation.emptyQuickRerouteState(), 100, rerouteNow, rerouteFix,
+);
+assert.equal(reroute.shouldReroute, false, 'One off-route fix is not enough');
+reroute = quickNavigation.updateQuickRerouteState(reroute.state, 100, rerouteNow + 100, rerouteFix);
+assert.equal(reroute.shouldReroute, false, 'Duplicate GPS sample must not count twice');
+assert.equal(reroute.state.offRouteConfirmations, 1);
+reroute = quickNavigation.updateQuickRerouteState(reroute.state, 100, rerouteNow + 1000, {
+  ...rerouteFix, timestamp: rerouteNow + 1000,
+});
+assert.equal(reroute.shouldReroute, true, 'Second distinct accurate off-route fix triggers reroute');
+for (const delta of [2000, 3000]) {
+  reroute = quickNavigation.updateQuickRerouteState(reroute.state, 100, rerouteNow + delta, {
+    ...rerouteFix, timestamp: rerouteNow + delta,
+  });
+  assert.equal(reroute.shouldReroute, false, 'Cooldown prevents request storms');
+}
+const uncertain = quickNavigation.updateQuickRerouteState(
+  quickNavigation.emptyQuickRerouteState(), 100, rerouteNow, { ...rerouteFix, accuracy: 60 },
+);
+assert.equal(uncertain.state.offRouteConfirmations, 0, 'Distance within GPS uncertainty must not trigger reroute');
+
 const row = (id, userId, longitude, latitude, updatedAt, status = 'moving') => ({
   id,
   driveSessionId: 'drive-a',
