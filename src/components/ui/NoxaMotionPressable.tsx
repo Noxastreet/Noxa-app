@@ -18,7 +18,7 @@ export function NoxaMotionPressable({
 }: Props) {
   const reduceMotion = useReducedMotion();
   const baseStyle = StyleSheet.flatten(style);
-  const baseOpacity = baseStyle?.opacity ?? 1;
+  const baseOpacity = typeof baseStyle?.opacity === 'number' ? baseStyle.opacity : 1;
   const canScale = feedback === 'subtle' && !baseStyle?.transform && !reduceMotion;
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
