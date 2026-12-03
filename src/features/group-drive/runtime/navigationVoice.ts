@@ -20,13 +20,12 @@ export type VoicePrompt = {
 
 export type VoiceHistory = {
   sessionKey: string | null;
-  maneuverKey: string | null;
-  announcedStage: 'prepare' | 'now' | null;
+  announcedStages: Readonly<Record<string, 'prepare' | 'now'>>;
   arrivalAnnounced: boolean;
 };
 
 export const emptyVoiceHistory = (): VoiceHistory => ({
-  sessionKey: null, maneuverKey: null, announcedStage: null, arrivalAnnounced: false,
+  sessionKey: null, announcedStages: {}, arrivalAnnounced: false,
 });
 
 export function selectVoicePrompt(
@@ -49,16 +48,14 @@ export function selectVoicePrompt(
   const maneuver = guidance.maneuver;
   if (!maneuver || !maneuver.instruction.trim() || !Number.isFinite(maneuver.distanceMeters)
     || maneuver.distanceMeters < 0) return { history, prompt: null };
-  if (history.maneuverKey !== maneuver.key) {
-    history = { ...history, maneuverKey: maneuver.key, announcedStage: null };
-  }
+  const announcedStage = history.announcedStages[maneuver.key];
   const stage = maneuver.distanceMeters <= 45 ? 'now'
     : maneuver.distanceMeters <= 250 ? 'prepare' : null;
-  if (!stage || history.announcedStage === 'now' || history.announcedStage === stage) {
+  if (!stage || announcedStage === 'now' || announcedStage === stage) {
     return { history, prompt: null };
   }
   // Record stages even while muted. Unmuting does not replay old guidance.
-  history = { ...history, announcedStage: stage };
+  history = { ...history, announcedStages: { ...history.announcedStages, [maneuver.key]: stage } };
   const instruction = maneuver.instruction.trim();
   const text = stage === 'now' ? instruction
     : 'In ' + Math.max(50, Math.round(maneuver.distanceMeters / 25) * 25) + ' meters, ' + instruction;
