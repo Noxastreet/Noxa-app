@@ -146,6 +146,48 @@ export function distanceToPreparedRouteEndMeters(
   );
 }
 
+export type NavigationFix = {
+  latitude: number;
+  longitude: number;
+  accuracy?: number | null;
+  timestamp?: number;
+};
+
+export const NAVIGATION_FIX_MAX_AGE_MS = 30_000;
+export const NAVIGATION_FIX_MAX_ACCURACY_METERS = 100;
+
+export function isReliableNavigationFix(
+  fix: NavigationFix | null,
+  nowMs = Date.now(),
+  maxAccuracyMeters = NAVIGATION_FIX_MAX_ACCURACY_METERS,
+): fix is NavigationFix & { accuracy: number; timestamp: number } {
+  if (!fix || typeof fix.timestamp !== 'number' || typeof fix.accuracy !== 'number') return false;
+  const age = nowMs - fix.timestamp;
+  return Number.isFinite(age) && age >= -5_000 && age <= NAVIGATION_FIX_MAX_AGE_MS
+    && Number.isFinite(fix.accuracy) && fix.accuracy >= 0 && fix.accuracy <= maxAccuracyMeters
+    && geodesicDistanceMeters(fix.latitude, fix.longitude, fix.latitude, fix.longitude) !== null;
+}
+
+export function isConfirmedNavigationArrival(
+  route: PreparedDriveRoute,
+  projection: DriveRouteProjection,
+  fix: NavigationFix,
+  destination: { latitude: number; longitude: number },
+  thresholdMeters: number,
+  nowMs = Date.now(),
+) {
+  if (!isReliableNavigationFix(fix, nowMs, Math.min(35, thresholdMeters))) return false;
+  const endDistance = distanceToPreparedRouteEndMeters(route, fix.latitude, fix.longitude);
+  const targetDistance = geodesicDistanceMeters(
+    fix.latitude, fix.longitude, destination.latitude, destination.longitude,
+  );
+  return endDistance !== null && targetDistance !== null
+    && projection.remainingMeters <= thresholdMeters
+    && projection.distanceFromRouteMeters <= thresholdMeters
+    && endDistance <= thresholdMeters
+    && targetDistance <= thresholdMeters;
+}
+
 function projectToSegment(
   latitude: number,
   longitude: number,
@@ -207,10 +249,13 @@ export function prepareDriveRoute(
   return prepared;
 }
 
+type ProjectionWindow = { centerMeters: number; radiusMeters: number; toleranceMeters: number };
+
 export function projectDriveLocation(
   route: PreparedDriveRoute,
   latitude: number,
   longitude: number,
+  window?: ProjectionWindow,
 ): DriveRouteProjection | null {
   if (!Number.isFinite(latitude)
     || !Number.isFinite(longitude)
@@ -222,6 +267,7 @@ export function projectDriveLocation(
   }
 
   let nearest: { distanceMeters: number; alongRouteMeters: number } | null = null;
+  let nearby: { distanceMeters: number; alongRouteMeters: number } | null = null;
   for (const segment of route.segments) {
     const projection = projectToSegment(latitude, longitude, segment);
     const alongRouteMeters = segment.cumulativeStartMeters
@@ -229,8 +275,18 @@ export function projectDriveLocation(
     if (!nearest || projection.distanceMeters < nearest.distanceMeters) {
       nearest = { distanceMeters: projection.distanceMeters, alongRouteMeters };
     }
+    if (window && Math.abs(alongRouteMeters - window.centerMeters) <= window.radiusMeters
+      && (!nearby || projection.distanceMeters < nearby.distanceMeters)) {
+      nearby = { distanceMeters: projection.distanceMeters, alongRouteMeters };
+    }
   }
   if (!nearest) return null;
+  // Prefer a plausible adjacent road segment only when it is genuinely close.
+  // Never clamp progress or hide a real deviation just to keep it smooth.
+  if (window && nearby && nearby.distanceMeters <= 45
+    && nearby.distanceMeters <= nearest.distanceMeters + window.toleranceMeters) {
+    nearest = nearby;
+  }
 
   const progressFraction = Math.max(
     0,
@@ -245,6 +301,41 @@ export function projectDriveLocation(
     remainingMeters,
     distanceFromRouteMeters: nearest.distanceMeters,
   };
+}
+
+export type NavigationProjectionHistory = {
+  route: PreparedDriveRoute;
+  fix: NavigationFix;
+  progressFraction: number;
+  distanceFromRouteMeters: number;
+};
+
+export function projectContinuousNavigationLocation(
+  route: PreparedDriveRoute,
+  fix: NavigationFix,
+  previous: NavigationProjectionHistory | null = null,
+  nowMs = Date.now(),
+) {
+  let window: ProjectionWindow | undefined;
+  if (previous?.route === route
+    && previous.distanceFromRouteMeters <= 45
+    && Number.isFinite(previous.progressFraction)
+    && previous.progressFraction >= 0 && previous.progressFraction <= 1
+    && isReliableNavigationFix(previous.fix, nowMs)
+    && isReliableNavigationFix(fix, nowMs)
+    && fix.timestamp >= previous.fix.timestamp) {
+    const moved = geodesicDistanceMeters(
+      previous.fix.latitude, previous.fix.longitude, fix.latitude, fix.longitude,
+    );
+    if (moved !== null) {
+      window = {
+        centerMeters: previous.progressFraction * route.geometryDistanceMeters,
+        radiusMeters: Math.max(35, moved * 2.5 + 25),
+        toleranceMeters: Math.max(8, Math.min(20, fix.accuracy)),
+      };
+    }
+  }
+  return projectDriveLocation(route, fix.latitude, fix.longitude, window);
 }
 
 export function emptyGroupDriveProgressState(driveSessionId: string): GroupDriveProgressState {

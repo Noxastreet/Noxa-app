@@ -4,6 +4,8 @@ export type LocalNavigationLocation = {
   latitude: number;
   longitude: number;
   heading: number | null;
+  accuracy?: number | null;
+  timestamp?: number;
 };
 
 function validCoordinate(latitude: number, longitude: number) {
@@ -26,7 +28,7 @@ function mapLocation(location: Location.LocationObject): LocalNavigationLocation
     && rawHeading < 360
       ? rawHeading
       : null;
-  return { latitude, longitude, heading };
+  return { latitude, longitude, heading, accuracy: location.coords.accuracy, timestamp: location.timestamp };
 }
 
 async function foregroundPermission(requestPermission: boolean) {

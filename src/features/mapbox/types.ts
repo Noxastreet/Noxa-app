@@ -45,6 +45,8 @@ export type MapboxLiveMapProps = {
   selectedDriverId?: string | null;
   mapFilter: MapboxMapFilter;
   isRouteMode: boolean;
+  drivingMode?: boolean;
+  drivingOrnamentBottom?: number;
   followUserLocation: boolean;
   onFollowUserLocationChange: (following: boolean) => void;
   onUserPan: () => void;

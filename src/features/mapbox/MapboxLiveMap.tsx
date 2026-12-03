@@ -73,6 +73,18 @@ const STANDARD_BASEMAP_CONFIG = {
   show3dLandmarks: true,
   show3dTrees: true,
 };
+// Keep the familiar 3D Home Map; simplify only the active driving presentation.
+const DRIVING_BASEMAP_CONFIG = {
+  ...STANDARD_BASEMAP_CONFIG,
+  show3dObjects: false,
+  show3dBuildings: false,
+  show3dFacades: false,
+  show3dLandmarks: false,
+  show3dTrees: false,
+  showPointOfInterestLabels: false,
+  showTransitLabels: false,
+  showRoadLabels: true,
+};
 
 const NOXA_LOCATION_ARROW_IMAGE = "noxa-location-arrow";
 const NOXA_LOCATION_TRANSPARENT_IMAGE = "noxa-location-transparent";
@@ -91,10 +103,10 @@ function NoxaNavigationArrowAsset() {
       <Svg height={44} width={44} viewBox="0 0 44 44">
         <SvgPath
           d="M22 3.5L37 37L22 31.8L7 37L22 3.5Z"
-          fill={colors.primary}
-          stroke={colors.background}
+          fill={colors.routeActive}
+          stroke={colors.white}
           strokeLinejoin="round"
-          strokeWidth={2}
+          strokeWidth={2.5}
         />
         <SvgPath
           d="M22 12L28 29L22 26.8L16 29L22 12Z"
@@ -174,6 +186,8 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
       selectedDriverId = null,
       mapFilter,
       isRouteMode,
+      drivingMode = false,
+      drivingOrnamentBottom = 84,
       followUserLocation,
       onFollowUserLocationChange,
       onUserPan,
@@ -392,10 +406,10 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
       <View style={StyleSheet.absoluteFillObject}>
         <MapView
           attributionEnabled
-          attributionPosition={{ bottom: 84, left: 8 }}
+          attributionPosition={{ bottom: drivingMode ? drivingOrnamentBottom : 84, left: 8 }}
           compassEnabled={false}
           logoEnabled
-          logoPosition={{ bottom: 84, right: 8 }}
+          logoPosition={{ bottom: drivingMode ? drivingOrnamentBottom : 84, right: 8 }}
           onDidFinishLoadingMap={() => {
             setHasError(false);
             setIsLoaded(true);
@@ -477,7 +491,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
         >
           <StyleImport
             key={isLoaded ? "noxa-standard-3d-loaded" : "noxa-standard-3d-initial"}
-            config={STANDARD_BASEMAP_CONFIG}
+            config={drivingMode ? DRIVING_BASEMAP_CONFIG : STANDARD_BASEMAP_CONFIG}
             existing={true}
             id="basemap"
           />
@@ -532,7 +546,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             puckBearing={isRouteMode && useCourseBearing ? "course" : "heading"}
             puckBearingEnabled
             pulsing={{ color: colors.primary, isEnabled: true, radius: 34 }}
-            scale={isRouteMode ? 0.84 : 0.74}
+            scale={drivingMode ? 1 : isRouteMode ? 0.84 : 0.74}
             shadowImage={NOXA_LOCATION_TRANSPARENT_IMAGE}
             topImage={NOXA_LOCATION_TRANSPARENT_IMAGE}
             visible={Boolean(driverLocation)}
@@ -746,7 +760,9 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             >
               <LineLayer
                 id="noxa-route-casing"
+                slot="top"
                 style={{
+                  lineEmissiveStrength: 1,
                   lineCap: "round",
                   lineColor: "rgba(6,6,10,0.94)",
                   lineJoin: "round",
@@ -755,12 +771,14 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
               />
               <LineLayer
                 id="noxa-route-line"
+                slot="top"
                 style={{
+                  lineEmissiveStrength: 1,
                   lineCap: "round",
                   lineColor: colors.routeActive,
                   lineJoin: "round",
                   lineOpacity: 1,
-                  lineWidth: 7.5,
+                  lineWidth: 8.5,
                 }}
               />
             </ShapeSource>

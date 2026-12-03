@@ -5,6 +5,12 @@ import type {
 } from '../types';
 import {
   distanceToPreparedRouteEndMeters,
+  geodesicDistanceMeters,
+  isConfirmedNavigationArrival,
+  isReliableNavigationFix,
+  type NavigationFix,
+  type NavigationProjectionHistory,
+  projectContinuousNavigationLocation,
   prepareDriveRoute,
   projectDriveLocation,
   type PreparedDriveRoute,
@@ -19,6 +25,8 @@ export type QuickNavigationLocation = {
   latitude: number;
   longitude: number;
   heading: number | null;
+  accuracy?: number | null;
+  timestamp?: number;
 };
 
 export type QuickNavigationProjection = {
@@ -34,6 +42,7 @@ export type QuickNavigationProjection = {
 export type QuickRerouteState = {
   offRouteConfirmations: number;
   lastRerouteAtMs: number;
+  lastFixTimestamp?: number;
 };
 
 export function emptyQuickRerouteState(): QuickRerouteState {
@@ -72,12 +81,10 @@ export function projectQuickNavigation(
   route: PreparedDriveRoute,
   maneuvers: readonly DriveRouteManeuver[],
   location: QuickNavigationLocation,
+  destination?: Pick<DriveDestination, 'latitude' | 'longitude'>,
+  previous: NavigationProjectionHistory | null = null,
 ): QuickNavigationProjection | null {
-  const projection = projectDriveLocation(
-    route,
-    location.latitude,
-    location.longitude,
-  );
+  const projection = projectContinuousNavigationLocation(route, location, previous);
   if (!projection) return null;
 
   const nextManeuver = nextQuickDriveManeuver(
@@ -85,19 +92,25 @@ export function projectQuickNavigation(
     maneuvers,
     projection.progressFraction,
   );
-  const directDestinationMeters =
-    distanceToPreparedRouteEndMeters(route, location.latitude, location.longitude)
-    ?? projection.remainingMeters;
+  const routeEnd = route.segments[route.segments.length - 1]?.end;
+  if (!routeEnd) return null;
+  const target = destination ?? { latitude: routeEnd[1], longitude: routeEnd[0] };
+  const directDestinationMeters = geodesicDistanceMeters(
+    location.latitude, location.longitude, target.latitude, target.longitude,
+  );
+  const routeEndDistance = distanceToPreparedRouteEndMeters(route, location.latitude, location.longitude);
+  if (directDestinationMeters === null || routeEndDistance === null) return null;
   const remainingDistanceMeters = Math.max(
     projection.remainingMeters,
     directDestinationMeters,
+    routeEndDistance,
   );
   return {
     remainingDistanceMeters,
     distanceFromRouteMeters: projection.distanceFromRouteMeters,
     distanceToDestinationMeters: directDestinationMeters,
     progressFraction: projection.progressFraction,
-    arrived: directDestinationMeters <= QUICK_DRIVE_ARRIVAL_METERS,
+    arrived: isConfirmedNavigationArrival(route, projection, location, target, QUICK_DRIVE_ARRIVAL_METERS),
     nextManeuver: nextManeuver?.maneuver ?? null,
     distanceToNextManeuverMeters: nextManeuver
       ? Math.max(
@@ -113,8 +126,17 @@ export function updateQuickRerouteState(
   current: QuickRerouteState,
   distanceFromRouteMeters: number,
   nowMs: number,
+  fix?: NavigationFix,
 ) {
-  const offRoute = distanceFromRouteMeters > QUICK_DRIVE_REROUTE_METERS;
+  if (fix && !isReliableNavigationFix(fix, nowMs)) {
+    return { state: { ...current, offRouteConfirmations: 0 }, shouldReroute: false };
+  }
+  if (fix?.timestamp !== undefined && current.lastFixTimestamp !== undefined
+      && fix.timestamp <= current.lastFixTimestamp) {
+    return { state: current, shouldReroute: false };
+  }
+  const offRoute = Number.isFinite(distanceFromRouteMeters)
+    && distanceFromRouteMeters > QUICK_DRIVE_REROUTE_METERS + (fix?.accuracy ?? 0);
   const offRouteConfirmations = offRoute
     ? current.offRouteConfirmations + 1
     : 0;
@@ -128,6 +150,7 @@ export function updateQuickRerouteState(
     state: {
       offRouteConfirmations: shouldReroute ? 0 : offRouteConfirmations,
       lastRerouteAtMs: shouldReroute ? nowMs : current.lastRerouteAtMs,
+      lastFixTimestamp: fix?.timestamp ?? current.lastFixTimestamp,
     } satisfies QuickRerouteState,
     shouldReroute,
   };

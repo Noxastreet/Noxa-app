@@ -212,7 +212,7 @@ assert(
     && /Math\.max\([\s\S]*projection\.remainingMeters[\s\S]*directDestinationMeters/.test(
       fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8'),
     )
-    && /arrived:\s*directDestinationMeters <= QUICK_DRIVE_ARRIVAL_METERS/.test(
+    && /arrived:\s*isConfirmedNavigationArrival\(route, projection, location, target, QUICK_DRIVE_ARRIVAL_METERS\)/.test(
       fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8'),
     ),
   'Drive Together arrival must be gated by physical distance to the destination, not route projection alone.',
@@ -230,8 +230,28 @@ assert(
   'Only confirmed arrival may display ARRIVED; turn distance is always numeric.',
 );
 assert(
-  /const ownNavigationLocation = useMemo\(\(\) => currentLocation[\s\S]{0,250}: null, \[currentLocation\]\)/.test(layer),
+  /const ownNavigationLocation = useMemo\(\(\) => currentLocation[\s\S]{0,420}accuracy: currentLocation\.accuracy,[\s\S]{0,120}timestamp: currentLocation\.timestamp,[\s\S]{0,100}: null, \[currentLocation\]\)/.test(layer),
   'Local Drive Together navigation must never depend on delayed shared server positions.',
+);
+
+assert(
+  /const routeTarget = useMemo<RouteTarget \| null>/.test(navigation)
+    && /\[destinationVersion, destinationLatitude, destinationLongitude\]/.test(navigation)
+    && /destinationRef\.current = routeTarget;\s*resetRoute\(\)/.test(navigation)
+    && /const publishProgressRef = useRef\(publishProgress\)/.test(navigation),
+  'Equivalent shared destinations and publishing-consent changes must not restart local navigation.',
+);
+assert(
+  /routeGenerationRef\.current \+= 1;[\s\S]{0,200}routingPromiseRef\.current = null;/.test(navigation)
+    && /generation !== routeGenerationRef\.current/.test(navigation)
+    && /if \(routingPromiseRef\.current\) return;/.test(navigation)
+    && /if \(!location\) \{[\s\S]{0,320}setProjection\(null\);[\s\S]{0,80}setStatus\('locating'\)/.test(navigation),
+  'Obsolete routes must not overwrite current state; GPS loss must suppress old progress.',
+);
+assert(
+  /lastRouteAttemptAtRef\.current = Date\.now\(\)/.test(navigation)
+    && /Date\.now\(\) - lastRouteAttemptAtRef\.current >= QUICK_DRIVE_REROUTE_COOLDOWN_MS/.test(navigation),
+  'Automatic route retries must have a bounded request cadence.',
 );
 
 assert(
@@ -258,7 +278,9 @@ assert(
 );
 assert(
   /lineColor:\s*colors\.routeActive/.test(mapRuntime)
-    && /lineWidth:\s*7\.5/.test(mapRuntime)
+    && /lineWidth:\s*8\.5/.test(mapRuntime)
+    && /id="noxa-route-casing"[\s\S]{0,160}slot="top"[\s\S]{0,160}lineEmissiveStrength:\s*1/.test(mapRuntime)
+    && /id="noxa-route-line"[\s\S]{0,160}slot="top"[\s\S]{0,160}lineEmissiveStrength:\s*1/.test(mapRuntime)
     && /routeActive:\s*'#FF1744'/.test(
       fs.readFileSync('src/theme/colors.ts', 'utf8'),
     ),
