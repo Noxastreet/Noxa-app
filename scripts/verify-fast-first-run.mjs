@@ -12,7 +12,9 @@ assert.ok(/password.length < 8/.test(signup) && /AUTH_CALLBACK_REDIRECT_URI/.tes
 assert.ok(/placement="first"/.test(signup) && /at least 16/.test(signup), 'Social auth is prominent and age/terms notice remains');
 assert.ok(/displayName: values.displayName.trim\(\) \|\| normalizedUsername/.test(identity) && /usernameValid/.test(identity), 'Display name optional; unique username required');
 assert.ok(/!candidateName.includes\('@'\)/.test(identity), 'Do not publish an email as display name');
-assert.ok(/onPress=\{onSkip\}/.test(city) && /onSkip=\{openVehicleSetup\}/.test(flow), 'City is optional');
+assert.ok(/onPress=\{onSkip\}/.test(city) && /<OnboardingCitySetup[\s\S]{0,300}onContinue=\{openPermissionSetup\} onSkip=\{openPermissionSetup\}/.test(flow), 'City is optional; both choices advance to permission education');
+const permissions = read('src/features/onboarding/OnboardingPermissionSetup.tsx');
+assert.ok(/<OnboardingPermissionSetup[\s\S]{0,300}onContinue=\{openVehicleSetup\}/.test(flow) && /title="Not now"/.test(permissions), 'Permission education advances to optional vehicle setup and allows skipping OS requests');
 assert.ok(/matches.length === 1 \? matches\[0\].generationId : null/.test(picker), 'Never guess ambiguous vehicle generation');
 assert.ok(/scrollTo\(\{ y: 0, animated: false \}\)/.test(picker) && /Skip vehicle for now/.test(picker), 'Reset scroll and keep vehicle skip visible');
 assert.ok(/if \(quickSetup\) return/.test(final) && /disabled=\{!selectedColor \|\| isSaving\}/.test(final), 'One final screen with explicit required color and optional photo');
