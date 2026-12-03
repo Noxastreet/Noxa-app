@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
@@ -8,7 +9,6 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -405,14 +405,14 @@ export default function EditProfileScreen() {
             title="EDIT PROFILE"
             subtitle="Identity only · privacy stays in Settings"
             left={
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityLabel="Back to profile"
                 accessibilityRole="button"
                 disabled={isSubmitting}
                 onPress={() => router.back()}
-                style={({ pressed }) => [styles.iconButton, isSubmitting && styles.disabledAction, pressed && !isSubmitting && styles.pressed]}>
+                style={[styles.iconButton, isSubmitting && styles.disabledAction]}>
                 <Ionicons name="chevron-back" size={22} color={colors.text} />
-              </Pressable>
+              </NoxaMotionPressable>
             }
           />
 
@@ -445,23 +445,23 @@ export default function EditProfileScreen() {
                 </View>
               </View>
               <View style={styles.avatarActions}>
-                <Pressable
+                <NoxaMotionPressable
                   accessibilityRole="button"
                   disabled={isLoading || isSubmitting}
                   onPress={chooseAvatar}
-                  style={({ pressed }) => [styles.avatarActionButton, pressed && !isSubmitting && styles.pressed, (isLoading || isSubmitting) && styles.disabledAction]}>
+                  style={[styles.avatarActionButton, (isLoading || isSubmitting) && styles.disabledAction]}>
                   <Ionicons name="camera-outline" size={16} color={colors.text} />
                   <Text style={styles.avatarActionText}>{previewUri ? "Change Photo" : "Choose Photo"}</Text>
-                </Pressable>
+                </NoxaMotionPressable>
                 {previewUri ? (
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityRole="button"
                     disabled={isLoading || isSubmitting}
                     onPress={removeAvatar}
-                    style={({ pressed }) => [styles.avatarActionButton, styles.removeButton, pressed && !isSubmitting && styles.pressed, (isLoading || isSubmitting) && styles.disabledAction]}>
+                    style={[styles.avatarActionButton, styles.removeButton, (isLoading || isSubmitting) && styles.disabledAction]}>
                     <Ionicons name="trash-outline" size={16} color={colors.primaryHover} />
                     <Text style={styles.removeText}>Remove</Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 ) : null}
               </View>
               {errors.avatar ? <Text style={styles.errorText}>{errors.avatar}</Text> : null}
@@ -520,18 +520,18 @@ export default function EditProfileScreen() {
             </Section>
 
             <Section eyebrow="PRIVACY" title="Visibility & account settings">
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 disabled={isSubmitting}
                 onPress={() => router.push('/settings')}
-                style={({ pressed }) => [styles.settingsRow, isSubmitting && styles.disabledAction, pressed && !isSubmitting && styles.pressed]}>
+                style={[styles.settingsRow, isSubmitting && styles.disabledAction]}>
                 <View style={styles.settingsIcon}><Ionicons name="shield-checkmark-outline" size={20} color={colors.text} /></View>
                 <View style={styles.settingsCopy}>
                   <Text style={styles.settingsTitle}>Open Settings</Text>
                   <Text style={styles.settingsText}>Manage visibility, privacy and account controls separately.</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-              </Pressable>
+              </NoxaMotionPressable>
             </Section>
           </ScrollView>
 
