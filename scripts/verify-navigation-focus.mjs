@@ -105,6 +105,21 @@ assert(
   'An active shared drive opens the full map once and labels stale participants honestly.',
 );
 
+assert(
+  /drivingMode=\{isRouteFocusMode \|\| driveTogetherOwnsNavigation\}/.test(home)
+    && /const DRIVING_BASEMAP_CONFIG = \{[\s\S]{0,600}show3dBuildings: false[\s\S]{0,300}showPointOfInterestLabels: false[\s\S]{0,180}showRoadLabels: true/.test(mapRuntime)
+    && /config=\{drivingMode \? DRIVING_BASEMAP_CONFIG : STANDARD_BASEMAP_CONFIG\}/.test(mapRuntime),
+  'Simplify the active navigation basemap while keeping normal Home 3D and essential road labels.',
+);
+assert(
+  (home.match(/numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{0\.78\} style=\{styles\.routeFocusMetricStrong\}/g) ?? []).length === 3
+    && (home.match(/style=\{styles\.drivingRecenterRow\}/g) ?? []).length === 2
+    && /drivingOrnamentBottom=\{Math\.ceil\(drivingBottomHeight \+ insets\.bottom/.test(home)
+    && /attributionPosition=\{\{ bottom: drivingMode \? drivingOrnamentBottom : 84/.test(mapRuntime)
+    && /logoPosition=\{\{ bottom: drivingMode \? drivingOrnamentBottom : 84/.test(mapRuntime),
+  'Trip metrics must stay full width and single line; map ornaments must clear measured bottom controls.',
+);
+
 if (!process.exitCode) {
   console.log('Navigation focus and live progress contract passed.');
 }
