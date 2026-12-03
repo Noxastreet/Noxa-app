@@ -291,6 +291,99 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
       [events, selectedEventId],
     );
     const shouldClusterDrivers = activeDrivers.length >= DRIVER_CLUSTER_LIMIT;
+    // Native marker children retain their element identity across unrelated UI ticks.
+    // GPS metadata (timestamp/accuracy) does not affect a marker's displayed distance.
+    const driverLatitude = driverLocation?.latitude;
+    const driverLongitude = driverLocation?.longitude;
+    const driverMarkers = useMemo(() => (
+      mapFilter !== "events" && !shouldClusterDrivers
+            ? activeDrivers.map((driver) => {
+                const distanceLabel = driverLatitude !== undefined && driverLongitude !== undefined
+                  ? formatDriverDistance(distanceBetweenMeters({ latitude: driverLatitude, longitude: driverLongitude }, driver))
+                  : null;
+                return (
+                  <MarkerView
+                    allowOverlap
+                    allowOverlapWithPuck
+                    anchor={{ x: 0.27, y: 0.5 }}
+                    coordinate={toPosition(driver)}
+                    isSelected={selectedDriverId === driver.user_id}
+                    key={driver.user_id}
+                  >
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: selectedDriverId === driver.user_id }}
+                      accessibilityLabel={`${driver.label} is visible on the NOXA map`}
+                      activeOpacity={0.82}
+                      onPress={() => onDriverPress(driver.user_id)}
+                      style={styles.driverHitTarget}
+                    >
+                      <View style={styles.driverMarkerShell}>
+                        {distanceLabel ? (
+                          <View pointerEvents="none" style={styles.driverDistancePill}>
+                            <Text numberOfLines={1} style={styles.driverDistanceText}>
+                              {distanceLabel}
+                            </Text>
+                          </View>
+                        ) : null}
+                        <View style={[
+                          styles.driverMarker,
+                          driver.is_relevant && styles.driverMarkerRelevant,
+                          selectedDriverId === driver.user_id && styles.driverMarkerSelected,
+                          driver.is_dimmed && styles.driverMarkerDimmed,
+                        ]}>
+                          <View style={styles.driverMarkerAccent} />
+                          {driver.avatar_url ? (
+                            <Image
+                              contentFit="cover"
+                              source={{ uri: driver.avatar_url }}
+                              style={styles.driverAvatar}
+                            />
+                          ) : (
+                            <Ionicons name="person" size={15} color={colors.text} />
+                          )}
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  </MarkerView>
+                );
+              })
+            : null
+    ), [activeDrivers, driverLatitude, driverLongitude, mapFilter, onDriverPress, selectedDriverId, shouldClusterDrivers]);
+    const eventMarkers = useMemo(() => (
+      mapFilter !== "drivers" || isRouteMode
+            ? events.map((event) => (
+                <MarkerView
+                  allowOverlap
+                  anchor={{ x: 0.5, y: 0.5 }}
+                  coordinate={toPosition(event)}
+                  isSelected={selectedEventId === event.id}
+                  key={event.id}
+                >
+                  <TouchableOpacity accessibilityRole="button"
+                    accessibilityLabel={`${event.title} event`}
+                    activeOpacity={0.82}
+                    onPress={() => onEventPress(event)}
+                    style={styles.eventMarkerPressTarget}
+                  >
+                    <View
+                      style={[
+                        styles.markerDot,
+                        selectedEventId === event.id && styles.markerDotSelected,
+                      ]}
+                    >
+                      <Ionicons
+                        name={eventIconName(event.category)}
+                        size={15}
+                        color={colors.text}
+                      />
+                    </View>
+                  </TouchableOpacity>
+                </MarkerView>
+              ))
+            : null
+    ), [events, isRouteMode, mapFilter, onEventPress, selectedEventId]);
+
 
     useEffect(() => {
       if (!routeShape || !routeRenderKey) return;
@@ -621,59 +714,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             </ShapeSource>
           ) : null}
 
-          {mapFilter !== "events" && !shouldClusterDrivers
-            ? activeDrivers.map((driver) => {
-                const distanceLabel = driverLocation
-                  ? formatDriverDistance(distanceBetweenMeters(driverLocation, driver))
-                  : null;
-                return (
-                  <MarkerView
-                    allowOverlap
-                    allowOverlapWithPuck
-                    anchor={{ x: 0.27, y: 0.5 }}
-                    coordinate={toPosition(driver)}
-                    isSelected={selectedDriverId === driver.user_id}
-                    key={driver.user_id}
-                  >
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: selectedDriverId === driver.user_id }}
-                      accessibilityLabel={`${driver.label} is visible on the NOXA map`}
-                      activeOpacity={0.82}
-                      onPress={() => onDriverPress(driver.user_id)}
-                      style={styles.driverHitTarget}
-                    >
-                      <View style={styles.driverMarkerShell}>
-                        {distanceLabel ? (
-                          <View pointerEvents="none" style={styles.driverDistancePill}>
-                            <Text numberOfLines={1} style={styles.driverDistanceText}>
-                              {distanceLabel}
-                            </Text>
-                          </View>
-                        ) : null}
-                        <View style={[
-                          styles.driverMarker,
-                          driver.is_relevant && styles.driverMarkerRelevant,
-                          selectedDriverId === driver.user_id && styles.driverMarkerSelected,
-                          driver.is_dimmed && styles.driverMarkerDimmed,
-                        ]}>
-                          <View style={styles.driverMarkerAccent} />
-                          {driver.avatar_url ? (
-                            <Image
-                              contentFit="cover"
-                              source={{ uri: driver.avatar_url }}
-                              style={styles.driverAvatar}
-                            />
-                          ) : (
-                            <Ionicons name="person" size={15} color={colors.text} />
-                          )}
-                        </View>
-                      </View>
-                    </TouchableOpacity>
-                  </MarkerView>
-                );
-              })
-            : null}
+          {driverMarkers}
 
           {mapFilter !== "drivers" || isRouteMode ? (
             <ShapeSource
@@ -705,37 +746,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             </ShapeSource>
           ) : null}
 
-          {mapFilter !== "drivers" || isRouteMode
-            ? events.map((event) => (
-                <MarkerView
-                  allowOverlap
-                  anchor={{ x: 0.5, y: 0.5 }}
-                  coordinate={toPosition(event)}
-                  isSelected={selectedEvent?.id === event.id}
-                  key={event.id}
-                >
-                  <TouchableOpacity accessibilityRole="button"
-                    accessibilityLabel={`${event.title} event`}
-                    activeOpacity={0.82}
-                    onPress={() => onEventPress(event)}
-                    style={styles.eventMarkerPressTarget}
-                  >
-                    <View
-                      style={[
-                        styles.markerDot,
-                        selectedEvent?.id === event.id && styles.markerDotSelected,
-                      ]}
-                    >
-                      <Ionicons
-                        name={eventIconName(event.category)}
-                        size={15}
-                        color={colors.text}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </MarkerView>
-              ))
-            : null}
+          {eventMarkers}
           {routeDestination ? (
             <MarkerView
               allowOverlap
