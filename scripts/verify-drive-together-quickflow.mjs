@@ -235,6 +235,26 @@ assert(
 );
 
 assert(
+  /const routeTarget = useMemo<RouteTarget \| null>/.test(navigation)
+    && /\[destinationVersion, destinationLatitude, destinationLongitude\]/.test(navigation)
+    && /destinationRef\.current = routeTarget;\s*resetRoute\(\)/.test(navigation)
+    && /const publishProgressRef = useRef\(publishProgress\)/.test(navigation),
+  'Equivalent shared destinations and publishing-consent changes must not restart local navigation.',
+);
+assert(
+  /routeGenerationRef\.current \+= 1;[\s\S]{0,200}routingPromiseRef\.current = null;/.test(navigation)
+    && /generation !== routeGenerationRef\.current/.test(navigation)
+    && /if \(routingPromiseRef\.current\) return;/.test(navigation)
+    && /if \(!location\) \{[\s\S]{0,320}setProjection\(null\);[\s\S]{0,80}setStatus\('locating'\)/.test(navigation),
+  'Obsolete routes must not overwrite current state; GPS loss must suppress old progress.',
+);
+assert(
+  /lastRouteAttemptAtRef\.current = Date\.now\(\)/.test(navigation)
+    && /Date\.now\(\) - lastRouteAttemptAtRef\.current >= QUICK_DRIVE_REROUTE_COOLDOWN_MS/.test(navigation),
+  'Automatic route retries must have a bounded request cadence.',
+);
+
+assert(
   !/watchLocalNavigationLocation|readLocalNavigationLocation|watchPositionAsync|startLocationUpdatesAsync/.test(navigation),
   'Quick navigation must not create a second GPS watcher or background location task.',
 );
