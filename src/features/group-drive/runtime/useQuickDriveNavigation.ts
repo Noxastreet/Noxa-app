@@ -9,7 +9,7 @@ import type {
   DriveRouteResult,
 } from '../types';
 import type { LocalNavigationLocation } from './localNavigationLocation';
-import { isReliableNavigationFix } from './routeProgress';
+import { isReliableNavigationFix, type NavigationProjectionHistory } from './routeProgress';
 import {
   emptyQuickRerouteState,
   prepareQuickRoute,
@@ -69,6 +69,7 @@ export function useQuickDriveNavigation({
   const mountedRef = useRef(true);
   const routeRef = useRef<DriveRouteResult | null>(null);
   const preparedRouteRef = useRef<ReturnType<typeof prepareQuickRoute>>(null);
+  const projectionHistoryRef = useRef<NavigationProjectionHistory | null>(null);
   const locationRef = useRef<LocalNavigationLocation | null>(null);
   const destinationRef = useRef<RouteTarget | null>(null);
   const routingPromiseRef = useRef<Promise<void> | null>(null);
@@ -86,6 +87,7 @@ export function useQuickDriveNavigation({
     lastRouteAttemptAtRef.current = 0;
     routeRef.current = null;
     preparedRouteRef.current = null;
+    projectionHistoryRef.current = null;
     rerouteStateRef.current = emptyQuickRerouteState();
     lastPublishedAtRef.current = 0;
     lastPublishedDistanceRef.current = null;
@@ -192,6 +194,7 @@ export function useQuickDriveNavigation({
 
         routeRef.current = nextRoute;
         preparedRouteRef.current = prepared;
+        projectionHistoryRef.current = null;
         rerouteStateRef.current = {
           offRouteConfirmations: 0,
           lastRerouteAtMs: Date.now(),
@@ -202,6 +205,9 @@ export function useQuickDriveNavigation({
         const nextProjection = isReliableNavigationFix(latest)
           ? projectQuickNavigation(prepared, nextRoute.maneuvers, latest, target)
           : null;
+        if (latest && nextProjection && nextProjection.distanceFromRouteMeters <= 45) {
+          projectionHistoryRef.current = { route: prepared, fix: latest, progressFraction: nextProjection.progressFraction, distanceFromRouteMeters: nextProjection.distanceFromRouteMeters };
+        }
         setProjection(nextProjection);
         setStatus(!nextProjection ? 'locating' : nextProjection.arrived ? 'arrived' : 'navigating');
         if (latest && nextProjection) void publishProgressRef.current(latest, nextProjection);
@@ -244,8 +250,12 @@ export function useQuickDriveNavigation({
       currentRoute.maneuvers,
       nextLocation,
       destinationRef.current ?? undefined,
+      projectionHistoryRef.current,
     );
     if (!nextProjection) return;
+    if (nextProjection.distanceFromRouteMeters <= 45) {
+      projectionHistoryRef.current = { route: prepared, fix: nextLocation, progressFraction: nextProjection.progressFraction, distanceFromRouteMeters: nextProjection.distanceFromRouteMeters };
+    }
 
     if (mountedRef.current) {
       setProjection(nextProjection);
