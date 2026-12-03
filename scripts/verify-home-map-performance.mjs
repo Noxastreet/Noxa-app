@@ -75,4 +75,13 @@ requireText(
   'Private Home Map Broadcast channels must be explicitly removed on cleanup.',
 );
 
-console.log('Home / Map scaling contract: PASS (16 checks)');
+const runtime = fs.readFileSync('src/features/mapbox/MapboxLiveMap.tsx', 'utf8');
+const compat = fs.readFileSync('src/features/mapbox/MapboxLiveMapCompat.tsx', 'utf8');
+assert.match(compat, /MapboxLiveMapCompat = memo\(forwardRef</, 'Map must skip unrelated shell renders with unchanged props.');
+assert.match(source, /const handleHomeFollowChange = useCallback\(\(following: boolean\) => \{\s*setIsCameraAwayFromUser\(!following\);\s*\}, \[\]\)/, 'Home follow handler must retain its identity.');
+assert.match(source, /:\s*handleHomeFollowChange\s*\}/, 'Use stable home follow handler in native map props.');
+assert.match(runtime, /const driverMarkers = useMemo\(\(\) => \([\s\S]*?\), \[activeDrivers, driverLatitude, driverLongitude, mapFilter, onDriverPress, selectedDriverId, shouldClusterDrivers\]\)/, 'Driver marker elements must update for actual coordinates, data, selection, and interaction changes, not unrelated GPS metadata.');
+assert.match(runtime, /const eventMarkers = useMemo\(\(\) => \([\s\S]*?\), \[events, isRouteMode, mapFilter, onEventPress, selectedEventId\]\)/, 'Event markers must update for event, filter, selection and handler changes without rebuilding for GPS ticks.');
+assert.match(runtime, /\{driverMarkers\}[\s\S]*\{eventMarkers\}/, 'Native map must render the cached marker elements.');
+assert.match(runtime, /onUserLocationChange\(\{ latitude, longitude, timestamp, accuracy \}\)/, 'Map render optimization must preserve the complete native navigation sample.');
+console.log('Home / Map scaling and marker rendering contract: PASS');
