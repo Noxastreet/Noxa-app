@@ -1,7 +1,9 @@
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useState, type ReactNode } from "react";
-import { ImageBackground, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
+import { ImageBackground, type ImageStyle } from 'expo-image';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
 
 import { NoxaAvatar, NoxaButton, NoxaCutBackground } from "@/src/components/ui";
 import { colors, geometry, radius, spacing, typography } from "@/src/theme";
@@ -88,7 +90,10 @@ export function CanonicalArtwork({
       <ImageBackground
         onError={() => setFailedUri(uri)}
         source={{ uri }}
-        resizeMode="cover"
+        cachePolicy={remoteImageCachePolicy(uri)}
+        recyclingKey={uri}
+        allowDownscaling
+        contentFit="cover"
         style={[styles.artwork, style]}
         imageStyle={[styles.artworkImage, imageStyle]}
       >
