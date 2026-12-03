@@ -7,12 +7,13 @@ import { VehicleFinalizeFlow } from '@/src/features/garage/vehicle-picker/Vehicl
 import { VehiclePicker, type VehiclePickerSelection } from '@/src/features/garage/vehicle-picker';
 import { OnboardingCitySetup } from '@/src/features/onboarding/OnboardingCitySetup';
 import { OnboardingIdentitySetup } from '@/src/features/onboarding/OnboardingIdentitySetup';
+import { OnboardingPermissionSetup } from '@/src/features/onboarding/OnboardingPermissionSetup';
 import { NoxaFirstJourney } from '@/src/features/onboarding/NoxaFirstJourney';
 import { markOnboardingComplete } from '@/src/lib/onboarding';
 import { supabase } from '@/src/lib/supabase';
 import { colors } from '@/src/theme';
 
-type OnboardingStage = 'identity' | 'city' | 'vehicle';
+type OnboardingStage = 'identity' | 'city' | 'permissions' | 'vehicle';
 
 export default function OnboardingScreen() {
   const { replay } = useLocalSearchParams<{ replay?: string }>();
@@ -63,6 +64,7 @@ export default function OnboardingScreen() {
   }, [isReplay, userId]);
 
   const openCitySetup = useCallback(() => setStage('city'), []);
+  const openPermissionSetup = useCallback(() => setStage('permissions'), []);
   const openVehicleSetup = useCallback(() => {
     setVehicleSelection(null);
     setVehicleDraft(null);
@@ -74,9 +76,11 @@ export default function OnboardingScreen() {
     if (finishState !== 'idle') return true;
     if (stage === 'vehicle') {
       if (vehicleSelection) setVehicleSelection(null);
-      else setStage('city');
+      else setStage('permissions');
       return true;
     }
+    // Permission screen owns its visible Back action, and blocks exit during an OS request.
+    if (stage === 'permissions') return true;
     if (stage === 'city') { setStage('identity'); return true; }
     return true;
   }, [finishState, isReplay, stage, vehicleSelection]);
@@ -99,14 +103,17 @@ export default function OnboardingScreen() {
     return <NoxaScreen padded={false}><OnboardingIdentitySetup onContinue={openCitySetup} /></NoxaScreen>;
   }
   if (stage === 'city') {
-    return <NoxaScreen padded={false}><OnboardingCitySetup onBack={() => setStage('identity')} onContinue={openVehicleSetup} onSkip={openVehicleSetup} /></NoxaScreen>;
+    return <NoxaScreen padded={false}><OnboardingCitySetup onBack={() => setStage('identity')} onContinue={openPermissionSetup} onSkip={openPermissionSetup} /></NoxaScreen>;
+  }
+  if (stage === 'permissions') {
+    return <NoxaScreen padded={false}><OnboardingPermissionSetup onBack={() => setStage('city')} onContinue={openVehicleSetup} /></NoxaScreen>;
   }
   return (
     <NoxaScreen padded={false}>
       {vehicleSelection ? (
         <VehicleFinalizeFlow quickSetup onBackToPicker={() => { setVehicleDraft(vehicleSelection); setVehicleSelection(null); }} onSaved={() => void finish()} selection={vehicleSelection} />
       ) : (
-        <VehiclePicker quickSetup initialSelection={vehicleDraft} onCancel={() => setStage('city')} onComplete={setVehicleSelection} onSkip={() => void finish()} />
+        <VehiclePicker quickSetup initialSelection={vehicleDraft} onCancel={() => setStage('permissions')} onComplete={setVehicleSelection} onSkip={() => void finish()} />
       )}
     </NoxaScreen>
   );
