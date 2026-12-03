@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
@@ -9,7 +10,6 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   Share,
   StyleSheet,
@@ -636,12 +636,12 @@ export default function PostDetailsScreen() {
             />
           ) : post ? (
             <>
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 onPress={() =>
                   router.push({ pathname: "/driver-profile/[id]", params: { id: post.author_id } })
                 }
-                style={({ pressed }) => [styles.authorRow, pressed && styles.pressed]}>
+                style={[styles.authorRow]}>
                 <ProfileAvatar profile={author} size={44} />
                 <View style={styles.authorCopy}>
                   <Text style={styles.authorName}>{profileName(author)}</Text>
@@ -650,7 +650,7 @@ export default function PostDetailsScreen() {
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-              </Pressable>
+              </NoxaMotionPressable>
 
               <Image source={{ uri: post.image_url }} style={styles.postImage} />
 
@@ -737,9 +737,9 @@ export default function PostDetailsScreen() {
           {error ? (
             <View style={styles.errorCard}>
               <Text style={styles.errorText}>{error}</Text>
-              <Pressable accessibilityRole="button" onPress={() => void loadPost(false)} style={styles.retryButton}>
+              <NoxaMotionPressable accessibilityRole="button" onPress={() => void loadPost(false)} style={styles.retryButton}>
                 <Text style={styles.retryText}>RETRY</Text>
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
           ) : null}
         </ScrollView>
@@ -749,9 +749,9 @@ export default function PostDetailsScreen() {
             {replyTarget ? (
               <View style={styles.replyingRow}>
                 <Text style={styles.replyingText}>Replying to {profileName(replyTarget)}</Text>
-                <Pressable accessibilityRole="button" style={styles.replyCancel} accessibilityLabel="Cancel reply" onPress={() => setReplyTarget(null)}>
+                <NoxaMotionPressable accessibilityRole="button" style={styles.replyCancel} accessibilityLabel="Cancel reply" onPress={() => setReplyTarget(null)}>
                   <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-                </Pressable>
+                </NoxaMotionPressable>
               </View>
             ) : null}
             <View style={styles.composerRow}>
@@ -766,22 +766,21 @@ export default function PostDetailsScreen() {
                 style={styles.composerInput}
                 value={commentBody}
               />
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityLabel="Post comment"
                 accessibilityRole="button"
                 disabled={!commentBody.trim() || submittingComment}
                 onPress={() => void submitComment()}
-                style={({ pressed }) => [
+                style={[
                   styles.sendButton,
                   (!commentBody.trim() || submittingComment) && styles.disabled,
-                  pressed && styles.pressed,
                 ]}>
                 {submittingComment ? (
                   <ActivityIndicator color={colors.text} size="small" />
                 ) : (
                   <Ionicons name="arrow-up" size={19} color={colors.text} />
                 )}
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
           </View>
         ) : null}
@@ -807,13 +806,13 @@ function HeaderButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={label}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
+      style={[styles.headerButton]}>
       <Ionicons name={icon} size={21} color={colors.text} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -831,17 +830,17 @@ function ActionButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={label}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+      style={[styles.actionButton]}>
       <Ionicons
         name={active && activeIcon ? activeIcon : icon}
         size={25}
         color={active ? colors.primaryHover : colors.text}
       />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -866,10 +865,10 @@ function CommentItem({
 }) {
   return (
     <View style={[styles.commentRow, index > 0 && styles.commentBorder]}>
-      <Pressable accessibilityRole="button" onPress={onOpenProfile}>
+      <NoxaMotionPressable accessibilityRole="button" onPress={onOpenProfile}>
         <ProfileAvatar profile={comment.author} size={38} />
-      </Pressable>
-      <Pressable disabled={disabled} delayLongPress={450} onLongPress={onDelete} style={styles.commentMain}>
+      </NoxaMotionPressable>
+      <NoxaMotionPressable disabled={disabled} delayLongPress={450} onLongPress={onDelete} style={styles.commentMain}>
         <Text style={styles.commentBody}>
           <Text style={styles.commentAuthor}>{profileName(comment.author)} </Text>
           {comment.replyTo ? (
@@ -884,17 +883,17 @@ function CommentItem({
               {comment.likeCount} {comment.likeCount === 1 ? "like" : "likes"}
             </Text>
           ) : null}
-          <Pressable accessibilityRole="button" disabled={disabled} onPress={onReply}>
+          <NoxaMotionPressable accessibilityRole="button" disabled={disabled} onPress={onReply}>
             <Text style={styles.replyButtonText}>Reply</Text>
-          </Pressable>
+          </NoxaMotionPressable>
         </View>
-      </Pressable>
-      <Pressable
+      </NoxaMotionPressable>
+      <NoxaMotionPressable
         accessibilityLabel={comment.likedByMe ? "Unlike comment" : "Like comment"}
         accessibilityRole="button"
         disabled={busy || disabled}
         onPress={onLike}
-        style={({ pressed }) => [styles.commentLike, pressed && styles.pressed]}>
+        style={[styles.commentLike]}>
         {busy ? (
           <ActivityIndicator color={colors.textMuted} size="small" />
         ) : (
@@ -904,7 +903,7 @@ function CommentItem({
             color={comment.likedByMe ? colors.primaryHover : colors.textMuted}
           />
         )}
-      </Pressable>
+      </NoxaMotionPressable>
     </View>
   );
 }
