@@ -111,4 +111,31 @@ assert.equal(equalScalarRows({ id: 'a' }, { id: 'a', avatar_url: undefined }), f
 assert.match(source, /retainEqualSnapshot\(eventsRef\.current, rows, equalScalarRows\)/);
 assert.match(source, /retainEqualSnapshot\(activeDriversRef\.current, mergedDrivers,[\s\S]*?equalScalarRows\(aPresence, bPresence\)[\s\S]*?equalScalarRows\(aProfile, bProfile\)/);
 assert.match(source, /setActiveDriversRequestState\(current => current === "ready" \? current : "loading"\)/);
-console.log('Home / Map scaling, marker rendering and snapshot reuse contract: PASS');
+// Execute the actual URL-based cache policy, including signed and unknown sources.
+const imagePolicyCode = ts.transpileModule(fs.readFileSync('src/components/ui/remoteImageCachePolicy.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const imagePolicyModule = { exports: {} };
+new Function('module', 'exports', imagePolicyCode)(imagePolicyModule, imagePolicyModule.exports);
+const { remoteImageCachePolicy } = imagePolicyModule.exports;
+const publicImage = 'https://example.supabase.co/storage/v1/object/public/vehicle-images/photo.jpg';
+assert.equal(remoteImageCachePolicy(publicImage), 'memory');
+for (const uri of [
+  publicImage + '?token=secret',
+  publicImage + '#private',
+  publicImage.replace('/public/', '/sign/'),
+  publicImage.replace('/public/', '/authenticated/'),
+  publicImage.replace('example.supabase.co', 'example.supabase.co.evil.example'),
+  publicImage.replace('example.supabase.co', 'another.example'),
+  publicImage.replace('https:', 'http:'),
+  'file:///local/photo.jpg', 'invalid',
+]) assert.equal(remoteImageCachePolicy(uri), 'none', 'Do not add cache for non-public sources');
+for (const path of ['src/features/crews-events/CanonicalPrimitives.tsx', 'app/(tabs)/garage.tsx', 'app/(tabs)/profile.tsx']) {
+  const artwork = fs.readFileSync(path, 'utf8');
+  assert.match(artwork, /import \{[^}]*ImageBackground[^}]*\} from 'expo-image'/);
+  assert.match(artwork, /cachePolicy=\{remoteImageCachePolicy\([^}]+\)\}/);
+  assert.match(artwork, /recyclingKey=\{[^}]+\}/);
+  assert.match(artwork, /allowDownscaling/);
+  assert.doesNotMatch(artwork, /cachePolicy="(?:disk|memory-disk)"/, 'Do not introduce a persistent image cache on these screens.');
+}
+console.log('Home / Map scaling, snapshot reuse and privacy-aware image rendering contract: PASS');
