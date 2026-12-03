@@ -138,7 +138,7 @@ type EventMarkerRow = {
   latitude: number;
   longitude: number;
 };
-type LatLng = { latitude: number; longitude: number };
+type LatLng = { latitude: number; longitude: number; timestamp?: number; accuracy?: number | null };
 type PresenceLocationPayload = {
   latitude: number;
   longitude: number;
@@ -404,12 +404,13 @@ function nextEventManeuver(
     | { maneuver: RouteManeuver; progress: number; distanceMeters: number }
     | null = null;
   for (const maneuver of route.maneuvers ?? []) {
+    if (maneuver.type === "depart") continue;
     const projection = projectDriveLocation(
       prepared,
       maneuver.latitude,
       maneuver.longitude,
     );
-    if (!projection || projection.progressFraction + 0.002 < progressFraction) continue;
+    if (!projection || projection.progressFraction < progressFraction) continue;
     const distanceMeters = Math.max(
       0,
       route.distanceMeters * (projection.progressFraction - progressFraction),
@@ -1025,7 +1026,7 @@ export default function LiveMapScreen() {
     || isRouteFocusMode
     || driveTogetherPanelVisible
     || Boolean(driveTogetherNavigation);
-  driverLocationRef.current = driverLocation;
+  // The accepted location stream owns this ref. React renders must not roll it back.
   activeDriversRef.current = activeDrivers;
 
   const liveDriverBroadcastSignature = useMemo(() => {
@@ -1115,9 +1116,13 @@ export default function LiveMapScreen() {
       ),
     [eventRouteProjection?.progressFraction, preparedEventRoute, route],
   );
+  const routeEndpoint = route?.coordinates[route.coordinates.length - 1];
   const routeArrived =
     routeRemainingDistanceMeters !== null
-    && routeRemainingDistanceMeters <= ROUTE_ARRIVAL_METERS;
+    && routeRemainingDistanceMeters <= ROUTE_ARRIVAL_METERS
+    && !!driverLocation && !!routeEndpoint
+    && distanceBetweenMeters(driverLocation, routeEndpoint) <= ROUTE_ARRIVAL_METERS
+    && (driverLocation.accuracy == null || driverLocation.accuracy <= ROUTE_ARRIVAL_METERS);
 
   const initialRegion = useMemo(() => pointRegion(THESSALONIKI), []);
 
@@ -1147,6 +1152,12 @@ export default function LiveMapScreen() {
   const handleMapboxUserLocation = useCallback((point: LatLng) => {
     const now = Date.now();
     const previous = driverLocationRef.current;
+    const timestamp = point.timestamp;
+    if (!hasValidLatLng(point.latitude, point.longitude)) return;
+    if (timestamp !== undefined && (!Number.isFinite(timestamp) || now - timestamp > 30_000 || timestamp > now + 5_000)) return;
+    if (previous?.timestamp !== undefined && timestamp !== undefined && timestamp <= previous.timestamp) return;
+    if (point.accuracy != null && (!Number.isFinite(point.accuracy) || point.accuracy < 0)) return;
+    if (point.accuracy != null && point.accuracy > 100 && previous?.timestamp !== undefined && now - previous.timestamp < 15_000 && previous.accuracy != null && previous.accuracy <= 100) return;
     driverLocationRef.current = point;
 
     const movedMeters = previous
@@ -1221,7 +1232,7 @@ export default function LiveMapScreen() {
         let positionRequest = locationPositionRequestRef.current;
         if (!positionRequest) {
           positionRequest = Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
+            accuracy: Location.Accuracy.High,
           });
           locationPositionRequestRef.current = positionRequest;
           void positionRequest.then(
@@ -1239,10 +1250,11 @@ export default function LiveMapScreen() {
         const point = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
+          timestamp: position.timestamp,
+          accuracy: position.coords.accuracy,
         };
-        driverLocationRef.current = point;
-        if (isMountedRef.current) setDriverLocation(point);
-        return point;
+        handleMapboxUserLocation(point);
+        return driverLocationRef.current;
       } catch {
         invalidateDriverLocation(
           "Current location is unavailable. Check GPS, then retry.",
@@ -1260,7 +1272,7 @@ export default function LiveMapScreen() {
         }
       }
     },
-    [invalidateDriverLocation],
+    [handleMapboxUserLocation, invalidateDriverLocation],
   );
 
   const deletePresence = useCallback(async (userId?: string | null) => {
@@ -2365,9 +2377,9 @@ export default function LiveMapScreen() {
           if (!isRouteMode) animateTo(eventRegion(focused));
           return;
         }
-        if (point) animateTo(pointRegion(point));
-        else if (rows[0]) animateTo(eventRegion(rows[0]));
-        else animateTo(pointRegion(THESSALONIKI));
+        // Native user-follow owns the initial user frame. Do not issue a competing one-shot camera move.
+        if (!point && rows[0]) animateTo(eventRegion(rows[0]));
+        else if (!point) animateTo(pointRegion(THESSALONIKI));
       })();
       return () => {
         isActive = false;
@@ -2628,14 +2640,8 @@ export default function LiveMapScreen() {
     });
     if (point) {
       setIsCameraAwayFromUser(false);
-      if (isRouteFollowing) {
-        setIsRouteFollowing(false);
-        requestAnimationFrame(() => animateTo(pointRegion(point)));
-      } else {
-        animateTo(pointRegion(point));
-      }
     }
-  }, [animateTo, isRouteFollowing, loadDriverLocation]);
+  }, [loadDriverLocation]);
 
   const toggleRouteFollow = useCallback(() => {
     const point = driverLocationRef.current;
@@ -3061,12 +3067,14 @@ export default function LiveMapScreen() {
         initialRegion={initialRegion}
         isDestinationPicking={isDriveTogetherDestinationPicking}
         isRouteMode={effectiveRouteMode}
-        followUserLocation={effectiveFollowing}
+        followUserLocation={effectiveFollowing || cameraOwner === "recenter"}
         mapFilter="all"
         onFollowUserLocationChange={
           driveTogetherOwnsNavigation
             ? setIsDriveTogetherFollowing
-            : setIsRouteFollowing
+            : isRouteMode
+              ? setIsRouteFollowing
+              : (following) => setIsCameraAwayFromUser(!following)
         }
         onMapPress={handleDriveTogetherMapPress}
         onUserLocationChange={handleMapboxUserLocation}
