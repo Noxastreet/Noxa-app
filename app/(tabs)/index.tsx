@@ -3135,6 +3135,10 @@ export default function LiveMapScreen() {
     [events, mapObjectSelectionLocked, selectEvent],
   );
 
+  const handleHomeFollowChange = useCallback((following: boolean) => {
+    setIsCameraAwayFromUser(!following);
+  }, []);
+
   const handleUserPan = useCallback(() => {
     setIsCameraAwayFromUser(true);
     setIsRouteFollowing(false);
@@ -3236,7 +3240,7 @@ export default function LiveMapScreen() {
             ? setIsDriveTogetherFollowing
             : isRouteMode
               ? setIsRouteFollowing
-              : (following) => setIsCameraAwayFromUser(!following)
+              : handleHomeFollowChange
         }
         onMapPress={handleDriveTogetherMapPress}
         onUserLocationChange={handleMapboxUserLocation}
