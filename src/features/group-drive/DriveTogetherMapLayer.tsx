@@ -339,6 +339,7 @@ export function DriveTogetherMapLayer({
     useState<DriveTogetherDestinationSeed | null>(null);
 
   const [panelOpen, setPanelOpen] = useState(false);
+  const [sheetRetained, setSheetRetained] = useState(false);
   const [sheetSnap, setSheetSnap] = useState<DriveTogetherSheetSnap>('medium');
   const [composerMode, setComposerMode] = useState<ComposerMode>('room');
   const [stageTransitionDirection, setStageTransitionDirection] =
@@ -1502,10 +1503,17 @@ export function DriveTogetherMapLayer({
   }, [roomActive, roomId]);
 
   const sheetVisible = panelOpen;
+  const sheetPresented = sheetVisible || sheetRetained;
 
   useEffect(() => {
-    onPanelVisibilityChange(sheetVisible);
-  }, [onPanelVisibilityChange, sheetVisible]);
+    if (sheetVisible) setSheetRetained(true);
+  }, [sheetVisible]);
+
+  const handleSheetHidden = useCallback(() => setSheetRetained(false), []);
+
+  useEffect(() => {
+    onPanelVisibilityChange(sheetPresented);
+  }, [onPanelVisibilityChange, sheetPresented]);
 
   useEffect(
     () => () => onPanelVisibilityChange(false),
@@ -2267,7 +2275,7 @@ export function DriveTogetherMapLayer({
 
   return (
     <>
-      {roomActive && !sheetVisible && participantMetrics.some((entry) => !entry.self) ? (
+      {roomActive && !sheetPresented && participantMetrics.some((entry) => !entry.self) ? (
         <DriveTogetherParticipantRail
           entries={participantMetrics.filter((entry) => !entry.self).slice(0, 3)}
           top={topOffset}
@@ -2281,8 +2289,10 @@ export function DriveTogetherMapLayer({
         </View>
       ) : null}
 
-      {sheetVisible ? (
+      {sheetPresented ? (
         <DriveTogetherSheet
+          visible={sheetVisible}
+          onHidden={handleSheetHidden}
           bottomInset={bottomInset}
           bottomOffset={bottomOffset}
           onSnapChange={setSheetSnap}
