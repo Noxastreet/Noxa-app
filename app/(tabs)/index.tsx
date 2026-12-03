@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Image } from "expo-image";
@@ -11,7 +12,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import Animated, {
@@ -923,10 +923,9 @@ function DriveTogetherNavigationChrome({
               />
             </View>
           ) : null}
-          <TouchableOpacity
+          <NoxaMotionPressable
             accessibilityLabel="Open Drive Together details"
             accessibilityRole="button"
-            activeOpacity={0.82}
             onPress={onOpenPanel}
             style={styles.driveNavigationSummaryPressable}
           >
@@ -934,7 +933,7 @@ function DriveTogetherNavigationChrome({
               meters={waiting ? null : navigation.remainingDistanceMeters}
               seconds={waiting ? null : navigation.remainingDurationSeconds}
               participantCount={navigation.participantCount} />
-          </TouchableOpacity>
+          </NoxaMotionPressable>
         </View>
       ) : null}
     </View>
@@ -3360,11 +3359,10 @@ export default function LiveMapScreen() {
               {VISIBILITY_MODES.map((mode) => {
                 const selected = visibilityMode === mode.id;
                 return (
-                  <TouchableOpacity
+                  <NoxaMotionPressable
                     accessibilityLabel={`${mode.label}. ${mode.description}`}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
-                    activeOpacity={0.76}
                     key={mode.id}
                     onPress={() => void changeVisibilityMode(mode.id)}
                     style={[
@@ -3404,7 +3402,7 @@ export default function LiveMapScreen() {
                         color={colors.primaryHover}
                       />
                     ) : null}
-                  </TouchableOpacity>
+                  </NoxaMotionPressable>
                 );
               })}
             </NoxaSurface>
