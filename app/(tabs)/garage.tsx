@@ -1,10 +1,10 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ImageBackground,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -144,11 +144,11 @@ function VehicleCard({
         maskChildren
         outsideFill={colors.background}
         style={styles.vehicleCard}>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityLabel={`Open ${modelName} details`}
           accessibilityRole="button"
           onPress={() => router.push({ pathname: '/vehicle-details', params: { id: vehicle.id } })}
-          style={({ pressed }) => pressed && styles.pressed}>
+          feedback="subtle">
           <VehicleArtwork vehicle={vehicle} />
           <View style={styles.identityFooter}>
             <View style={styles.identityCopy}>
@@ -159,7 +159,7 @@ function VehicleCard({
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} />
           </View>
-        </Pressable>
+        </NoxaMotionPressable>
         {!vehicle.is_primary ? (
           <NoxaButton
             accessibilityLabel={`Make ${modelName || 'vehicle'} primary`}
@@ -371,7 +371,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   addText: { color: colors.text, fontSize: 11, fontWeight: '900', letterSpacing: 0.8 },
-  pressed: { opacity: 0.82, transform: [{ translateY: 1 }, { scale: 0.988 }] },
   disabled: { opacity: 0.52 },
   vehicleList: { gap: spacing.md },
   vehicleCard: {
