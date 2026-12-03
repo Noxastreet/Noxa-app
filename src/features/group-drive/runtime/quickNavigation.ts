@@ -9,6 +9,8 @@ import {
   isConfirmedNavigationArrival,
   isReliableNavigationFix,
   type NavigationFix,
+  type NavigationProjectionHistory,
+  projectContinuousNavigationLocation,
   prepareDriveRoute,
   projectDriveLocation,
   type PreparedDriveRoute,
@@ -80,12 +82,9 @@ export function projectQuickNavigation(
   maneuvers: readonly DriveRouteManeuver[],
   location: QuickNavigationLocation,
   destination?: Pick<DriveDestination, 'latitude' | 'longitude'>,
+  previous: NavigationProjectionHistory | null = null,
 ): QuickNavigationProjection | null {
-  const projection = projectDriveLocation(
-    route,
-    location.latitude,
-    location.longitude,
-  );
+  const projection = projectContinuousNavigationLocation(route, location, previous);
   if (!projection) return null;
 
   const nextManeuver = nextQuickDriveManeuver(
