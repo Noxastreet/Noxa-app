@@ -1,10 +1,10 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -130,14 +130,14 @@ function vehicleName(vehicle: VehicleResult) {
 function SearchHeader({ loading }: { loading: boolean }) {
   return (
     <View style={styles.header}>
-      <Pressable
+      <NoxaMotionPressable
         accessibilityLabel="Go back"
         accessibilityRole="button"
         onPress={() => router.back()}
-        style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+        style={[styles.backButton]}
       >
         <Ionicons name="chevron-back" size={22} color={colors.text} />
-      </Pressable>
+      </NoxaMotionPressable>
       <Text style={styles.headerTitle}>EXPLORE</Text>
       <View style={styles.headerStatus}>
         {loading ? <ActivityIndicator color={colors.primary} size="small" /> : null}
@@ -156,20 +156,19 @@ function FilterChip({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.filterChip,
         active && styles.filterChipActive,
-        pressed && styles.pressed,
       ]}
     >
       <Text style={[styles.filterText, active && styles.filterTextActive]}>
         {label}
       </Text>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -211,7 +210,7 @@ function DriverCard({ driver }: { driver: DriverResult }) {
   const name = driverName(driver);
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`Open ${name}`}
       accessibilityRole="button"
       onPress={() =>
@@ -220,7 +219,7 @@ function DriverCard({ driver }: { driver: DriverResult }) {
           params: { id: driver.id },
         })
       }
-      style={({ pressed }) => [styles.driverCard, pressed && styles.pressed]}
+      style={[styles.driverCard]}
     >
       <DriverAvatar driver={driver} size={56} />
       <Text numberOfLines={1} style={styles.driverCardName}>
@@ -229,7 +228,7 @@ function DriverCard({ driver }: { driver: DriverResult }) {
       <Text numberOfLines={1} style={styles.driverCardMeta}>
         {driver.username ? `@${driver.username}` : driver.city || "NOXA driver"}
       </Text>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -237,7 +236,7 @@ function DriverRow({ driver }: { driver: DriverResult }) {
   const name = driverName(driver);
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="button"
       onPress={() =>
         router.push({
@@ -245,7 +244,7 @@ function DriverRow({ driver }: { driver: DriverResult }) {
           params: { id: driver.id },
         })
       }
-      style={({ pressed }) => [styles.resultRow, pressed && styles.pressed]}
+      style={[styles.resultRow]}
     >
       <DriverAvatar driver={driver} />
       <View style={styles.resultCopy}>
@@ -260,7 +259,7 @@ function DriverRow({ driver }: { driver: DriverResult }) {
       </View>
       <Text style={styles.resultType}>DRIVER</Text>
       <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -284,12 +283,12 @@ function ResultArtwork({
 
 function VehicleRow({ vehicle }: { vehicle: VehicleResult }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="button"
       onPress={() =>
         router.push({ pathname: "/vehicle-details", params: { id: vehicle.id } })
       }
-      style={({ pressed }) => [styles.resultRow, pressed && styles.pressed]}
+      style={[styles.resultRow]}
     >
       <ResultArtwork icon="car-sport-outline" imageUrl={vehicle.cover_image_url} />
       <View style={styles.resultCopy}>
@@ -302,18 +301,18 @@ function VehicleRow({ vehicle }: { vehicle: VehicleResult }) {
       </View>
       <Text style={styles.resultType}>VEHICLE</Text>
       <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 function CrewRow({ crew }: { crew: CrewResult }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="button"
       onPress={() =>
         router.push({ pathname: "/crew/[id]", params: { id: crew.id } })
       }
-      style={({ pressed }) => [styles.resultRow, pressed && styles.pressed]}
+      style={[styles.resultRow]}
     >
       <ResultArtwork icon="people-outline" imageUrl={crew.logo_url} />
       <View style={styles.resultCopy}>
@@ -326,7 +325,7 @@ function CrewRow({ crew }: { crew: CrewResult }) {
       </View>
       <Text style={styles.resultType}>{crew.is_public ? "PUBLIC" : "PRIVATE"}</Text>
       <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -337,12 +336,12 @@ function EventRow({ event }: { event: EventResult }) {
     : eventDateFormatter.format(parsedDate);
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="button"
       onPress={() =>
         router.push({ pathname: "/event-details", params: { id: event.id } })
       }
-      style={({ pressed }) => [styles.eventCard, pressed && styles.pressed]}
+      style={[styles.eventCard]}
     >
       <ResultArtwork icon="flag-outline" imageUrl={event.cover_image_url} />
       <View style={styles.resultCopy}>
@@ -354,7 +353,7 @@ function EventRow({ event }: { event: EventResult }) {
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -363,9 +362,9 @@ function ErrorBanner({ message, onRetry }: { message: string; onRetry: () => voi
     <View style={styles.errorBanner}>
       <Ionicons name="alert-circle-outline" size={19} color={colors.primaryHover} />
       <Text style={styles.errorText}>{message}</Text>
-      <Pressable accessibilityRole="button" onPress={onRetry}>
+      <NoxaMotionPressable accessibilityRole="button" onPress={onRetry}>
         <Text style={styles.retryText}>RETRY</Text>
-      </Pressable>
+      </NoxaMotionPressable>
     </View>
   );
 }
@@ -518,7 +517,7 @@ export default function SearchScreen() {
               value={query}
             />
             {query ? (
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityLabel="Clear search"
                 accessibilityRole="button"
                 hitSlop={8}
@@ -526,7 +525,7 @@ export default function SearchScreen() {
                 style={styles.clearButton}
               >
                 <Ionicons name="close" size={15} color={colors.textMuted} />
-              </Pressable>
+              </NoxaMotionPressable>
             ) : null}
           </View>
 
