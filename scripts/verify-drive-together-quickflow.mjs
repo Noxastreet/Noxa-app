@@ -278,7 +278,9 @@ assert(
 );
 assert(
   /lineColor:\s*colors\.routeActive/.test(mapRuntime)
-    && /lineWidth:\s*7\.5/.test(mapRuntime)
+    && /lineWidth:\s*8\.5/.test(mapRuntime)
+    && /id="noxa-route-casing"[\s\S]{0,160}slot="top"[\s\S]{0,160}lineEmissiveStrength:\s*1/.test(mapRuntime)
+    && /id="noxa-route-line"[\s\S]{0,160}slot="top"[\s\S]{0,160}lineEmissiveStrength:\s*1/.test(mapRuntime)
     && /routeActive:\s*'#FF1744'/.test(
       fs.readFileSync('src/theme/colors.ts', 'utf8'),
     ),
