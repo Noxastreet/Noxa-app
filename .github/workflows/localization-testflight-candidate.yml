@@ -1,7 +1,7 @@
 name: NOXA localization candidate — gated TestFlight
 
 # One explicitly requested TestFlight candidate. No production deploy or App Review.
-# Retry 3: map-driver regression harness also supplies default locale.
+# Retry 4: validate all checks even if one fails; build remains blocked on any failure.
 on:
   push:
     branches:
@@ -31,201 +31,267 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        id: install
         run: npm ci
 
       - name: Type-check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx tsc --noEmit
 
       - name: Localization catalog and interpolation checks
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-localization.mjs
 
       - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run lint
 
       - name: Expo doctor
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx expo-doctor
 
       - name: Auth flow contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:auth-flow
 
       - name: Delete Account storage-order contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-delete-account-flow.mjs
 
       - name: Supabase migration history contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:supabase-migrations
 
       - name: Interaction wiring audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:interactions
 
       - name: NOXA UI foundation contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:ui-foundation
 
       - name: NOXA accessibility and interrupted-control smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/test-ui-accessibility-interruption.mjs
 
       - name: NOXA surface accessibility contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-surface-accessibility.mjs
 
       - name: NOXA social root response ownership smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/test-root-social-load-ownership.mjs
 
       - name: NOXA vehicle image recovery smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/test-vehicle-image-recovery.mjs
 
       - name: NOXA root-screen visual system contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:ui-root-screens
 
       - name: NOXA motion foundation contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:motion-foundation
 
       - name: NOXA detail navigation motion contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:motion-detail-navigation
 
       - name: NOXA premium action-sheet motion contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:motion-action-sheet
 
       - name: Chat latest-window contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-chat-window.mjs
 
       - name: Live Drive initial-presence contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-live-drive-presence.mjs
 
       - name: Live Drive offline-stop smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/test-live-drive-offline-stop.mjs
 
       - name: Map location revocation contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-map-location-revocation.mjs
 
       - name: Home / Map progressive disclosure contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:home-map-disclosure
 
       - name: Navigation focus and live route progress contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:navigation-focus
 
       - name: Route motion continuity contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:route-motion-continuity
 
       - name: Map driver contextual card contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:map-driver-card
 
       - name: Map selected driver marker contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:map-selected-driver
 
       - name: Map camera ownership contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:map-camera-ownership
 
       - name: Map object focus sequencing contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:map-object-focus
 
       - name: Home / Map F12 performance contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:home-map-performance
 
       - name: Private live driver Broadcast contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-live-driver-broadcast.mjs
 
       - name: Apple App Review privacy contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:apple-review-privacy
 
       - name: App data-loading performance contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-app-data-loading.mjs
 
       - name: Notifications reliability contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-notifications-reliability.mjs
 
       - name: Release privacy, event reminder and taxonomy contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:release-privacy-events
 
       - name: Final release-blocker regression contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:release-blockers
 
       - name: Post flow reliability contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-post-flow-reliability.mjs
 
       - name: Editor save navigation contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-editor-save-navigation.mjs
 
       - name: Social list stale-response contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-social-list-race.mjs
 
       - name: Quick Connect static contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:quick-connect
 
       - name: Quick Connect motion continuity contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:quick-connect-motion
 
       - name: Quick Connect database smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:quick-connect
 
       - name: Owned media cleanup contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-media-cleanup.mjs
 
       - name: Crew lifecycle UX contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-crew-lifecycle-ux.mjs
 
       - name: Group Drive invitation push contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-group-drive-invitation-push.mjs
 
       - name: Group Drive account isolation smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/test-group-drive-account-isolation.mjs
 
       - name: Group Drive Phase 1 static contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:group-drive-phase-1
 
       - name: Group Drive Phase 1 local database smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:group-drive-phase-1
 
       - name: Drive Together map-first static contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:drive-together-quickflow
 
       - name: Event / Drive Together bridge contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:event-drive-together
 
       - name: iOS Drive Together Live Activity contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:ios-live-activity
 
       - name: Drive Together local database smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:drive-together-quickflow
 
       - name: Group Drive Phase 2 contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:group-drive-phase-2
 
       - name: Group Drive end-to-end UX contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node ./scripts/verify-group-drive-end-to-end-ux.mjs
 
       - name: Group Drive Phase 3A static contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:group-drive-phase-3a
 
       - name: Group Drive Phase 3A simulation smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:group-drive-phase-3a
 
       - name: Group Drive Phase 3B static contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:group-drive-phase-3b
 
       - name: Group Drive Phase 3B deterministic native smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:group-drive-phase-3b
 
       - name: Group Drive Phase 4A static contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:group-drive-phase-4a
 
       - name: Group Drive Phase 4A route progress smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:group-drive-phase-4a
 
       - name: Group Drive Phase 4B static contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:group-drive-phase-4b
 
       - name: Group Drive Phase 4B participant presentation smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:group-drive-phase-4b
 
       - name: Group Drive Phase 4C static contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:group-drive-phase-4c
 
       - name: Group Drive Phase 4C composition smoke
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:group-drive-phase-4c
 
       - name: Group Drive Phase 5 completion contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:group-drive-phase-5
 
       - name: MVP completion and privacy contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run verify:mvp-completion
 
   testflight-candidate:
