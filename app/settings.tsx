@@ -68,7 +68,8 @@ function SettingsGroup({ children, label, description }: { children: ReactNode; 
 }
 
 export default function SettingsScreen() {
-  const { language, setLanguage, t } = useLanguage();
+  const { language, t } = useLanguage();
+  const selectedLanguage = languages.find(option => option.code === language) ?? languages[0];
   const [profile, setProfile] = useState<SettingsProfile | null>(null);
   const [vehiclesCount, setVehiclesCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -223,26 +224,14 @@ export default function SettingsScreen() {
             </Pressable>
           ) : null}
 
-          <SettingsGroup label={t('LANGUAGE')} description={t('Choose the language of NOXA')}>
-            {languages.map((option, index) => (
-              <Pressable
-                key={option.code}
-                accessibilityRole="radio"
-                accessibilityLabel={option.name}
-                accessibilityState={{ checked: language === option.code }}
-                onPress={() => setLanguage(option.code)}
-                style={({ pressed }) => [
-                  styles.languageRow,
-                  index < languages.length - 1 && styles.languageDivider,
-                  pressed && styles.pressed,
-                ]}>
-                <Ionicons name="language-outline" size={20} color={colors.textMuted} />
-                <Text style={styles.languageName}>{option.name}</Text>
-                {language === option.code ? (
-                  <Ionicons name="checkmark-circle" size={21} color={colors.primary} />
-                ) : null}
-              </Pressable>
-            ))}
+          <SettingsGroup label={t('LANGUAGE')}>
+            <SettingsRow
+              icon="language-outline"
+              isLast
+              label={t('Language')}
+              value={selectedLanguage.name}
+              onPress={() => router.push('/languages' as Href)}
+            />
           </SettingsGroup>
 
           {isLoading ? (
@@ -419,9 +408,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: colors.divider,
   },
-  languageRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xs },
-  languageDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
-  languageName: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '700' },
   dangerZone: {
     gap: spacing.sm,
     paddingTop: spacing.md,
