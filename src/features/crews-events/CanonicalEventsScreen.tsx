@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -131,7 +132,8 @@ function HeroEvent({
   busy: boolean;
   onRsvp: (event: EventCardModel) => void;
 }) {
-  const responseLabel = event.attendeeCount === null ? "VIEW EVENT" : event.myResponse === "going" ? "GOING ✓" : "I'M GOING";
+  const { t } = useLanguage();
+  const responseLabel = event.attendeeCount === null ? t("VIEW EVENT") : event.myResponse === "going" ? t("GOING ✓") : t("I'M GOING");
 
   return (
     <NoxaPressableSurface
@@ -154,8 +156,8 @@ function HeroEvent({
 
         <View style={styles.heroTopRow}>
           <View style={styles.pillRow}>
-            <CanonicalPill label={urgency(event)} tone="accent" />
-            <CanonicalPill label={eventType(event)} />
+            <CanonicalPill label={t(urgency(event))} tone="accent" />
+            <CanonicalPill label={t(eventType(event))} />
           </View>
           <View style={styles.heroDate}>
             <Text style={styles.heroDateDay}>{formatDay(event.starts_at)}</Text>
@@ -182,22 +184,22 @@ function HeroEvent({
             />
             <Text numberOfLines={1} style={styles.heroSocialText}>
               {event.attendeeCount === null
-                ? "Attendance unavailable"
+                ? t("Attendance unavailable")
                 : event.attendeeCount
-                ? `${event.attendeeCount} driver${event.attendeeCount === 1 ? "" : "s"} going`
-                : "Be the first driver going"}
+                ? t("{count} going", { count: String(event.attendeeCount) })
+                : t("Be the first driver going")}
             </Text>
           </View>
 
           <View style={styles.heroFooter}>
             <Text numberOfLines={1} style={styles.organizerLine}>
-              {event.crew_id ? "CREW EVENT" : "COMMUNITY EVENT"}
+              {event.crew_id ? t("CREW EVENT") : t("COMMUNITY EVENT")}
             </Text>
             <CanonicalPrimaryButton
               compact
               disabled={busy}
               loading={busy}
-              label={responseLabel}
+              label={t(responseLabel)}
               variant={event.myResponse === "going" ? "surface" : "accent"}
               onPress={() => onRsvp(event)}
             />
@@ -209,6 +211,7 @@ function HeroEvent({
 }
 
 function EventListCard({ event }: { event: EventCardModel }) {
+  const { t } = useLanguage();
   return (
     <NoxaPressableSurface
       accessibilityLabel={`Open ${event.title}`}
@@ -237,8 +240,8 @@ function EventListCard({ event }: { event: EventCardModel }) {
           {compactLocation(event.location_name)}
         </Text>
         <View style={styles.eventBottomRow}>
-          <CanonicalPill label={getEventLifecycle(event) === "live" ? "LIVE" : eventType(event)} tone={getEventLifecycle(event) === "live" ? "accent" : "default"} />
-          {event.attendeeCount !== null ? <Text style={styles.goingText}>{event.attendeeCount} GOING</Text> : null}
+          <CanonicalPill label={getEventLifecycle(event) === "live" ? t("LIVE") : t(eventType(event))} tone={getEventLifecycle(event) === "live" ? "accent" : "default"} />
+          {event.attendeeCount !== null ? <Text style={styles.goingText}>{t("{count} going", { count: String(event.attendeeCount) })}</Text> : null}
         </View>
       </View>
       <Ionicons name="chevron-forward" size={19} color={colors.textQuiet} />
@@ -247,15 +250,16 @@ function EventListCard({ event }: { event: EventCardModel }) {
 }
 
 function NearbyStrip({ count }: { count: number }) {
+  const { t } = useLanguage();
   return (
     <NoxaSurface style={styles.nearbyStrip}>
       <View style={styles.nearbyAccent} />
       <View style={styles.nearbyCopy}>
-        <Text style={styles.nearbyEyebrow}>THIS WEEK</Text>
+        <Text style={styles.nearbyEyebrow}>{t("THIS WEEK")}</Text>
         <Text style={styles.nearbyText}>
           {count
-            ? `${count} event${count === 1 ? "" : "s"} scheduled this week`
-            : "Upcoming events will appear here"}
+            ? t("Events this week: {count}", { count: String(count) })
+            : t("Upcoming events will appear here")}
         </Text>
       </View>
       <Ionicons name="navigate-outline" size={20} color={colors.textMuted} />
@@ -264,6 +268,7 @@ function NearbyStrip({ count }: { count: number }) {
 }
 
 export default function CanonicalEventsScreen() {
+  const { t } = useLanguage();
   const { gutter } = useResponsive();
   const [events, setEvents] = useState<EventCardModel[]>([]);
   const [heroAttendees, setHeroAttendees] = useState<CanonicalProfile[]>([]);
@@ -454,7 +459,7 @@ export default function CanonicalEventsScreen() {
       return (
         <NoxaSurface style={styles.stateCard}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={styles.stateText}>Loading events…</Text>
+          <Text style={styles.stateText}>{t("Loading events…")}</Text>
         </NoxaSurface>
       );
     }
@@ -463,10 +468,10 @@ export default function CanonicalEventsScreen() {
       return (
         <NoxaSurface style={styles.stateCard}>
           <Ionicons name="cloud-offline-outline" size={38} color={colors.primary} />
-          <Text style={styles.stateTitle}>Events unavailable</Text>
-          <Text style={styles.stateText}>NOXA could not load the event feed.</Text>
+          <Text style={styles.stateTitle}>{t("Events unavailable")}</Text>
+          <Text style={styles.stateText}>{t("NOXA could not load the event feed.")}</Text>
           <CanonicalPrimaryButton
-            label="TRY AGAIN"
+            label={t("TRY AGAIN")}
             onPress={() => void load()}
           />
         </NoxaSurface>
@@ -477,12 +482,12 @@ export default function CanonicalEventsScreen() {
       return (
         <NoxaSurface style={styles.stateCard}>
           <Ionicons name="calendar-outline" size={38} color={colors.primary} />
-          <Text style={styles.stateTitle}>Nothing scheduled yet</Text>
+          <Text style={styles.stateTitle}>{t("Nothing scheduled yet")}</Text>
           <Text style={styles.stateText}>
-            Create the first event or Car Meet in your city.
+            {t("Create the first event or Car Meet in your city.")}
           </Text>
           <CanonicalPrimaryButton
-            label="CREATE EVENT"
+            label={t("CREATE EVENT")}
             onPress={() => router.push("/event-editor")}
           />
         </NoxaSurface>
@@ -500,7 +505,7 @@ export default function CanonicalEventsScreen() {
 
         {upcoming.length ? (
           <>
-            <CanonicalSectionHeader title="UPCOMING & LIVE" />
+            <CanonicalSectionHeader title={t("UPCOMING & LIVE")} />
             <View style={styles.eventList}>
               {upcoming.map((event) => (
                 <EventListCard key={event.id} event={event} />
@@ -513,7 +518,7 @@ export default function CanonicalEventsScreen() {
 
         {events.length > 5 ? (
           <>
-            <CanonicalSectionHeader title="MORE EVENTS" />
+            <CanonicalSectionHeader title={t("MORE EVENTS")} />
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -539,7 +544,7 @@ export default function CanonicalEventsScreen() {
                     icon="flag-outline"
                   >
                     <View style={styles.pickShade} />
-                    <CanonicalPill label={urgency(event) === "LIVE" ? "LIVE" : eventType(event)} tone={urgency(event) === "LIVE" ? "accent" : "default"} />
+                    <CanonicalPill label={urgency(event) === "LIVE" ? t("LIVE") : t(eventType(event))} tone={urgency(event) === "LIVE" ? "accent" : "default"} />
                     <View>
                       <Text numberOfLines={2} style={styles.pickTitle}>
                         {event.title.toUpperCase()}
@@ -558,6 +563,7 @@ export default function CanonicalEventsScreen() {
       </>
     );
   }, [
+    t,
     busyEventId,
     error,
     events,
@@ -589,16 +595,16 @@ export default function CanonicalEventsScreen() {
         <NoxaRootHeader
           actions={
             <NoxaButton
-              accessibilityLabel="Create event"
+              accessibilityLabel={t("Create event")}
               leadingIcon={<Ionicons name="add" size={16} color={colors.text} />}
               onPress={() => router.push("/event-editor")}
               size="sm"
-              title="CREATE"
+              title={t("CREATE")}
               variant="secondary"
             />
           }
-          subtitle="What is happening around you."
-          title="EVENTS"
+          subtitle={t("What is happening around you.")}
+          title={t("EVENTS")}
         />
 
         {error && hero ? (
