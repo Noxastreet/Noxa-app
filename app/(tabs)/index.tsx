@@ -887,7 +887,7 @@ function DriveTogetherNavigationChrome({
 }
 
 export default function LiveMapScreen() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const params = useLocalSearchParams<{
     focusEventId?: string | string[];
     mapMode?: string | string[];
@@ -2916,7 +2916,7 @@ export default function LiveMapScreen() {
           longitude: event.longitude,
           label: event.title,
           subtitle: [
-            formatEventTime(event.starts_at),
+            formatEventTime(event.starts_at, locale),
             event.location_name ?? null,
           ]
             .filter(Boolean)
