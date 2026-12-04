@@ -1,4 +1,4 @@
-import { useLanguage } from '@/src/i18n/language';
+import { translate, useLanguage, type Language } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -114,26 +114,26 @@ function getInitials(value: string) {
   );
 }
 
-function formatRelativeTime(value: string) {
+function formatRelativeTime(value: string, language: Language, locale: string) {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return '';
 
   const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (seconds < 60) return 'Just now';
+  if (seconds < 60) return translate('Just now', language);
 
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return translate('{count}m ago', language, { count: String(minutes) });
 
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return translate('{count}h ago', language, { count: String(hours) });
 
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return translate('{count}d ago', language, { count: String(days) });
 
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(value));
+  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(new Date(value));
 }
 
-function formatEventDate(value: string) {
+function formatEventDate(value: string, locale: string) {
   return new Intl.DateTimeFormat(undefined, {
     weekday: 'short',
     month: 'short',
@@ -175,12 +175,12 @@ function ActivityRow({
   onOpen: (item: ActivityItem) => void;
   onRespond: (item: ActivityItem, accept: boolean) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language, locale } = useLanguage();
   const isBusy = (item.kind === 'crew' || item.kind === 'drive')
     && busyInvitationId === item.sourceId;
   const meta = item.kind === 'event' && item.startsAt
-    ? formatEventDate(item.startsAt)
-    : formatRelativeTime(item.timestamp);
+    ? formatEventDate(item.startsAt, locale)
+    : formatRelativeTime(item.timestamp, language, locale);
 
   return (
     <Pressable
@@ -191,7 +191,7 @@ function ActivityRow({
       <ActivityArtwork item={item} />
       <View style={styles.activityCopy}>
         <Text numberOfLines={1} style={styles.activityTitle}>{item.title}</Text>
-        <Text numberOfLines={2} style={styles.activitySubtitle}>{t(item.subtitle)}</Text>
+        <Text numberOfLines={2} style={styles.activitySubtitle}>{item.kind === 'event' ? item.subtitle : t(item.subtitle)}</Text>
         {meta ? <Text style={styles.activityMeta}>{meta}</Text> : null}
 
         {item.kind === 'crew' || item.kind === 'drive' ? (
