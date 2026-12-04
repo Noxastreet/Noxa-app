@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Linking, Platform } from 'react-native';
 
 import { NoxaConfirmationSheet } from '@/src/components/ui';
@@ -13,25 +14,26 @@ export function LiveDrivePermissionRecoverySheet({
   message,
   onCancel,
 }: Props) {
+  const { t } = useLanguage();
   const isAndroid = Platform.OS === 'android';
 
   return (
     <NoxaConfirmationSheet
-      body={message}
-      cancelTitle="Stay in Ghost"
-      confirmTitle="Open Settings"
-      eyebrow="BACKGROUND LOCATION"
+      body={t(message)}
+      cancelTitle={t("Stay in Ghost")}
+      confirmTitle={t("Open Settings")}
+      eyebrow={t("BACKGROUND LOCATION")}
       footnote={
         isAndroid
-          ? 'In Location permission, choose “Allow all the time”, then return to NOXA. Public will retry automatically.'
-          : 'Set Location to “Always” and keep Precise Location enabled, then return to NOXA. Public will retry automatically.'
+          ? t("In Location permission, choose “Allow all the time”, then return to NOXA. Public will retry automatically.")
+          : t("Set Location to “Always” and keep Precise Location enabled, then return to NOXA. Public will retry automatically.")
       }
       icon="settings-outline"
       onCancel={onCancel}
       onConfirm={() => {
         void Linking.openSettings();
       }}
-      title="Stay visible while driving"
+      title={t("Stay visible while driving")}
       visible={visible}
     />
   );
