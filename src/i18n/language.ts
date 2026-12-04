@@ -1372,6 +1372,38 @@ export const translations = {
   "Community": {
     "ru": "Сообщество",
     "el": "Κοινότητα"
+  },
+  "Time TBA": {
+    "ru": "Время уточняется",
+    "el": "Η ώρα θα ανακοινωθεί"
+  },
+  "Just now": {
+    "ru": "Только что",
+    "el": "Μόλις τώρα"
+  },
+  "{name} invited you to join": {
+    "ru": "{name} приглашает вас вступить",
+    "el": "Ο χρήστης {name} σας προσκάλεσε να συμμετάσχετε"
+  },
+  "A NOXA driver": {
+    "ru": "Водитель NOXA",
+    "el": "Οδηγός NOXA"
+  },
+  "Activity could not be loaded. Check your connection and try again.": {
+    "ru": "Не удалось загрузить активность. Проверьте подключение и повторите попытку.",
+    "el": "Αδυναμία φόρτωσης δραστηριότητας. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά."
+  },
+  "{count}m ago": {
+    "ru": "{count} мин назад",
+    "el": "πριν {count} λ."
+  },
+  "{count}h ago": {
+    "ru": "{count} ч назад",
+    "el": "πριν {count} ώ."
+  },
+  "{count}d ago": {
+    "ru": "{count} д назад",
+    "el": "πριν {count} ημ."
   }
 } as const;
 export type TranslationKey = keyof typeof translations;
@@ -1402,11 +1434,15 @@ export function translate(key: string, locale: Language, values?: Record<string,
   const message = locale === 'en' ? key : translations[key as TranslationKey]?.[locale] ?? key;
   return message.replace(/\{(\w+)\}/g, (match, name: string) => values?.[name] ?? match);
 }
+export function localeFor(language: Language): string {
+  return language === 'ru' ? 'ru-RU' : language === 'el' ? 'el-GR' : 'en-GB';
+}
 export function useLanguage() {
   const current = useSyncExternalStore(subscribe, getLanguage, getServerLanguage);
   const t = useCallback((key: string, values?: Record<string, string>) => translate(key, current, values), [current]);
   return {
     language: current,
+    locale: localeFor(current),
     setLanguage,
     t,
   };
