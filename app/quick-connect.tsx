@@ -541,7 +541,7 @@ export default function QuickConnectScreen() {
                     <Ionicons name="checkmark" size={30} color={colors.text} />
                   </View>
                   <Text style={styles.sectionEyebrow}>{t("CONNECTED")}</Text>
-                  <Text style={styles.heroTitle}>{friend.displayName} is now your friend.</Text>
+                  <Text style={styles.heroTitle}>{t("{name} is now your friend.", { name: friend.displayName })}</Text>
                   <Text style={styles.heroBody}>
                     {t("They are immediately available in Drive Together.")}
                   </Text>
