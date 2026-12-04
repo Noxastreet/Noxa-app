@@ -1,4 +1,4 @@
-import { useLanguage } from '@/src/i18n/language';
+import { getLanguage, useLanguage } from '@/src/i18n/language';
 import { Ionicons } from "@expo/vector-icons";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Image } from "expo-image";
@@ -2452,6 +2452,7 @@ export default function LiveMapScreen() {
         "event-route",
         {
           body: {
+            language: getLanguage(),
             origin,
             destination: {
               latitude: selectedEvent.latitude,
