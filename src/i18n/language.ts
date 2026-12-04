@@ -621,10 +621,6 @@ export const translations = {
     "ru": "Подтвердите пароль",
     "el": "Επιβεβαίωση κωδικού"
   },
-  "By creating an account, you confirm you are at least 16 and agree to the NOXA": {
-    "ru": "Создавая аккаунт, вы подтверждаете, что вам не менее 16 лет, и принимаете",
-    "el": "Δημιουργώντας λογαριασμό, επιβεβαιώνετε ότι είστε τουλάχιστον 16 ετών και αποδέχεστε τους"
-  },
   "and": {
     "ru": "и",
     "el": "και"
@@ -2258,8 +2254,8 @@ export const translations = {
     "el": "Διαδρομή, σημείο συνάντησης και χρήσιμες πληροφορίες…"
   },
   "TYPE": {
-    "ru": "ВВЕДИТЕ",
-    "el": "ΠΛΗΚΤΡΟΛΟΓΗΣΤΕ"
+    "ru": "ТИП",
+    "el": "ΤΥΠΟΣ"
   },
   "CHOOSE ONE": {
     "ru": "ВЫБЕРИТЕ ОДИН",
@@ -2772,6 +2768,14 @@ export const translations = {
   "MANAGE": {
     "ru": "УПРАВЛЕНИЕ",
     "el": "ΔΙΑΧΕΙΡΙΣΗ"
+  },
+  "TYPE TO CONFIRM: {word}": {
+    "ru": "ДЛЯ ПОДТВЕРЖДЕНИЯ ВВЕДИТЕ: {word}",
+    "el": "ΓΙΑ ΕΠΙΒΕΒΑΙΩΣΗ ΠΛΗΚΤΡΟΛΟΓΗΣΤΕ: {word}"
+  },
+  "By creating an account, you confirm you are at least 18 and agree to the NOXA": {
+    "ru": "Создавая аккаунт, вы подтверждаете, что вам не менее 18 лет, и принимаете условия NOXA:",
+    "el": "Δημιουργώντας λογαριασμό, επιβεβαιώνετε ότι είστε τουλάχιστον 18 ετών και αποδέχεστε τους όρους NOXA:"
   }
 } as const;
 export type TranslationKey = keyof typeof translations;
