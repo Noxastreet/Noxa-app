@@ -1,0 +1,60 @@
+name: NOXA localization reconciliation and coverage audit
+on:
+  push:
+    branches:
+      - integration/noxa-localization-premium-20261205
+    paths:
+      - .github/workflows/localization-reconcile.yml
+permissions:
+  contents: write
+concurrency:
+  group: noxa-localization-reconcile
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Reconcile known UI strings and audit untranslated copy
+        run: node scripts/reconcile-localization-ui.mjs
+      - name: Regression check for reported event editor omissions
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const source=fs.readFileSync('app/event-editor.tsx','utf8');
+          for(const key of ['01 / DETAILS','02 / LOCATION','03 / SCHEDULE','04 / HOST','05 / VISIBILITY','Choose the audience','Visible to every NOXA driver']) {
+            assert.ok(source.includes('t('+JSON.stringify(key)+')'),'Untranslated event editor label: '+key);
+          }
+          JS
+      - name: Preserve intermediate reconciliation only on integration branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/integration/noxa-localization-premium-20261205
+          git config user.name "NOXA integration"
+          git config user.email "noxa-integration@users.noreply.github.com"
+          git add app src docs/design/localization-visible-copy-audit.json
+          git diff --cached --check
+          if ! git diff --cached --quiet; then
+            git commit -m "Reconcile visible UI localization and inventory remaining untranslated copy"
+            git push origin HEAD:refs/heads/integration/noxa-localization-premium-20261205
+          fi
+          echo "RECONCILED_SHA=$(git rev-parse HEAD)"
+      - name: Type-check integration
+        run: npx tsc --noEmit
+      - name: Localization catalog
+        if: ${{ !cancelled() }}
+        run: node scripts/verify-localization.mjs
+      - name: Language menu and launch contract
+        if: ${{ !cancelled() }}
+        run: node scripts/verify-language-launch.mjs
