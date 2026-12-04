@@ -573,7 +573,7 @@ export default function EventEditorScreen() {
           >
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </Pressable>
-          <Text style={styles.headerTitle}>{title}</Text>
+          <Text style={styles.headerTitle}>{t(title)}</Text>
           <View style={styles.headerSpacer} />
         </View>
         <ScrollView
