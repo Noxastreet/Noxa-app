@@ -75,15 +75,16 @@ function CityRow({
 }
 
 function FallbackRow({ onPress, query }: { onPress: () => void; query: string }) {
+  const { t } = useLanguage();
   return (
     <NoxaMotionPressable
-      accessibilityLabel={`Use "${query}" as my city`}
+      accessibilityLabel={t("Use “{city}” as my city", { city: query })}
       accessibilityRole="button"
       onPress={onPress}
       style={[styles.fallbackRow]}>
       <Ionicons color={colors.textQuiet} name="add-circle-outline" size={20} />
       <Text numberOfLines={1} style={styles.fallbackText}>
-        Use “{query}” as my city
+        {t("Use “{city}” as my city", { city: query })}
       </Text>
     </NoxaMotionPressable>
   );
