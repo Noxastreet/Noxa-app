@@ -111,6 +111,7 @@ function normalizeCoordinates(coordinates: unknown) {
 async function requestMapbox(
   points: RoutePoint[],
   accessToken: string,
+  language: 'en' | 'ru' | 'el',
 ): Promise<{ route: RouteResult | null; status: number | null }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
@@ -126,6 +127,7 @@ async function requestMapbox(
       geometries: "geojson",
       overview: "full",
       steps: "true",
+      language,
       access_token: accessToken,
     }).toString();
 
@@ -356,11 +358,13 @@ Deno.serve(async (req) => {
     return json({ error: "Valid origin and destination are required." }, 400);
   }
 
+  const requestedLanguage = (body as { language?: unknown } | null)?.language;
+  const language = requestedLanguage === 'ru' || requestedLanguage === 'el' ? requestedLanguage : 'en';
   const points = [origin, destination];
   const statuses: number[] = [];
 
   if (mapboxAccessToken) {
-    const mapbox = await requestMapbox(points, mapboxAccessToken);
+    const mapbox = await requestMapbox(points, mapboxAccessToken, language);
     if (mapbox.route) return json(mapbox.route);
     if (mapbox.status) statuses.push(mapbox.status);
   }
