@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -127,13 +128,14 @@ function CrewLogo({ crew, size = 58 }: { crew: Crew; size?: number }) {
 }
 
 function CrewHeader({ onMore }: { onMore?: () => void }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.header}>
       <NoxaTopBar
         centered
-        title="Crew"
-        left={<NoxaIconButton accessibilityLabel="Go back" icon="chevron-back" onPress={() => router.back()} variant="ghost" />}
-        right={onMore ? <NoxaIconButton accessibilityLabel="More crew actions" icon="ellipsis-horizontal" onPress={onMore} variant="ghost" /> : undefined}
+        title={t("Crew")}
+        left={<NoxaIconButton accessibilityLabel={t("Go back")} icon="chevron-back" onPress={() => router.back()} variant="ghost" />}
+        right={onMore ? <NoxaIconButton accessibilityLabel={t("More crew actions")} icon="ellipsis-horizontal" onPress={onMore} variant="ghost" /> : undefined}
       />
     </View>
   );
@@ -158,13 +160,14 @@ function MembershipButton({
   onLeave: () => void;
   onCancelRequest: () => void;
 }) {
+  const { t } = useLanguage();
   if (isOwner) {
     return (
       <CanonicalPrimaryButton
         compact
         disabled
         icon="shield-checkmark-outline"
-        label="OWNER"
+        label={t("OWNER")}
         variant="surface"
         onPress={() => undefined}
       />
@@ -176,7 +179,7 @@ function MembershipButton({
       <CanonicalPrimaryButton
         compact
         icon="checkmark"
-        label="JOINED"
+        label={t("JOINED")}
         loading={busy}
         variant="surface"
         onPress={onLeave}
@@ -188,7 +191,7 @@ function MembershipButton({
     return (
       <CanonicalPrimaryButton
         compact
-        label="REQUESTED"
+        label={t("REQUESTED")}
         loading={busy}
         variant="surface"
         onPress={onCancelRequest}
@@ -202,7 +205,7 @@ function MembershipButton({
         compact
         disabled
         icon="lock-closed-outline"
-        label="INVITE ONLY"
+        label={t("INVITE ONLY")}
         variant="surface"
         onPress={() => undefined}
       />
@@ -212,7 +215,7 @@ function MembershipButton({
   return (
     <CanonicalPrimaryButton
       compact
-      label={crew.join_policy === "approval" ? "REQUEST" : "JOIN"}
+      label={crew.join_policy === "approval" ? t("REQUEST") : t("JOIN")}
       loading={busy}
       onPress={onJoin}
     />
@@ -232,6 +235,7 @@ function CrewHero({
   artworkUri: string | null;
   membershipButton: ReactNode;
 }) {
+  const { t } = useLanguage();
   const profiles = members
     .map((member) => member.profile)
     .filter((profile): profile is CanonicalProfile => Boolean(profile));
@@ -249,7 +253,7 @@ function CrewHero({
 
       <View style={styles.heroTopRow}>
         <View style={styles.heroPills}>
-          <CanonicalPill label={crew.is_public ? "PUBLIC" : "PRIVATE"} />
+          <CanonicalPill label={crew.is_public ? t("PUBLIC") : t("PRIVATE")} />
           <CanonicalPill
             label={members.length ? "ACTIVE" : "NEW"}
             tone="accent"
@@ -271,14 +275,13 @@ function CrewHero({
               {crew.name.toUpperCase()}
             </Text>
             <Text numberOfLines={1} style={styles.heroMeta}>
-              {(crew.city || "NOXA").toUpperCase()} · {members.length} MEMBERS
-            </Text>
+              {(crew.city || "NOXA").toUpperCase()} · {members.length} {t("MEMBERS")}</Text>
           </View>
         </View>
 
         <View style={styles.heroFooter}>
           <View style={styles.founderBlock}>
-            <Text style={styles.founderEyebrow}>FOUNDED BY</Text>
+            <Text style={styles.founderEyebrow}>{t("FOUNDED BY")}</Text>
             <Text numberOfLines={1} style={styles.founderName}>
               {profileName(owner)}
             </Text>
@@ -292,10 +295,11 @@ function CrewHero({
 }
 
 function TabBar({ value, onChange }: { value: CrewTab; onChange: (tab: CrewTab) => void }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.tabs}>
       <NoxaSegmentedControl
-        accessibilityLabel="Crew sections"
+        accessibilityLabel={t("Crew sections")}
         value={value}
         onChange={onChange}
         options={[
@@ -319,6 +323,7 @@ function SectionTitle({ title, meta }: { title: string; meta?: string }) {
 }
 
 function EventRow({ event }: { event: CrewEvent }) {
+  const { t } = useLanguage();
   return (
     <NoxaMotionPressable
       accessibilityLabel={`Open ${event.title}`}
@@ -337,7 +342,7 @@ function EventRow({ event }: { event: CrewEvent }) {
         <View style={styles.eventShade} />
       </CanonicalArtwork>
       <View style={styles.eventCopy}>
-        <Text style={styles.eventEyebrow}>UPCOMING DRIVE</Text>
+        <Text style={styles.eventEyebrow}>{t("UPCOMING DRIVE")}</Text>
         <Text numberOfLines={1} style={styles.eventTitle}>
           {event.title.toUpperCase()}
         </Text>
@@ -361,16 +366,17 @@ function ActivityTab({
   members: Member[];
   vehicles: Vehicle[];
 }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.tabContent}>
       {events[0] ? (
         <>
-          <SectionTitle title="NEXT FROM THE CREW" />
+          <SectionTitle title={t("NEXT FROM THE CREW")} />
           <EventRow event={events[0]} />
         </>
       ) : null}
 
-      <SectionTitle title="RECENT ACTIVITY" />
+      <SectionTitle title={t("RECENT ACTIVITY")} />
       <View style={styles.activityCard}>
         {events[0] ? (
           <View style={styles.activityLine}>
@@ -378,7 +384,7 @@ function ActivityTab({
               <Ionicons name="calendar-outline" size={17} color={colors.primaryHover} />
             </View>
             <View style={styles.activityCopy}>
-              <Text style={styles.activityTitle}>New crew event</Text>
+              <Text style={styles.activityTitle}>{t("New crew event")}</Text>
               <Text numberOfLines={1} style={styles.activityMeta}>
                 {events[0].title} · {formatDrive(events[0].starts_at)}
               </Text>
@@ -390,7 +396,7 @@ function ActivityTab({
           <View style={styles.activityLine}>
             <CanonicalAvatar profile={members[0].profile} size={36} />
             <View style={styles.activityCopy}>
-              <Text style={styles.activityTitle}>Member in the crew</Text>
+              <Text style={styles.activityTitle}>{t("Member in the crew")}</Text>
               <Text numberOfLines={1} style={styles.activityMeta}>
                 {profileName(members[0].profile)} · {members[0].role}
               </Text>
@@ -399,13 +405,13 @@ function ActivityTab({
         ) : null}
 
         {!events.length && !members.length ? (
-          <Text style={styles.emptyText}>Crew activity will appear here.</Text>
+          <Text style={styles.emptyText}>{t("Crew activity will appear here.")}</Text>
         ) : null}
       </View>
 
-      <SectionTitle title="CREW GARAGE" meta={`${vehicles.length} CARS`} />
+      <SectionTitle title={t("CREW GARAGE")} meta={`${vehicles.length} CARS`} />
       <NoxaMotionPressable
-        accessibilityLabel="Open crew garage"
+        accessibilityLabel={t("Open crew garage")}
         accessibilityRole="button"
         onPress={() =>
           router.push({ pathname: "/crew-garage", params: { id: crew.id } })
@@ -420,8 +426,8 @@ function ActivityTab({
         >
           <View style={styles.garageShade} />
           <View style={styles.garageCopy}>
-            <Text style={styles.garageEyebrow}>MEMBER CARS</Text>
-            <Text style={styles.garageTitle}>GARAGE</Text>
+            <Text style={styles.garageEyebrow}>{t("MEMBER CARS")}</Text>
+            <Text style={styles.garageTitle}>{t("GARAGE")}</Text>
           </View>
           <View style={styles.garageArrow}>
             <Ionicons name="arrow-forward" size={18} color={colors.text} />
@@ -455,9 +461,10 @@ function ActivityTab({
 }
 
 function EventsTab({ events }: { events: CrewEvent[] }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.tabContent}>
-      <SectionTitle title="CREW EVENTS" meta={`${events.length} UPCOMING`} />
+      <SectionTitle title={t("CREW EVENTS")} meta={`${events.length} UPCOMING`} />
       {events.length ? (
         <View style={styles.listGap}>
           {events.map((event) => (
@@ -467,8 +474,8 @@ function EventsTab({ events }: { events: CrewEvent[] }) {
       ) : (
         <NoxaSurface style={styles.emptyCard}>
           <Ionicons name="calendar-outline" size={30} color={colors.primary} />
-          <Text style={styles.emptyTitle}>No upcoming events</Text>
-          <Text style={styles.emptyText}>The next crew drive will appear here.</Text>
+          <Text style={styles.emptyTitle}>{t("No upcoming events")}</Text>
+          <Text style={styles.emptyText}>{t("The next crew drive will appear here.")}</Text>
         </NoxaSurface>
       )}
     </View>
@@ -476,9 +483,10 @@ function EventsTab({ events }: { events: CrewEvent[] }) {
 }
 
 function MembersTab({ members, ownerId }: { members: Member[]; ownerId: string }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.tabContent}>
-      <SectionTitle title="MEMBERS" meta={`${members.length} TOTAL`} />
+      <SectionTitle title={t("MEMBERS")} meta={`${members.length} TOTAL`} />
       {members.length ? (
         <NoxaSurface style={styles.memberList}>
           {members.map((member) => (
@@ -503,8 +511,8 @@ function MembersTab({ members, ownerId }: { members: Member[]; ownerId: string }
       ) : (
         <NoxaSurface style={styles.emptyCard}>
           <Ionicons name="people-outline" size={30} color={colors.primary} />
-          <Text style={styles.emptyTitle}>No members yet</Text>
-          <Text style={styles.emptyText}>The first drivers will appear here.</Text>
+          <Text style={styles.emptyTitle}>{t("No members yet")}</Text>
+          <Text style={styles.emptyText}>{t("The first drivers will appear here.")}</Text>
         </NoxaSurface>
       )}
     </View>
@@ -512,9 +520,10 @@ function MembersTab({ members, ownerId }: { members: Member[]; ownerId: string }
 }
 
 function AboutTab({ crew, owner }: { crew: Crew; owner: CanonicalProfile | null }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.tabContent}>
-      <SectionTitle title="ABOUT THE CREW" />
+      <SectionTitle title={t("ABOUT THE CREW")} />
       <NoxaSurface style={styles.aboutCard}>
         <Text style={styles.aboutText}>
           {crew.description ||
@@ -522,7 +531,7 @@ function AboutTab({ crew, owner }: { crew: Crew; owner: CanonicalProfile | null 
         </Text>
       </NoxaSurface>
 
-      <SectionTitle title="CREW DETAILS" />
+      <SectionTitle title={t("CREW DETAILS")} />
       <NoxaSurface style={styles.factsCard}>
         {[
           ["FOUNDER", profileName(owner)],
@@ -544,6 +553,7 @@ function AboutTab({ crew, owner }: { crew: Crew; owner: CanonicalProfile | null 
 }
 
 export default function CanonicalCrewDetailScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const crewId = Array.isArray(params.id) ? params.id[0] : params.id || "";
 
@@ -873,7 +883,7 @@ export default function CanonicalCrewDetailScreen() {
       <NoxaScreen>
         <CrewHeader />
         <View style={styles.state}>
-          <NoxaLoadingState label="Entering crew…" />
+          <NoxaLoadingState label={t("Entering crew…")} />
         </View>
       </NoxaScreen>
     );
@@ -885,12 +895,12 @@ export default function CanonicalCrewDetailScreen() {
         <CrewHeader />
         <View style={styles.state}>
           <Ionicons name="people-outline" size={38} color={colors.primary} />
-          <Text style={styles.stateTitle}>Crew unavailable</Text>
+          <Text style={styles.stateTitle}>{t("Crew unavailable")}</Text>
           <Text style={styles.stateText}>
             {error || "This crew no longer exists."}
           </Text>
           <CanonicalPrimaryButton
-            label="GO BACK"
+            label={t("GO BACK")}
             variant="surface"
             onPress={() => router.back()}
           />
@@ -931,7 +941,7 @@ export default function CanonicalCrewDetailScreen() {
 
         {error ? (
           <NoxaMotionPressable
-            accessibilityLabel="Retry crew loading"
+            accessibilityLabel={t("Retry crew loading")}
             accessibilityRole="button"
             onPress={() => void load()}
             style={styles.errorBanner}

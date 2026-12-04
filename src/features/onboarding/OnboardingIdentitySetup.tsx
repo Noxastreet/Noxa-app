@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useState } from 'react';
@@ -51,6 +52,7 @@ function initials(value: string) {
 }
 
 export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupProps) {
+  const { t } = useLanguage();
   const { gutter, contentMaxWidth } = useResponsive();
   const [userId, setUserId] = useState<string | null>(null);
   const [values, setValues] = useState<ProfileIdentityValues>(initialValues);
@@ -214,13 +216,11 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
         </View>
 
         <View style={styles.questionBlock}>
-          <Text style={styles.eyebrow}>01 · IDENTITY</Text>
+          <Text style={styles.eyebrow}>{t("01 · IDENTITY")}</Text>
           <Text maxFontSizeMultiplier={1.35} style={styles.title}>
-            Choose a username.
-          </Text>
+            {t("Choose a username.")}</Text>
           <Text style={styles.identityNote}>
-            Your username is unique and cannot be changed after setup. You can personalize your profile later.
-          </Text>
+            {t("Your username is unique and cannot be changed after setup. You can personalize your profile later.")}</Text>
         </View>
 
         {isLoading ? (
@@ -236,7 +236,7 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
                 autoCorrect={false}
                 editable={!isSaving && !persistedUsername}
                 hint={persistedUsername ? 'Username locked to this account' : '3–20 characters · letters, numbers, underscore'}
-                label="Username"
+                label={t("Username")}
                 maxLength={20}
                 onBlur={() => setUsername(normalizeProfileUsername(values.username))}
                 onChangeText={setUsername}
@@ -251,7 +251,7 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
               <NoxaInput
                 autoCapitalize="words"
                 editable={!isSaving}
-                label="Display name (optional)"
+                label={t("Display name (optional)")}
                 maxLength={40}
                 onChangeText={setDisplayName}
                 placeholder={normalizedUsername || 'Your name or nickname'}
@@ -261,7 +261,7 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
               </>}
 
               <NoxaMotionPressable
-                accessibilityLabel="Choose profile photo"
+                accessibilityLabel={t("Choose profile photo")}
                 accessibilityRole="button"
                 disabled={isSaving}
                 onPress={() => void chooseAvatar()}
@@ -274,8 +274,8 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
                   )}
                 </View>
                 <View style={styles.photoCopy}>
-                  <Text style={styles.photoLabel}>Profile photo</Text>
-                  <Text style={styles.photoMeta}>Optional · add it anytime</Text>
+                  <Text style={styles.photoLabel}>{t("Profile photo")}</Text>
+                  <Text style={styles.photoMeta}>{t("Optional · add it anytime")}</Text>
                 </View>
                 <Text style={styles.photoAction}>{previewUri ? 'Change' : 'Add photo'}</Text>
               </NoxaMotionPressable>
@@ -291,7 +291,7 @@ export function OnboardingIdentitySetup({ onContinue }: OnboardingIdentitySetupP
                 loading={isSaving}
                 onPress={() => void saveAndContinue()}
                 style={styles.primaryButton}
-                title="Continue"
+                title={t("Continue")}
               />
             </View>
           </>

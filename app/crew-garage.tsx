@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { FontAwesome5, Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -90,12 +91,13 @@ function VehicleFallback({ vehicleType }: { vehicleType: VehicleRow["vehicle_typ
 }
 
 function VehicleCard({ vehicle }: { vehicle: CrewVehicle }) {
+  const { t } = useLanguage();
   const title = vehicleName(vehicle);
   const artwork = (
     <>
       <View style={styles.artworkShade} />
       <View style={styles.artworkTopRow}>
-        <NoxaBadge label="CREW BUILD" variant="primary" />
+        <NoxaBadge label={t("CREW BUILD")} variant="primary" />
         {vehicle.tuning_stage ? (
           <View style={styles.stageBadge}>
             <Text style={styles.stageText}>{vehicle.tuning_stage.toUpperCase()}</Text>
@@ -105,7 +107,7 @@ function VehicleCard({ vehicle }: { vehicle: CrewVehicle }) {
       <View style={styles.artworkCopy}>
         <Text numberOfLines={1} style={styles.vehicleBrand}>{vehicle.brand}</Text>
         <Text numberOfLines={1} style={styles.vehicleModel}>
-          {[vehicle.year, vehicle.model].filter(Boolean).join(" ") || "Vehicle"}
+          {[vehicle.year, vehicle.model].filter(Boolean).join(" ") || t("Vehicle")}
         </Text>
       </View>
     </>
@@ -139,22 +141,23 @@ function VehicleCard({ vehicle }: { vehicle: CrewVehicle }) {
       <View style={styles.ownerRow}>
         <OwnerAvatar profile={vehicle.owner} />
         <View style={styles.ownerCopy}>
-          <Text style={styles.ownerEyebrow}>CREW DRIVER</Text>
+          <Text style={styles.ownerEyebrow}>{t("CREW DRIVER")}</Text>
           <Text numberOfLines={1} style={styles.ownerName}>{profileName(vehicle.owner)}</Text>
         </View>
         <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
       </View>
 
       <View style={styles.specRow}>
-        <Spec label="POWER" value={vehicle.horsepower === null ? "—" : `${vehicle.horsepower} HP`} />
-        <Spec label="DRIVETRAIN" value={vehicle.drivetrain || "—"} />
-        <Spec label="COLOR" value={vehicle.color} />
+        <Spec label={t("POWER")} value={vehicle.horsepower === null ? "—" : `${vehicle.horsepower} HP`} />
+        <Spec label={t("DRIVETRAIN")} value={vehicle.drivetrain || "—"} />
+        <Spec label={t("COLOR")} value={vehicle.color} />
       </View>
     </NoxaMotionPressable>
   );
 }
 
 export default function CrewGarageScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const crewId = typeof params.id === "string" ? params.id : "";
   const loadedRef = useRef(false);
@@ -311,20 +314,20 @@ export default function CrewGarageScreen() {
           <CrewModuleIconButton
             disabled={refreshing}
             icon="refresh"
-            label="Refresh crew garage"
+            label={t("Refresh crew garage")}
             onPress={onRefresh}
           />
         }
-        subtitle={crew?.name ?? "NOXA crew"}
-        title="CREW GARAGE"
+        subtitle={crew?.name ?? t("NOXA crew")}
+        title={t("CREW GARAGE")}
       />
 
       {loading ? (
         <CrewModuleState
           icon="car-sport-outline"
           loading
-          message="Collecting the crew's public builds."
-          title="Loading garage"
+          message={t("Collecting the crew's public builds.")}
+          title={t("Loading garage")}
         />
       ) : error ? (
         <CrewModuleState
@@ -332,13 +335,13 @@ export default function CrewGarageScreen() {
           icon="cloud-offline-outline"
           message={error}
           onAction={() => void loadGarage()}
-          title="Garage unavailable"
+          title={t("Garage unavailable")}
         />
       ) : !canView ? (
         <CrewModuleState
           icon="lock-closed-outline"
-          message="Join this crew to view member builds and driver details."
-          title="Members only"
+          message={t("Join this crew to view member builds and driver details.")}
+          title={t("Members only")}
         />
       ) : (
         <ScrollView
@@ -353,23 +356,22 @@ export default function CrewGarageScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.intro}>
-            <Text style={styles.eyebrow}>SHARED COLLECTION</Text>
-            <Text style={styles.introTitle}>BUILT BY THE CREW</Text>
+            <Text style={styles.eyebrow}>{t("SHARED COLLECTION")}</Text>
+            <Text style={styles.introTitle}>{t("BUILT BY THE CREW")}</Text>
             <Text style={styles.introText}>
-              Public vehicles from current members, kept together in one private crew view.
-            </Text>
+              {t("Public vehicles from current members, kept together in one private crew view.")}</Text>
             <View style={styles.summaryRow}>
               <View style={styles.summaryCell}>
                 <Text style={styles.summaryValue}>{vehicles.length}</Text>
-                <Text style={styles.summaryLabel}>BUILDS</Text>
+                <Text style={styles.summaryLabel}>{t("BUILDS")}</Text>
               </View>
               <View style={[styles.summaryCell, styles.summaryBorder]}>
                 <Text style={styles.summaryValue}>{driversWithVehicles}</Text>
-                <Text style={styles.summaryLabel}>DRIVERS</Text>
+                <Text style={styles.summaryLabel}>{t("DRIVERS")}</Text>
               </View>
               <View style={[styles.summaryCell, styles.summaryBorder]}>
                 <Text style={styles.summaryValue}>{memberCount}</Text>
-                <Text style={styles.summaryLabel}>MEMBERS</Text>
+                <Text style={styles.summaryLabel}>{t("MEMBERS")}</Text>
               </View>
             </View>
           </View>
@@ -379,7 +381,7 @@ export default function CrewGarageScreen() {
             <TextInput
               autoCapitalize="none"
               onChangeText={setQuery}
-              placeholder="Search build or driver"
+              placeholder={t("Search build or driver")}
               placeholderTextColor={colors.textQuiet}
               selectionColor={colors.primary}
               style={styles.searchInput}
@@ -387,7 +389,7 @@ export default function CrewGarageScreen() {
             />
             {query ? (
               <NoxaMotionPressable
-                accessibilityLabel="Clear garage search"
+                accessibilityLabel={t("Clear garage search")}
                 accessibilityRole="button"
                 onPress={() => setQuery("")}
                 feedback="opacity"
@@ -400,8 +402,8 @@ export default function CrewGarageScreen() {
           {visibleVehicles.length ? (
             <View style={styles.vehicleList}>
               <View style={styles.listHeading}>
-                <Text style={styles.listTitle}>PUBLIC BUILDS</Text>
-                <Text style={styles.listCount}>{visibleVehicles.length} VEHICLES</Text>
+                <Text style={styles.listTitle}>{t("PUBLIC BUILDS")}</Text>
+                <Text style={styles.listCount}>{visibleVehicles.length} {t("VEHICLES")}</Text>
               </View>
               {visibleVehicles.map((vehicle) => (
                 <VehicleCard key={vehicle.id} vehicle={vehicle} />

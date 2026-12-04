@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Redirect, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -19,6 +20,7 @@ type Destination =
   | null;
 
 export default function IndexRoute() {
+  const { t } = useLanguage();
   const [destination, setDestination] = useState<Destination>(null);
   const [retryKey, setRetryKey] = useState(0);
 
@@ -98,7 +100,7 @@ export default function IndexRoute() {
             setRetryKey((value) => value + 1);
           }}
           style={[styles.retryButton]}>
-          <Text style={styles.retryText}>TRY AGAIN</Text>
+          <Text style={styles.retryText}>{t("TRY AGAIN")}</Text>
         </NoxaMotionPressable>
       </View>
     );

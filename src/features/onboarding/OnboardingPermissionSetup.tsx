@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
@@ -50,6 +51,7 @@ export function OnboardingPermissionSetup({ onBack, onContinue }: {
   onBack: () => void;
   onContinue: () => void;
 }) {
+  const { t } = useLanguage();
   const [index, setIndex] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
@@ -119,8 +121,8 @@ export function OnboardingPermissionSetup({ onBack, onContinue }: {
   return (
     <View style={styles.root}>
       <View style={styles.header}>
-        <NoxaButton title="Back" variant="ghost" size="sm" disabled={busy} onPress={back} />
-        <Text style={styles.stepLabel}>PERMISSIONS · {index + 1} / {STEPS.length}</Text>
+        <NoxaButton title={t("Back")} variant="ghost" size="sm" disabled={busy} onPress={back} />
+        <Text style={styles.stepLabel}>{t("PERMISSIONS ·")}{index + 1} / {STEPS.length}</Text>
       </View>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.progress}>
         {STEPS.map((item, i) => <View key={item.key} style={[styles.segment, i <= index && styles.segmentActive]} />)}
@@ -140,8 +142,8 @@ export function OnboardingPermissionSetup({ onBack, onContinue }: {
         </Animated.View>
       </ScrollView>
       <View style={styles.footer}>
-        <NoxaButton title={step.request && !result ? 'Continue' : index === STEPS.length - 1 ? 'Continue setup' : 'Next'} loading={busy} onPress={step.request && !result ? () => void requestCurrentPermission() : next} fullWidth />
-        {step.request && !result ? <NoxaButton title="Not now" variant="ghost" disabled={busy} onPress={next} fullWidth /> : null}
+        <NoxaButton title={step.request && !result ? t("Continue") : index === STEPS.length - 1 ? t("Continue setup") : t("Next")} loading={busy} onPress={step.request && !result ? () => void requestCurrentPermission() : next} fullWidth />
+        {step.request && !result ? <NoxaButton title={t("Not now")} variant="ghost" disabled={busy} onPress={next} fullWidth /> : null}
       </View>
     </View>
   );

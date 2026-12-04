@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { useEffect, useRef, useState } from 'react';
@@ -12,6 +13,7 @@ import { colors, radius, spacing, typography } from '@/src/theme';
 type CallbackState = 'verifying' | 'error';
 
 export default function AuthCallbackScreen() {
+  const { t } = useLanguage();
   const linkingUrl = Linking.useLinkingURL();
   const processedUrlRef = useRef<string | null>(null);
   const [callbackState, setCallbackState] = useState<CallbackState>('verifying');
@@ -76,7 +78,7 @@ export default function AuthCallbackScreen() {
           </View>
 
           <Text style={styles.title}>
-            {callbackState === 'verifying' ? 'Confirming your email.' : 'Link unavailable.'}
+            {callbackState === 'verifying' ? 'Confirming your email.' : t("Link unavailable.")}
           </Text>
           <Text style={styles.message}>
             {callbackState === 'verifying'
@@ -86,7 +88,7 @@ export default function AuthCallbackScreen() {
 
           {callbackState === 'error' ? (
             <View style={styles.action}>
-              <NoxaButton fullWidth onPress={resetToSignIn} title="Back to Sign In" />
+              <NoxaButton fullWidth onPress={resetToSignIn} title={t("Back to Sign In")} />
             </View>
           ) : null}
         </View>

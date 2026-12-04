@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
@@ -39,6 +40,7 @@ type Props = {
 };
 
 export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
@@ -299,7 +301,7 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
               fullWidth
               onPress={() => requestClose()}
               size="md"
-              title="Cancel"
+              title={t("Cancel")}
               variant="secondary"
             />
           </NoxaSurface>

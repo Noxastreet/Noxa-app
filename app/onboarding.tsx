@@ -99,7 +99,7 @@ export default function OnboardingScreen() {
     return <NoxaScreen padded={false}><NoxaFirstJourney mode="replay" onFinish={() => void finish()} /></NoxaScreen>;
   }
   if (finishState !== 'idle') {
-    return <NoxaScreen><View style={styles.loading}>{finishState === 'saving' ? <ActivityIndicator color={colors.primary} /> : <NoxaButton title="Retry finishing setup" onPress={() => void finish()} />}</View></NoxaScreen>;
+    return <NoxaScreen><View style={styles.loading}>{finishState === 'saving' ? <ActivityIndicator color={colors.primary} /> : <NoxaButton title={t("Retry finishing setup")} onPress={() => void finish()} />}</View></NoxaScreen>;
   }
   if (stage === 'identity') {
     return <NoxaScreen padded={false}><OnboardingIdentitySetup onContinue={openCitySetup} /></NoxaScreen>;

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { useReducedMotion } from 'react-native-reanimated';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -62,6 +63,7 @@ function ScheduleChoice({
 }
 
 export default function GroupDriveScheduleScreen() {
+  const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
@@ -146,7 +148,7 @@ export default function GroupDriveScheduleScreen() {
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
       <GroupDriveHeader title={editMode ? 'EDIT TIMING' : 'SCHEDULE'} subtitle="Invite-only · no visibility toggle" />
-      {!editMode ? <GroupDriveStep current={4} label="Timing" /> : null}
+      {!editMode ? <GroupDriveStep current={4} label={t("Timing")} /> : null}
       <View style={styles.intro}>
         <Text style={styles.title}>{editMode ? 'Update the timing.' : 'Choose when the group gets ready.'}</Text>
         <Text style={styles.body}>A scheduled time never starts location sharing. The host starts the Active Drive explicitly later.</Text>
@@ -176,7 +178,7 @@ export default function GroupDriveScheduleScreen() {
             <Text style={styles.pickerValue}>{dateFormat.format(scheduledAt)}</Text>
           </NoxaMotionPressable>
           <NoxaMotionPressable accessibilityRole="button" onPress={() => openPicker('time')} style={[styles.picker]}>
-            <Text style={styles.pickerLabel}>TIME</Text>
+            <Text style={styles.pickerLabel}>{t("TIME")}</Text>
             <Text style={styles.pickerValue}>{timeFormat.format(scheduledAt)}</Text>
           </NoxaMotionPressable>
         </View>
@@ -201,9 +203,9 @@ export default function GroupDriveScheduleScreen() {
         <View style={styles.backdrop}>
           <View style={styles.pickerSheet}>
             <View style={styles.pickerHeader}>
-              <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerMode(null)}><Text style={styles.pickerAction}>Cancel</Text></NoxaMotionPressable>
+              <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerMode(null)}><Text style={styles.pickerAction}>{t("Cancel")}</Text></NoxaMotionPressable>
               <Text style={styles.pickerTitle}>Select {pickerMode}</Text>
-              <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}><Text style={styles.pickerDone}>Done</Text></NoxaMotionPressable>
+              <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}><Text style={styles.pickerDone}>{t("Done")}</Text></NoxaMotionPressable>
             </View>
             <DateTimePicker
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}

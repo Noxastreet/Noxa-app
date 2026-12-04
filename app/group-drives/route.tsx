@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { useReducedMotion } from 'react-native-reanimated';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -82,6 +83,7 @@ function PointRow({
 }
 
 export default function GroupDriveRouteScreen() {
+  const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
@@ -195,7 +197,7 @@ export default function GroupDriveRouteScreen() {
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
       <GroupDriveHeader title={editMode ? 'EDIT ROUTE' : 'BUILD ROUTE'} subtitle="Start and destination only" />
-      {!editMode ? <GroupDriveStep current={2} label="Route" /> : null}
+      {!editMode ? <GroupDriveStep current={2} label={t("Route")} /> : null}
       <View style={styles.intro}>
         <Text style={styles.title}>{editMode ? 'Update the route.' : 'Choose two real points.'}</Text>
         <Text style={styles.body}>
@@ -203,9 +205,9 @@ export default function GroupDriveRouteScreen() {
         </Text>
       </View>
       <View style={styles.routeSurface}>
-        <PointRow icon="radio-button-on" label="Start" point={start} onPress={() => openPicker('start')} />
+        <PointRow icon="radio-button-on" label={t("Start")} point={start} onPress={() => openPicker('start')} />
         <View style={styles.connector} />
-        <PointRow icon="flag" label="Destination" point={end} onPress={() => openPicker('end')} />
+        <PointRow icon="flag" label={t("Destination")} point={end} onPress={() => openPicker('end')} />
       </View>
       <View style={styles.note}>
         <Ionicons name="map-outline" size={19} color={colors.textMuted} />

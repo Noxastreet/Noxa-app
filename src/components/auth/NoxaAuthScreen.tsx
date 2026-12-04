@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -23,6 +24,7 @@ type NoxaAuthScreenProps = {
 };
 
 export function NoxaAuthScreen({ children, compact = false, footer, onBack, subtitle, title }: NoxaAuthScreenProps) {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
 
   return (
@@ -49,7 +51,7 @@ export function NoxaAuthScreen({ children, compact = false, footer, onBack, subt
 
       <View style={[styles.header, { paddingTop: Math.max(insets.top, spacing.md) + spacing.sm }]}>
         <NoxaMotionPressable
-          accessibilityLabel="Go back"
+          accessibilityLabel={t("Go back")}
           accessibilityRole="button"
           hitSlop={8}
           onPress={onBack}

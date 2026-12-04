@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -23,10 +24,11 @@ export function CrewModuleHeader({
   subtitle: string;
   title: string;
 }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.header}>
       <NoxaMotionPressable
-        accessibilityLabel="Go back"
+        accessibilityLabel={t("Go back")}
         accessibilityRole="button"
         onPress={() => router.back()}
         style={[styles.headerButton]}

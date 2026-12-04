@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -78,6 +79,7 @@ function formatDuration(startedAt: string | null, completedAt: string | null) {
 }
 
 function Header({ status }: { status: "setup" | ConvoyStatus }) {
+  const { t } = useLanguage();
   const labels = {
     setup: "SETUP",
     lobby: "LOBBY",
@@ -90,7 +92,7 @@ function Header({ status }: { status: "setup" | ConvoyStatus }) {
   return (
     <View style={styles.header}>
       <NoxaMotionPressable
-        accessibilityLabel="Go back"
+        accessibilityLabel={t("Go back")}
         accessibilityRole="button"
         onPress={() => router.back()}
         style={[styles.headerButton]}
@@ -156,6 +158,7 @@ function ParticipantAvatar({ profile }: { profile?: ProfileRow }) {
 }
 
 export default function ConvoySetupScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const crewId = typeof params.id === "string" ? params.id : "";
   const [crew, setCrew] = useState<CrewRow | null>(null);
@@ -449,7 +452,7 @@ export default function ConvoySetupScreen() {
           </View>
           <Text style={styles.stateTitle}>CREW MEMBERS ONLY</Text>
           <Text style={styles.stateText}>Join {crew?.name ?? "this crew"} to open its private convoy lobby.</Text>
-          <NoxaButton title="BACK TO CREW" onPress={() => router.back()} />
+          <NoxaButton title={t("BACK TO CREW")} onPress={() => router.back()} />
         </View>
       ) : setupVisible ? (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -622,7 +625,7 @@ export default function ConvoySetupScreen() {
                 onPress={() => void updateStatus("live")}
                 title="START CONVOY"
               />
-              <NoxaButton onPress={confirmCancel} title="CANCEL" variant="danger" />
+              <NoxaButton onPress={confirmCancel} title={t("CANCEL")} variant="danger" />
               {participants.length < 2 || readyCount < participants.length ? (
                 <Text style={styles.helperText}>At least two drivers must join and everyone must be ready.</Text>
               ) : null}
@@ -661,7 +664,7 @@ export default function ConvoySetupScreen() {
               <Text style={styles.safetyText}>{convoy.safety_note || defaultSafetyNote}</Text>
             </View>
           </View>
-          <Text style={styles.sectionTitle}>PARTICIPANTS</Text>
+          <Text style={styles.sectionTitle}>{t("PARTICIPANTS")}</Text>
           <View style={styles.participantList}>
             {participants.map((participant) => (
               <View key={participant.user_id} style={styles.participantRow}>
@@ -685,7 +688,7 @@ export default function ConvoySetupScreen() {
                 onPress={() => void updateStatus("completed")}
                 title="COMPLETE CONVOY"
               />
-              <NoxaButton onPress={confirmCancel} title="CANCEL" variant="danger" />
+              <NoxaButton onPress={confirmCancel} title={t("CANCEL")} variant="danger" />
             </View>
           ) : (
             <Text style={styles.helperText}>The crew host will close the convoy after arrival.</Text>
@@ -731,7 +734,7 @@ export default function ConvoySetupScreen() {
               title="PLAN ANOTHER CONVOY"
             />
           ) : (
-            <NoxaButton fullWidth onPress={() => router.back()} title="BACK TO CREW" />
+            <NoxaButton fullWidth onPress={() => router.back()} title={t("BACK TO CREW")} />
           )}
         </ScrollView>
       )}

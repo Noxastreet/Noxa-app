@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ import {
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 export default function GroupDriveDetailsEditorScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string; crewId?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : null;
   const requestedCrewId = typeof params.crewId === 'string' ? params.crewId : null;
@@ -96,7 +98,7 @@ export default function GroupDriveDetailsEditorScreen() {
         <NoxaInput
           autoCapitalize="sentences"
           editable={!loading && !saving}
-          label="Title"
+          label={t("Title")}
           maxLength={100}
           onChangeText={setTitle}
           placeholder="Night coast drive"
@@ -106,7 +108,7 @@ export default function GroupDriveDetailsEditorScreen() {
         <NoxaInput
           editable={!loading && !saving}
           hint={`${description.length}/1000 · optional`}
-          label="Description"
+          label={t("Description")}
           maxLength={1000}
           multiline
           onChangeText={setDescription}
@@ -131,7 +133,7 @@ export default function GroupDriveDetailsEditorScreen() {
           fullWidth
           loading={saving}
           onPress={() => void continueFlow()}
-          title={editMode ? 'Save changes' : 'Continue'}
+          title={editMode ? 'Save changes' : t("Continue")}
           trailingIcon={editMode ? undefined : <Ionicons name="arrow-forward" size={18} color={colors.text} />}
         />
       </View>

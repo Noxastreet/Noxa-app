@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import Mapbox, { Camera, MapView, StyleImport, ShapeSource, CircleLayer, LineLayer } from '@rnmapbox/maps';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -15,6 +16,7 @@ if (MAPBOX_ACCESS_TOKEN) Mapbox.setAccessToken(MAPBOX_ACCESS_TOKEN);
 const center = [NOXA_FALLBACK_COORDINATE.longitude, NOXA_FALLBACK_COORDINATE.latitude];
 
 export function JourneyMap({ driving, selected }: { driving: boolean; selected: boolean }) {
+  const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -68,7 +70,7 @@ export function JourneyMap({ driving, selected }: { driving: boolean; selected: 
     [active, driving, route]);
 
   if (!MAPBOX_ACCESS_TOKEN || failed) return (
-    <View style={styles.fallback}><Text style={styles.message}>Map preview unavailable</Text><Text style={styles.detail}>You can continue setup without the map.</Text></View>
+    <View style={styles.fallback}><Text style={styles.message}>{t("Map preview unavailable")}</Text><Text style={styles.detail}>{t("You can continue setup without the map.")}</Text></View>
   );
   return (
     <View style={styles.map}>
@@ -112,7 +114,7 @@ export function JourneyMap({ driving, selected }: { driving: boolean; selected: 
       {active && loaded && <View pointerEvents="none" style={styles.routeStatus}>
         <Text style={styles.statusText}>{routeState === 'loading' ? 'Finding a road route…' : routeState === 'error' ? 'Route unavailable · retry from the button' : routeState === 'ready' ? 'Demo drive · 3 simulated drivers' : 'Drive preview'}</Text>
       </View>}
-      {!loaded && <View pointerEvents="none" style={styles.loading}><ActivityIndicator color={colors.textMuted} /><Text style={styles.detail}>Loading map…</Text></View>}
+      {!loaded && <View pointerEvents="none" style={styles.loading}><ActivityIndicator color={colors.textMuted} /><Text style={styles.detail}>{t("Loading map…")}</Text></View>}
     </View>
   );
 }

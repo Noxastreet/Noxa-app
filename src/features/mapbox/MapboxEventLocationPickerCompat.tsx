@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { type ComponentType, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -10,6 +11,7 @@ import { MapboxStateView } from "./MapboxStateView";
 import { getMapboxRuntime } from "./native";
 
 export function MapboxEventLocationPickerCompat(props: EventLocationPickerProps) {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const [Picker, setPicker] = useState<ComponentType<EventLocationPickerProps> | null>(null);
   const [runtime] = useState(getMapboxRuntime);
@@ -56,7 +58,7 @@ export function MapboxEventLocationPickerCompat(props: EventLocationPickerProps)
     <View style={styles.screen}>
       <MapboxStateView {...state} />
       <NoxaMotionPressable accessibilityRole="button" onPress={props.onCancel} style={[styles.cancel, { top: insets.top + spacing.md }]}>
-        <Text style={styles.cancelText}>Cancel</Text>
+        <Text style={styles.cancelText}>{t("Cancel")}</Text>
       </NoxaMotionPressable>
     </View>
   );

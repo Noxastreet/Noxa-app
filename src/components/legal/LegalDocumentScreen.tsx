@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -16,6 +17,7 @@ type LegalDocumentScreenProps = {
 };
 
 export function LegalDocumentScreen({ document }: LegalDocumentScreenProps) {
+  const { t } = useLanguage();
   const contact = async () => {
     const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`NOXA ${document.title}`)}`;
     try {
@@ -31,7 +33,7 @@ export function LegalDocumentScreen({ document }: LegalDocumentScreenProps) {
         <NoxaHeader
           left={
             <Pressable
-              accessibilityLabel="Go back"
+              accessibilityLabel={t("Go back")}
               accessibilityRole="button"
               onPress={() => router.back()}
               style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>

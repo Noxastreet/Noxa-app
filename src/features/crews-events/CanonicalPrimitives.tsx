@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useState, type ReactNode } from "react";
@@ -215,6 +216,7 @@ export function CanonicalPrimaryButton({
   variant?: "accent" | "surface" | "danger";
   compact?: boolean;
 }) {
+  const { t } = useLanguage();
   if (disabled && label === "YOU'RE HOSTING") return null;
 
   if (disabled && label === "OWNER") {
@@ -226,7 +228,7 @@ export function CanonicalPrimaryButton({
           fill="rgba(18,18,24,0.78)"
         />
         <Ionicons name={icon || "shield-checkmark-outline"} size={14} color={colors.textMuted} />
-        <Text numberOfLines={1} style={styles.ownerStatusText}>OWNER</Text>
+        <Text numberOfLines={1} style={styles.ownerStatusText}>{t("OWNER")}</Text>
       </View>
     );
   }

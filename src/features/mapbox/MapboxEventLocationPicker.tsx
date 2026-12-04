@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import Mapbox, { Camera, MapView, type MapState } from "@rnmapbox/maps";
 import { Ionicons } from "@expo/vector-icons";
@@ -48,6 +49,7 @@ function suggestionCaption(suggestion: SearchSuggestion) {
 }
 
 export function MapboxEventLocationPicker({ confirmLabel = "Confirm Location", headerTitle = "Exact event location", initialCoordinate, isLocating, onCancel, onConfirm, onUseCurrentLocation }: EventLocationPickerProps) {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<ElementRef<typeof Camera> | null>(null);
   const searchRequestRef = useRef(0);
@@ -198,11 +200,11 @@ export function MapboxEventLocationPicker({ confirmLabel = "Confirm Location", h
       {!hasError ? (
         <View style={[styles.searchOverlay, { top: searchTop }]}>
           <NoxaInput
-            accessibilityLabel="Search address or place"
+            accessibilityLabel={t("Search address or place")}
             autoCapitalize="words"
             autoCorrect={false}
             onChangeText={handleSearchChange}
-            placeholder="Search address or place"
+            placeholder={t("Search address or place")}
             returnKeyType="search"
             value={searchQuery}
             trailing={
@@ -244,7 +246,8 @@ export function MapboxEventLocationPicker({ confirmLabel = "Confirm Location", h
 }
 
 function PickerHeader({ title, top, onCancel }: { title: string; top: number; onCancel: () => void }) {
-  return <View style={[styles.header, { top }]}><NoxaMotionPressable accessibilityRole="button" hitSlop={8} onPress={onCancel}><Text style={styles.cancelText}>Cancel</Text></NoxaMotionPressable><Text style={styles.title}>{title}</Text><View style={styles.headerSpacer} /></View>;
+  const { t } = useLanguage();
+  return <View style={[styles.header, { top }]}><NoxaMotionPressable accessibilityRole="button" hitSlop={8} onPress={onCancel}><Text style={styles.cancelText}>{t("Cancel")}</Text></NoxaMotionPressable><Text style={styles.title}>{title}</Text><View style={styles.headerSpacer} /></View>;
 }
 
 const styles = StyleSheet.create({

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
@@ -36,6 +37,7 @@ const initialValues: ProfileIdentityValues = {
 };
 
 export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCitySetupProps) {
+  const { t } = useLanguage();
   const { gutter, contentMaxWidth } = useResponsive();
   const [userId, setUserId] = useState<string | null>(null);
   const [values, setValues] = useState<ProfileIdentityValues>(initialValues);
@@ -146,7 +148,7 @@ export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCi
         </View>
 
         <NoxaMotionPressable
-          accessibilityLabel="Back to identity"
+          accessibilityLabel={t("Back to identity")}
           accessibilityRole="button"
           disabled={isSaving}
           onPress={onBack}
@@ -157,11 +159,10 @@ export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCi
         </NoxaMotionPressable>
 
         <View style={styles.questionBlock}>
-          <Text style={styles.eyebrow}>02 · CITY</Text>
+          <Text style={styles.eyebrow}>{t("02 · CITY")}</Text>
           <Text maxFontSizeMultiplier={1.35} style={styles.title}>
-            Where do you drive?
-          </Text>
-          <Text style={styles.helper}>Optional. Set your home city now or later in Profile.</Text>
+            {t("Where do you drive?")}</Text>
+          <Text style={styles.helper}>{t("Optional. Set your home city now or later in Profile.")}</Text>
         </View>
 
         {isLoading ? (
@@ -174,7 +175,7 @@ export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCi
               <View style={styles.fieldWrap}>
                 <CountryField
                   disabled={isSaving}
-                  label="Country"
+                  label={t("Country")}
                   onChange={setCountryCode}
                   value={values.countryCode}
                 />
@@ -185,11 +186,11 @@ export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCi
                 <CityField
                   countryCode={values.countryCode}
                   disabled={isSaving}
-                  label="City"
+                  label={t("City")}
                   onChange={setCity}
                   value={values.city}
                 />
-                <Text style={styles.helper}>City only — never your precise address.</Text>
+                <Text style={styles.helper}>{t("City only — never your precise address.")}</Text>
                 {errors.city ? <Text style={styles.errorText}>{errors.city}</Text> : null}
               </View>
             </View>
@@ -203,12 +204,12 @@ export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCi
                 loading={isSaving}
                 onPress={() => void saveAndContinue()}
                 style={styles.primaryButton}
-                title="Continue"
+                title={t("Continue")}
               />
             </View>
           </>
         )}
-        <NoxaButton fullWidth variant="secondary" disabled={isSaving} onPress={onSkip} title="Skip for now" />
+        <NoxaButton fullWidth variant="secondary" disabled={isSaving} onPress={onSkip} title={t("Skip for now")} />
       </ScrollView>
     </View>
   );

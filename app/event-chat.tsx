@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -49,6 +50,7 @@ function profileName(profile?: ProfileRow) {
 }
 
 export default function EventChatScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const eventId = typeof params.id === "string" ? params.id : "";
   const scrollRef = useRef<ScrollView>(null);
@@ -204,7 +206,7 @@ export default function EventChatScreen() {
       >
         <View style={styles.header}>
           <NoxaMotionPressable
-            accessibilityLabel="Go back"
+            accessibilityLabel={t("Go back")}
             accessibilityRole="button"
             onPress={() => router.back()}
             style={[styles.headerButton]}
@@ -213,7 +215,7 @@ export default function EventChatScreen() {
           </NoxaMotionPressable>
           <View style={styles.headerCopy}>
             <View style={styles.titleRow}>
-              <Text numberOfLines={1} style={styles.headerTitle}>EVENT CHAT</Text>
+              <Text numberOfLines={1} style={styles.headerTitle}>{t("EVENT CHAT")}</Text>
               {event ? (
                 <View
                   style={[
@@ -240,11 +242,10 @@ export default function EventChatScreen() {
               ) : null}
             </View>
             <Text style={styles.headerSubtitle}>
-              {event?.title ?? "NOXA event"} · {participantCount} participants
-            </Text>
+              {event?.title ?? "NOXA event"} · {participantCount} {t("participants")}</Text>
           </View>
           <NoxaMotionPressable
-            accessibilityLabel="Refresh chat"
+            accessibilityLabel={t("Refresh chat")}
             accessibilityRole="button"
             onPress={() => void loadMessages()}
             style={[styles.headerButton]}
@@ -256,19 +257,18 @@ export default function EventChatScreen() {
         {loading ? (
           <View style={styles.state}>
             <ActivityIndicator color={colors.primary} />
-            <Text style={styles.stateText}>Loading event chat…</Text>
+            <Text style={styles.stateText}>{t("Loading event chat…")}</Text>
           </View>
         ) : !canChat ? (
           <View style={styles.state}>
             <View style={styles.stateIcon}>
               <Ionicons name="chatbubbles-outline" size={30} color={colors.primaryHover} />
             </View>
-            <Text style={styles.stateTitle}>CHAT IS FOR PARTICIPANTS</Text>
+            <Text style={styles.stateTitle}>{t("CHAT IS FOR PARTICIPANTS")}</Text>
             <Text style={styles.stateText}>
-              RSVP to this event before joining the attendee conversation.
-            </Text>
+              {t("RSVP to this event before joining the attendee conversation.")}</Text>
             <NoxaButton
-              title="BACK TO EVENT"
+              title={t("BACK TO EVENT")}
               onPress={() => router.replace({ pathname: "/event-details", params: { id: eventId } })}
             />
           </View>
@@ -278,11 +278,11 @@ export default function EventChatScreen() {
               <View style={styles.pinnedCard}>
                 <View style={styles.pinnedRail} />
                 <View style={styles.pinnedCopy}>
-                  <Text style={styles.pinnedLabel}>PINNED · EVENT ORGANIZER</Text>
+                  <Text style={styles.pinnedLabel}>{t("PINNED · EVENT ORGANIZER")}</Text>
                   <Text numberOfLines={3} style={styles.pinnedText}>{event.description}</Text>
                 </View>
                 <NoxaMotionPressable accessibilityRole="button" style={styles.noticeClose}
-                  accessibilityLabel="Hide pinned note"
+                  accessibilityLabel={t("Hide pinned note")}
                   onPress={() => setPinnedVisible(false)}
                   hitSlop={8}
                 >
@@ -304,8 +304,8 @@ export default function EventChatScreen() {
               {messages.length === 0 ? (
                 <View style={styles.emptyChat}>
                   <Ionicons name="chatbubble-ellipses-outline" size={27} color={colors.textQuiet} />
-                  <Text style={styles.emptyTitle}>START THE CONVERSATION</Text>
-                  <Text style={styles.emptyText}>Share arrival updates and event details here.</Text>
+                  <Text style={styles.emptyTitle}>{t("START THE CONVERSATION")}</Text>
+                  <Text style={styles.emptyText}>{t("Share arrival updates and event details here.")}</Text>
                 </View>
               ) : (
                 messages.map((message) => {
@@ -349,13 +349,13 @@ export default function EventChatScreen() {
                 editable={!sending}
                 maxLength={2000}
                 multiline
-                placeholder="Message attendees…"
+                placeholder={t("Message attendees…")}
                 placeholderTextColor={colors.textQuiet}
                 selectionColor={colors.primary}
                 style={styles.input}
               />
               <NoxaMotionPressable
-                accessibilityLabel="Send message"
+                accessibilityLabel={t("Send message")}
                 accessibilityRole="button"
                 disabled={!draft.trim() || sending}
                 onPress={() => void sendMessage()}

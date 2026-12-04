@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -18,6 +19,7 @@ import {
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 export default function GroupDriveReviewScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const [drive, setDrive] = useState<GroupDriveDetails | null>(null);
@@ -57,7 +59,7 @@ export default function GroupDriveReviewScreen() {
       <Screen constrained={false} contentStyle={styles.content}>
         <GroupDriveHeader title="REVIEW" />
         <NoxaEmptyState icon="alert-circle-outline" title="Review unavailable" body={error ?? 'This Group Drive is unavailable.'} />
-        <NoxaButton fullWidth onPress={() => void load()} title="Retry" variant="secondary" />
+        <NoxaButton fullWidth onPress={() => void load()} title={t("Retry")} variant="secondary" />
       </Screen>
     );
   }
@@ -83,12 +85,12 @@ export default function GroupDriveReviewScreen() {
         </View>
       </View>
       <View style={styles.facts}>
-        <GroupDriveFact icon="radio-button-on" label="Start" value={start?.label ?? 'Start point'} />
-        <GroupDriveFact icon="flag" label="Destination" value={end?.label ?? 'Destination'} />
-        <GroupDriveFact icon="time-outline" label="Timing" value={formatDriveDate(drive.scheduledStartAt)} />
+        <GroupDriveFact icon="radio-button-on" label={t("Start")} value={start?.label ?? 'Start point'} />
+        <GroupDriveFact icon="flag" label={t("Destination")} value={end?.label ?? 'Destination'} />
+        <GroupDriveFact icon="time-outline" label={t("Timing")} value={formatDriveDate(drive.scheduledStartAt)} />
         <GroupDriveFact
           icon="people-outline"
-          label="People"
+          label={t("People")}
           value={`${acceptedPeople} joined · ${pendingInvites} pending`}
         />
       </View>

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -121,6 +122,7 @@ function CalendarEventCard({ event }: { event: CalendarEvent }) {
 }
 
 export default function CrewCalendarScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const crewId = typeof params.id === "string" ? params.id : "";
   const initializedMonthRef = useRef(false);
@@ -293,20 +295,20 @@ export default function CrewCalendarScreen() {
           <CrewModuleIconButton
             disabled={refreshing}
             icon="refresh"
-            label="Refresh crew calendar"
+            label={t("Refresh crew calendar")}
             onPress={onRefresh}
           />
         }
-        subtitle={crew?.name ?? "NOXA crew"}
-        title="CREW CALENDAR"
+        subtitle={crew?.name ?? t("NOXA crew")}
+        title={t("CREW CALENDAR")}
       />
 
       {loading ? (
         <CrewModuleState
           icon="calendar-outline"
           loading
-          message="Loading crew dates and attendance."
-          title="Loading calendar"
+          message={t("Loading crew dates and attendance.")}
+          title={t("Loading calendar")}
         />
       ) : error ? (
         <CrewModuleState
@@ -314,13 +316,13 @@ export default function CrewCalendarScreen() {
           icon="cloud-offline-outline"
           message={error}
           onAction={() => void loadCalendar()}
-          title="Calendar unavailable"
+          title={t("Calendar unavailable")}
         />
       ) : !canView ? (
         <CrewModuleState
           icon="lock-closed-outline"
-          message="Join this crew to see its private calendar."
-          title="Members only"
+          message={t("Join this crew to see its private calendar.")}
+          title={t("Members only")}
         />
       ) : (
         <ScrollView
@@ -337,7 +339,7 @@ export default function CrewCalendarScreen() {
           <View style={styles.monthCard}>
             <View style={styles.monthHeader}>
               <NoxaMotionPressable
-                accessibilityLabel="Previous month"
+                accessibilityLabel={t("Previous month")}
                 accessibilityRole="button"
                 disabled={!canGoPrevious}
                 onPress={() => onChangeMonth(-1)}
@@ -349,11 +351,11 @@ export default function CrewCalendarScreen() {
                 <Ionicons name="chevron-back" size={18} color={colors.textMuted} />
               </NoxaMotionPressable>
               <View style={styles.monthCopy}>
-                <Text style={styles.monthEyebrow}>CREW SCHEDULE</Text>
+                <Text style={styles.monthEyebrow}>{t("CREW SCHEDULE")}</Text>
                 <Text style={styles.monthTitle}>{formatMonth(visibleMonth)}</Text>
               </View>
               <NoxaMotionPressable
-                accessibilityLabel="Next month"
+                accessibilityLabel={t("Next month")}
                 accessibilityRole="button"
                 onPress={() => onChangeMonth(1)}
                 style={[styles.monthButton]}
@@ -413,7 +415,7 @@ export default function CrewCalendarScreen() {
                   ? new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" }).format(
                       new Date(`${selectedDate}T12:00:00`),
                     )
-                  : "CREW EVENTS"}
+                  : t("CREW EVENTS")}
               </Text>
             </View>
             <View style={styles.listActions}>
@@ -422,7 +424,7 @@ export default function CrewCalendarScreen() {
               </View>
               {canCreate ? (
                 <NoxaMotionPressable
-                  accessibilityLabel="Create crew event"
+                  accessibilityLabel={t("Create crew event")}
                   accessibilityRole="button"
                   onPress={() =>
                     router.push({ pathname: "/event-editor", params: { crewId } })
@@ -446,7 +448,7 @@ export default function CrewCalendarScreen() {
               <View style={styles.emptyIcon}>
                 <Ionicons name="calendar-outline" size={28} color={colors.primaryHover} />
               </View>
-              <Text style={styles.emptyTitle}>NO EVENTS HERE</Text>
+              <Text style={styles.emptyTitle}>{t("NO EVENTS HERE")}</Text>
               <Text style={styles.emptyText}>
                 {selectedDate
                   ? "Choose another day or clear the day filter."
@@ -466,7 +468,7 @@ export default function CrewCalendarScreen() {
                 style={[styles.emptyAction]}
               >
                 <Text style={styles.emptyActionText}>
-                  {selectedDate ? "SHOW MONTH" : canCreate ? "CREATE EVENT" : "NEXT MONTH"}
+                  {selectedDate ? "SHOW MONTH" : canCreate ? t("CREATE EVENT") : "NEXT MONTH"}
                 </Text>
               </NoxaMotionPressable>
             </View>

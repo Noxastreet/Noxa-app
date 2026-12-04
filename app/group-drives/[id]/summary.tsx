@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -36,6 +37,7 @@ function completionTime(value: string | null) {
 }
 
 export default function GroupDriveSummaryScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const [summary, setSummary] = useState<GroupDriveSummary | null>(null);
@@ -79,8 +81,8 @@ export default function GroupDriveSummaryScreen() {
           title="Summary unavailable"
           body={error ?? 'This completed Group Drive is unavailable.'}
         />
-        <NoxaButton fullWidth onPress={() => void load()} title="Retry" variant="secondary" />
-        <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title="Back to Group Drives" variant="ghost" />
+        <NoxaButton fullWidth onPress={() => void load()} title={t("Retry")} variant="secondary" />
+        <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title={t("Back to Group Drives")} variant="ghost" />
       </Screen>
     );
   }
@@ -119,7 +121,7 @@ export default function GroupDriveSummaryScreen() {
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>PARTICIPANTS</Text>
+          <Text style={styles.sectionTitle}>{t("PARTICIPANTS")}</Text>
           <Text style={styles.sectionCount}>{summary.participants.length}</Text>
         </View>
         {summary.participants.length ? summary.participants.map((participant) => (
@@ -143,7 +145,7 @@ export default function GroupDriveSummaryScreen() {
         )}
       </View>
 
-      <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title="Back to Group Drives" />
+      <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title={t("Back to Group Drives")} />
     </Screen>
   );
 }

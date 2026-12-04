@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -19,6 +20,7 @@ import {
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 export default function GroupDriveInvitationScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const invitationId = typeof params.id === 'string' ? params.id : '';
   const [preview, setPreview] = useState<DriveInvitationPreview | null>(null);
@@ -95,7 +97,7 @@ export default function GroupDriveInvitationScreen() {
       <Screen constrained={false} contentStyle={styles.content}>
         <GroupDriveHeader title="INVITATION" />
         <NoxaEmptyState icon="mail-unread-outline" title="Invitation unavailable" body={error ?? 'This invitation can no longer be opened.'} />
-        <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title="Back to Group Drives" variant="secondary" />
+        <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title={t("Back to Group Drives")} variant="secondary" />
       </Screen>
     );
   }
@@ -111,7 +113,7 @@ export default function GroupDriveInvitationScreen() {
       </View>
       <View style={styles.facts}>
         <GroupDriveFact icon="location-outline" label="Approximate destination" value={preview.approximateDestinationLabel} />
-        <GroupDriveFact icon="calendar-outline" label="Timing" value={formatDriveDate(preview.scheduledStartAt)} />
+        <GroupDriveFact icon="calendar-outline" label={t("Timing")} value={formatDriveDate(preview.scheduledStartAt)} />
         <GroupDriveFact icon="navigate-outline" label="Distance" value={formatDriveDistance(preview.routeDistanceMeters)} />
         <GroupDriveFact icon="time-outline" label="Estimated drive" value={formatDriveDuration(preview.routeDurationSeconds)} />
       </View>
@@ -135,7 +137,7 @@ export default function GroupDriveInvitationScreen() {
           loading={responding === 'decline'}
           disabled={responding !== null}
           onPress={confirmDecline}
-          title="Decline"
+          title={t("Decline")}
           variant="ghost"
         />
       </View>

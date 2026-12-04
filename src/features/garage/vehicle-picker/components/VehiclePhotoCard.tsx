@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +19,7 @@ type VehiclePhotoCardProps = {
 };
 
 export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUri, vehicleType }: VehiclePhotoCardProps) {
+  const { t } = useLanguage();
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const photoAvailable = Boolean(photoUri && photoUri !== failedUri);
   return (
@@ -37,7 +39,7 @@ export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUr
             exiting={pickerMotion.contentExit}
             style={styles.placeholder}>
             <VehicleTypeIcon vehicleType={vehicleType} size={46} color={colors.primaryHover} />
-            <Text style={styles.placeholderTitle}>YOUR VEHICLE</Text>
+            <Text style={styles.placeholderTitle}>{t("YOUR VEHICLE")}</Text>
             <Text style={styles.placeholderCopy}>{failedUri && failedUri === photoUri ? 'Photo unavailable. Choose another photo.' : 'A cover photo is optional.'}</Text>
           </Animated.View>
         )}
@@ -72,7 +74,7 @@ export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUr
           </Animated.View>
         ) : null}
       </View>
-      <Text style={styles.help}>JPEG, PNG, WEBP, HEIC or HEIF · up to 6 MB</Text>
+      <Text style={styles.help}>{t("JPEG, PNG, WEBP, HEIC or HEIF · up to 6 MB")}</Text>
     </Animated.View>
   );
 }

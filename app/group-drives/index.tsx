@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, router } from 'expo-router';
@@ -74,6 +75,7 @@ function DriveRow({ item }: { item: GroupDriveListItem }) {
 }
 
 export default function GroupDrivesScreen() {
+  const { t } = useLanguage();
   const [drives, setDrives] = useState<GroupDriveListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -129,7 +131,7 @@ export default function GroupDrivesScreen() {
               }
             />
             <View style={styles.hero}>
-              <Text style={styles.eyebrow}>DRIVE TOGETHER</Text>
+              <Text style={styles.eyebrow}>{t("DRIVE TOGETHER")}</Text>
               <Text style={styles.heroTitle}>A route shared with the people you choose.</Text>
               <Text style={styles.heroBody}>
                 Invite-only by default. Exact route details appear only after a driver joins.
@@ -146,7 +148,7 @@ export default function GroupDrivesScreen() {
                 <View style={styles.noticeCopy}>
                   <View style={styles.noticeTitleRow}>
                     <Ionicons name="navigate" size={18} color={colors.primaryHover} />
-                    <Text style={styles.noticeTitle}>ACTIVE DRIVE</Text>
+                    <Text style={styles.noticeTitle}>{t("ACTIVE DRIVE")}</Text>
                   </View>
                   <Text style={styles.noticeText}>
                     {activeDrive.title} is active. Resume the map without changing your participation or location-sharing choice.
@@ -189,7 +191,7 @@ export default function GroupDrivesScreen() {
           ) : error ? (
             <View style={styles.emptyWrap}>
               <NoxaEmptyState icon="cloud-offline-outline" title="Couldn’t load Group Drives" body={error} />
-              <NoxaButton fullWidth onPress={() => void load()} title="Retry" variant="secondary" />
+              <NoxaButton fullWidth onPress={() => void load()} title={t("Retry")} variant="secondary" />
             </View>
           ) : (
             <NoxaEmptyState

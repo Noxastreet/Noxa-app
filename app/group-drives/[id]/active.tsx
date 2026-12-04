@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -79,6 +80,7 @@ function connectionLabel(connection: ActiveDriveRealtimeConnection) {
 }
 
 export default function ActiveDriveScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const insets = useSafeAreaInsets();
@@ -407,7 +409,7 @@ export default function ActiveDriveScreen() {
           onPress={() => router.replace('/group-drives')}
           style={styles.stateButton}
         >
-          <Text style={styles.stateButtonText}>Back to Group Drives</Text>
+          <Text style={styles.stateButtonText}>{t("Back to Group Drives")}</Text>
         </NoxaMotionPressable>
       </View>
     );
@@ -447,7 +449,7 @@ export default function ActiveDriveScreen() {
             <Ionicons name="chevron-back" size={21} color={colors.text} />
           </NoxaMotionPressable>
           <View style={styles.titleWrap}>
-            <Text numberOfLines={1} style={styles.eyebrow}>ACTIVE DRIVE</Text>
+            <Text numberOfLines={1} style={styles.eyebrow}>{t("ACTIVE DRIVE")}</Text>
             <Text numberOfLines={1} style={styles.title}>{details.title}</Text>
           </View>
           <View style={styles.topActions}>

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { useReducedMotion } from 'react-native-reanimated';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
@@ -73,6 +74,7 @@ function safeExtension(asset: ImagePicker.ImagePickerAsset, contentType: string)
 }
 
 export default function CrewGalleryScreen() {
+  const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const params = useLocalSearchParams<{ id?: string }>();
   const crewId = typeof params.id === "string" ? params.id : "";
@@ -311,7 +313,7 @@ export default function CrewGalleryScreen() {
     <NoxaScreen padded={false}>
       <View style={styles.header}>
         <NoxaMotionPressable
-          accessibilityLabel="Go back"
+          accessibilityLabel={t("Go back")}
           accessibilityRole="button"
           onPress={() => router.back()}
           style={[styles.headerButton]}
@@ -319,13 +321,13 @@ export default function CrewGalleryScreen() {
           <Ionicons name="chevron-back" size={21} color={colors.text} />
         </NoxaMotionPressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.headerTitle}>CREW GALLERY</Text>
-          <Text numberOfLines={1} style={styles.headerSubtitle}>{crew?.name ?? "NOXA crew"}</Text>
+          <Text style={styles.headerTitle}>{t("CREW GALLERY")}</Text>
+          <Text numberOfLines={1} style={styles.headerSubtitle}>{crew?.name ?? t("NOXA crew")}</Text>
         </View>
-        <Text style={styles.photoCount}>{items.length} PHOTOS</Text>
+        <Text style={styles.photoCount}>{items.length} {t("PHOTOS")}</Text>
         {canUpload ? (
           <NoxaMotionPressable
-            accessibilityLabel="Add crew photo"
+            accessibilityLabel={t("Add crew photo")}
             accessibilityRole="button"
             onPress={() => void chooseImage()}
             style={[styles.addButton]}
@@ -338,7 +340,7 @@ export default function CrewGalleryScreen() {
       {loading ? (
         <View style={styles.state}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={styles.stateText}>Loading crew photos…</Text>
+          <Text style={styles.stateText}>{t("Loading crew photos…")}</Text>
         </View>
       ) : (
         <ScrollView
@@ -347,7 +349,7 @@ export default function CrewGalleryScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.latestBar}>
-            <Text style={styles.latestActive}>LATEST</Text>
+            <Text style={styles.latestActive}>{t("LATEST")}</Text>
             <Text style={styles.latestHint}>
               {canUpload ? "Crew member uploads" : "Join the crew to view and add photos"}
             </Text>
@@ -357,20 +359,20 @@ export default function CrewGalleryScreen() {
             <View style={styles.uploadCard}>
               <Image source={{ uri: pendingAsset.uri }} style={styles.uploadPreview} />
               <View style={styles.uploadFields}>
-                <Text style={styles.uploadTitle}>NEW CREW PHOTO</Text>
+                <Text style={styles.uploadTitle}>{t("NEW CREW PHOTO")}</Text>
                 <TextInput
                   value={caption}
                   onChangeText={setCaption}
                   editable={!uploading}
                   maxLength={500}
-                  placeholder="Add a caption…"
+                  placeholder={t("Add a caption…")}
                   placeholderTextColor={colors.textQuiet}
                   selectionColor={colors.primary}
                   style={styles.captionInput}
                 />
                 <View style={styles.uploadActions}>
                   <NoxaButton
-                    title="CANCEL"
+                    title={t("CANCEL")}
                     size="sm"
                     variant="secondary"
                     disabled={uploading}
@@ -380,7 +382,7 @@ export default function CrewGalleryScreen() {
                     }}
                   />
                   <NoxaButton
-                    title="UPLOAD"
+                    title={t("UPLOAD")}
                     size="sm"
                     loading={uploading}
                     onPress={() => void uploadImage()}
@@ -401,14 +403,14 @@ export default function CrewGalleryScreen() {
               <View style={styles.emptyIcon}>
                 <Ionicons name="images-outline" size={32} color={colors.primaryHover} />
               </View>
-              <Text style={styles.emptyTitle}>NO CREW PHOTOS YET</Text>
+              <Text style={styles.emptyTitle}>{t("NO CREW PHOTOS YET")}</Text>
               <Text style={styles.emptyText}>
                 {canUpload
                   ? "Add the first real moment from this crew."
                   : "Crew member photos will appear here after you join."}
               </Text>
               {canUpload ? (
-                <NoxaButton title="ADD A PHOTO" onPress={() => void chooseImage()} />
+                <NoxaButton title={t("ADD A PHOTO")} onPress={() => void chooseImage()} />
               ) : null}
             </View>
           ) : (
@@ -460,17 +462,17 @@ export default function CrewGalleryScreen() {
         <View style={styles.lightbox}>
           <View style={styles.lightboxHeader}>
             <NoxaMotionPressable accessibilityRole="button"
-              accessibilityLabel="Close photo"
+              accessibilityLabel={t("Close photo")}
               onPress={() => setSelectedItem(null)}
               style={styles.lightboxButton}
             >
               <Ionicons name="close" size={22} color={colors.text} />
             </NoxaMotionPressable>
-            <Text style={styles.lightboxTitle}>CREW PHOTO</Text>
+            <Text style={styles.lightboxTitle}>{t("CREW PHOTO")}</Text>
             {selectedItem
             && (selectedItem.uploader_id === currentUserId || canManage) ? (
               <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(deleting) }}
-                accessibilityLabel="Remove photo"
+                accessibilityLabel={t("Remove photo")}
                 disabled={deleting}
                 onPress={confirmDelete}
                 style={styles.lightboxButton}
@@ -507,7 +509,7 @@ export default function CrewGalleryScreen() {
                   {selectedItem.caption ? (
                     <Text style={styles.detailCaption}>{selectedItem.caption}</Text>
                   ) : (
-                    <Text style={styles.detailCaptionMuted}>No caption</Text>
+                    <Text style={styles.detailCaptionMuted}>{t("No caption")}</Text>
                   )}
                 </View>
               </View>

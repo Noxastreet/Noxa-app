@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -22,6 +23,7 @@ import { getCurrentSessionUser } from '@/src/lib/supabase';
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 export default function GroupDriveLocationSharingScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const [loading, setLoading] = useState(true);
@@ -203,7 +205,7 @@ export default function GroupDriveLocationSharingScreen() {
           title="Location sharing unavailable"
           body={error ?? 'This Group Drive is no longer active.'}
         />
-        <NoxaButton fullWidth variant="secondary" title="Back" onPress={() => router.back()} />
+        <NoxaButton fullWidth variant="secondary" title={t("Back")} onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -213,7 +215,7 @@ export default function GroupDriveLocationSharingScreen() {
       <View style={styles.headerIcon}>
         <Ionicons name="navigate" size={26} color={colors.accent} />
       </View>
-      <Text style={styles.eyebrow}>ACTIVE DRIVE</Text>
+      <Text style={styles.eyebrow}>{t("ACTIVE DRIVE")}</Text>
       <Text style={styles.title}>Group Drive location sharing</Text>
       <Text style={styles.body}>
         NOXA shares your precise location only with participants of this active Group Drive.

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, router, useLocalSearchParams } from 'expo-router';
@@ -101,6 +102,7 @@ function ParticipantRow({
 }
 
 function InvitationRow({ invitation, onCancel }: { invitation: DriveInvitation; onCancel?: () => void }) {
+  const { t } = useLanguage();
   const name = invitation.profile?.displayName ?? 'Invited driver';
   return (
     <View style={styles.personRow}>
@@ -115,7 +117,7 @@ function InvitationRow({ invitation, onCancel }: { invitation: DriveInvitation; 
       </View>
       {onCancel ? (
         <NoxaMotionPressable accessibilityRole="button" style={styles.invitationCancel} accessibilityLabel={`Cancel invitation for ${name}`} onPress={onCancel} hitSlop={8}>
-          <Text style={styles.cancelInvite}>Cancel</Text>
+          <Text style={styles.cancelInvite}>{t("Cancel")}</Text>
         </NoxaMotionPressable>
       ) : null}
     </View>
@@ -123,6 +125,7 @@ function InvitationRow({ invitation, onCancel }: { invitation: DriveInvitation; 
 }
 
 export default function GroupDriveViewScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const [drive, setDrive] = useState<GroupDriveDetails | null>(null);
@@ -409,8 +412,8 @@ export default function GroupDriveViewScreen() {
   if (loading) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="GROUP DRIVE" />
-        <NoxaLoadingState label="Loading Group Drive…" />
+        <GroupDriveHeader title={t("GROUP DRIVE")} />
+        <NoxaLoadingState label={t("Loading Group Drive…")} />
       </Screen>
     );
   }
@@ -418,9 +421,9 @@ export default function GroupDriveViewScreen() {
   if (!drive) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="GROUP DRIVE" />
-        <NoxaEmptyState icon="alert-circle-outline" title="Drive unavailable" body={error ?? 'You no longer have access to this Group Drive.'} />
-        <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title="Back to Group Drives" variant="secondary" />
+        <GroupDriveHeader title={t("GROUP DRIVE")} />
+        <NoxaEmptyState icon="alert-circle-outline" title={t("Drive unavailable")} body={error ?? 'You no longer have access to this Group Drive.'} />
+        <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title={t("Back to Group Drives")} variant="secondary" />
       </Screen>
     );
   }
@@ -490,7 +493,7 @@ export default function GroupDriveViewScreen() {
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
       <GroupDriveHeader
-        title={preActive ? 'GROUP DRIVE LOBBY' : 'GROUP DRIVE'}
+        title={preActive ? 'GROUP DRIVE LOBBY' : t("GROUP DRIVE")}
         subtitle={isHost ? 'You are the host' : 'Private participant view'}
       />
       <View style={styles.hero}>
@@ -503,7 +506,7 @@ export default function GroupDriveViewScreen() {
       {preActive ? (
         <View style={styles.lobbyLine}>
           <View>
-            <Text style={styles.lobbyLabel}>LOBBY</Text>
+            <Text style={styles.lobbyLabel}>{t("LOBBY")}</Text>
             <Text style={styles.lobbyValue}>
               {acceptedParticipants.length === 0
                 ? 'Waiting for drivers'
@@ -521,7 +524,7 @@ export default function GroupDriveViewScreen() {
               <Ionicons name="location" size={18} color={colors.primaryHover} />
             </View>
             <View style={styles.meetingCopy}>
-              <Text style={styles.meetingEyebrow}>MEET AT A</Text>
+              <Text style={styles.meetingEyebrow}>{t("MEET AT A")}</Text>
               <Text numberOfLines={1} style={styles.meetingTitle}>
                 {stopLabel(start, 'Start point')}
               </Text>
@@ -529,37 +532,36 @@ export default function GroupDriveViewScreen() {
           </View>
           <View style={styles.meetingStatus}>
             {approach.status === 'loading' ? (
-              <Text style={styles.meetingMeta}>Calculating your route to A…</Text>
+              <Text style={styles.meetingMeta}>{t("Calculating your route to A…")}</Text>
             ) : approach.status === 'ready' ? (
               <Text style={styles.meetingMeta}>
                 {formatDriveDistance(approach.distanceMeters)} away · {formatDriveDuration(approach.durationSeconds)}
               </Text>
             ) : approach.status === 'at_meeting' ? (
-              <Text style={styles.meetingReady}>You are at A · mark yourself ready</Text>
+              <Text style={styles.meetingReady}>{t("You are at A · mark yourself ready")}</Text>
             ) : approach.status === 'error' ? (
               <Text style={styles.meetingMeta}>{approach.message}</Text>
             ) : (
               <Text style={styles.meetingMeta}>
-                See your distance to A without sharing your position with the Group Drive.
-              </Text>
+                {t("See your distance to A without sharing your position with the Group Drive.")}</Text>
             )}
           </View>
           <View style={styles.meetingActions}>
             <NoxaButton
               fullWidth
               onPress={() => void openNavigationToMeeting()}
-              title="Navigate to A"
+              title={t("Navigate to A")}
             />
             {(approach.status === 'unavailable' || approach.status === 'error' || approach.status === 'idle') ? (
               <NoxaButton
                 fullWidth
                 onPress={() => void refreshApproachToMeeting(true)}
-                title="Show my distance"
+                title={t("Show my distance")}
                 variant="secondary"
               />
             ) : null}
           </View>
-          <Text style={styles.meetingPrivacy}>Your position is used only to calculate your route to A. It is not shared with Group Drive participants. Ready does not start live sharing.</Text>
+          <Text style={styles.meetingPrivacy}>{t("Your position is used only to calculate your route to A. It is not shared with Group Drive participants. Ready does not start live sharing.")}</Text>
         </View>
       ) : null}
 
@@ -567,10 +569,9 @@ export default function GroupDriveViewScreen() {
         <View style={styles.phaseNotice}>
           <Ionicons name="navigate-outline" size={20} color={colors.primaryHover} />
           <View style={styles.activeNoticeCopy}>
-            <Text style={styles.activeNoticeTitle}>ACTIVE DRIVE</Text>
+            <Text style={styles.activeNoticeTitle}>{t("ACTIVE DRIVE")}</Text>
             <Text style={styles.phaseNoticeText}>
-              Open the live route. If this drive still needs location consent on this device, NOXA asks once over the map instead of sending you to another screen.
-            </Text>
+              {t("Open the live route. If this drive still needs location consent on this device, NOXA asks once over the map instead of sending you to another screen.")}</Text>
           </View>
         </View>
       ) : null}
@@ -579,7 +580,7 @@ export default function GroupDriveViewScreen() {
         <View style={styles.actions}>
           <NoxaButton
             fullWidth
-            title="Open Active Drive"
+            title={t("Open Active Drive")}
             onPress={() => router.push({ pathname: '/group-drives/[id]/active', params: { id: drive.id } })}
           />
         </View>
@@ -588,22 +589,22 @@ export default function GroupDriveViewScreen() {
       <View style={styles.routeSummary}>
         <View>
           <Text style={styles.metric}>{formatDriveDistance(drive.routeDistanceMeters)}</Text>
-          <Text style={styles.metricLabel}>DISTANCE</Text>
+          <Text style={styles.metricLabel}>{t("DISTANCE")}</Text>
         </View>
         <View>
           <Text style={styles.metric}>{formatDriveDuration(drive.routeDurationSeconds)}</Text>
-          <Text style={styles.metricLabel}>ESTIMATED</Text>
+          <Text style={styles.metricLabel}>{t("ESTIMATED")}</Text>
         </View>
       </View>
       <View style={styles.facts}>
-        <GroupDriveFact icon="radio-button-on" label="Start" value={stopLabel(start, 'Route not set')} />
-        <GroupDriveFact icon="flag" label="Destination" value={stopLabel(end, 'Route not set')} />
-        <GroupDriveFact icon="time-outline" label="Timing" value={formatDriveDate(drive.scheduledStartAt)} />
+        <GroupDriveFact icon="radio-button-on" label={t("Start")} value={stopLabel(start, 'Route not set')} />
+        <GroupDriveFact icon="flag" label={t("Destination")} value={stopLabel(end, 'Route not set')} />
+        <GroupDriveFact icon="time-outline" label={t("Timing")} value={formatDriveDate(drive.scheduledStartAt)} />
       </View>
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>PARTICIPANTS</Text>
+          <Text style={styles.sectionTitle}>{t("PARTICIPANTS")}</Text>
           <Text style={styles.sectionCount}>{drive.participants.length}</Text>
         </View>
         {drive.participants.map((participant) => (
@@ -614,7 +615,7 @@ export default function GroupDriveViewScreen() {
       {isHost && pendingInvitations.length ? (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>PENDING INVITATIONS</Text>
+            <Text style={styles.sectionTitle}>{t("PENDING INVITATIONS")}</Text>
             <Text style={styles.sectionCount}>{pendingInvitations.length}</Text>
           </View>
           {pendingInvitations.map((invitation) => (
@@ -638,7 +639,7 @@ export default function GroupDriveViewScreen() {
             title={isReady ? 'Ready at A · tap to undo' : "I'm at A · Ready"}
             variant={isReady ? 'secondary' : 'primary'}
           />
-          <Text style={styles.actionHint}>Ready coordinates the Lobby only. It never starts location sharing. Use it once you are prepared to leave point A.</Text>
+          <Text style={styles.actionHint}>{t("Ready coordinates the Lobby only. It never starts location sharing. Use it once you are prepared to leave point A.")}</Text>
         </View>
       ) : null}
 
@@ -649,7 +650,7 @@ export default function GroupDriveViewScreen() {
               fullWidth
               loading={working}
               onPress={confirmStart}
-              title="Start Drive"
+              title={t("Start Drive")}
             />
           ) : setupComplete && waitingCount > 0 ? (
             <NoxaButton
@@ -661,13 +662,13 @@ export default function GroupDriveViewScreen() {
             <NoxaButton
               fullWidth
               onPress={() => router.push({ pathname: '/group-drives/route', params: { id: drive.id } })}
-              title="Continue setup"
+              title={t("Continue setup")}
             />
           )}
           <NoxaButton
             fullWidth
             onPress={openEditMenu}
-            title="Edit drive"
+            title={t("Edit drive")}
             variant="secondary"
           />
         </View>
@@ -675,13 +676,13 @@ export default function GroupDriveViewScreen() {
 
       {canLeave ? (
         <View style={styles.dangerZone}>
-          <NoxaButton fullWidth loading={working} onPress={confirmLeave} title="Leave Drive" variant="danger" />
+          <NoxaButton fullWidth loading={working} onPress={confirmLeave} title={t("Leave Drive")} variant="danger" />
         </View>
       ) : null}
       {canEdit ? (
         <View style={styles.dangerZone}>
-          <Text style={styles.dangerLabel}>HOST CONTROL</Text>
-          <NoxaButton fullWidth loading={working} onPress={confirmCancel} title="Cancel Group Drive" variant="danger" />
+          <Text style={styles.dangerLabel}>{t("HOST CONTROL")}</Text>
+          <NoxaButton fullWidth loading={working} onPress={confirmCancel} title={t("Cancel Group Drive")} variant="danger" />
         </View>
       ) : null}
     </Screen>

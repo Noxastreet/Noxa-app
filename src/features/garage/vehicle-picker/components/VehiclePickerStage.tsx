@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
@@ -25,6 +26,7 @@ export function VehiclePickerStage({
   subtitle,
   title,
 }: VehiclePickerStageProps) {
+  const { t } = useLanguage();
   return (
     <Animated.View
       collapsable={false}
@@ -35,7 +37,7 @@ export function VehiclePickerStage({
       <View style={styles.headerRow}>
         {onBack ? (
           <NoxaMotionPressable
-            accessibilityLabel="Go back"
+            accessibilityLabel={t("Go back")}
             accessibilityRole="button"
             onPress={onBack}
             style={[styles.backButton]}>

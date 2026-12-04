@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -51,10 +52,11 @@ function getInitials(displayName: string) {
 }
 
 function Header() {
+  const { t } = useLanguage();
   return (
     <View style={styles.header}>
       <NoxaMotionPressable
-        accessibilityLabel="Go back"
+        accessibilityLabel={t("Go back")}
         accessibilityRole="button"
         onPress={() => router.back()}
         style={[styles.backButton]}
@@ -62,7 +64,7 @@ function Header() {
         <Ionicons name="chevron-back" size={22} color={colors.text} />
       </NoxaMotionPressable>
       <View style={styles.headerCopy}>
-        <Text style={styles.headerTitle}>SOCIAL</Text>
+        <Text style={styles.headerTitle}>{t("SOCIAL")}</Text>
         <Text style={styles.headerSubtitle}>Followers &amp; Following</Text>
       </View>
       <View style={styles.headerSpacer} />
@@ -117,6 +119,7 @@ function StateCard({
   message: string;
   onRetry?: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.stateCard}>
       <Text style={styles.stateTitle}>{title}</Text>
@@ -129,7 +132,7 @@ function StateCard({
             styles.retryButton,
           ]}
         >
-          <Text style={styles.retryText}>Retry</Text>
+          <Text style={styles.retryText}>{t("Retry")}</Text>
         </NoxaMotionPressable>
       ) : null}
     </View>
@@ -137,6 +140,7 @@ function StateCard({
 }
 
 function SocialRow({ profile }: { profile: SocialProfile }) {
+  const { t } = useLanguage();
   const displayName = profile.display_name?.trim() || "NOXA Driver";
   const username = profile.username ? `@${profile.username}` : "@noxa.driver";
 
@@ -167,7 +171,7 @@ function SocialRow({ profile }: { profile: SocialProfile }) {
           {displayName}
         </Text>
         <Text style={styles.username}>{username}</Text>
-        <Text style={styles.city}>{profile.city || "NOXA community"}</Text>
+        <Text style={styles.city}>{profile.city || t("NOXA community")}</Text>
       </View>
       <View style={styles.viewPill}>
         <Text style={styles.viewPillText}>VIEW</Text>

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
@@ -152,6 +153,7 @@ function PollCard({
   poll: CrewPoll;
   working: boolean;
 }) {
+  const { t } = useLanguage();
   const closed = isPollClosed(poll);
   const totalVotes = poll.options.reduce((sum, option) => sum + option.voteCount, 0);
   const hasVoted = poll.options.some((option) => option.selected);
@@ -161,19 +163,19 @@ function PollCard({
         <View style={[styles.statusBadge, closed && styles.statusBadgeClosed]}>
           <View style={[styles.statusDot, closed && styles.statusDotClosed]} />
           <Text style={[styles.statusText, closed && styles.statusTextClosed]}>
-            {closed ? "CLOSED" : "OPEN"}
+            {closed ? "CLOSED" : t("OPEN")}
           </Text>
         </View>
         {canManage && !closed ? (
           <NoxaMotionPressable
-            accessibilityLabel="Close poll"
+            accessibilityLabel={t("Close poll")}
             accessibilityRole="button"
             disabled={working}
             onPress={onClose}
             style={[styles.closeButton]}
           >
             <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
-            <Text style={styles.closeText}>CLOSE</Text>
+            <Text style={styles.closeText}>{t("CLOSE")}</Text>
           </NoxaMotionPressable>
         ) : null}
       </View>
@@ -225,6 +227,7 @@ function PollComposer({
   onCancel: () => void;
   onCreate: (question: string, options: string[], hours: number | null) => void;
 }) {
+  const { t } = useLanguage();
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
   const [duration, setDuration] = useState<number | null>(72);
@@ -239,11 +242,11 @@ function PollComposer({
     <View style={styles.composer}>
       <View style={styles.composerHeading}>
         <View>
-          <Text style={styles.composerEyebrow}>MANAGER TOOL</Text>
-          <Text style={styles.composerTitle}>NEW CREW POLL</Text>
+          <Text style={styles.composerEyebrow}>{t("MANAGER TOOL")}</Text>
+          <Text style={styles.composerTitle}>{t("NEW CREW POLL")}</Text>
         </View>
         <NoxaMotionPressable
-          accessibilityLabel="Close poll composer"
+          accessibilityLabel={t("Close poll composer")}
           accessibilityRole="button"
           onPress={onCancel}
           style={[styles.dismissButton]}
@@ -252,12 +255,12 @@ function PollComposer({
         </NoxaMotionPressable>
       </View>
 
-      <Text style={styles.fieldLabel}>QUESTION</Text>
+      <Text style={styles.fieldLabel}>{t("QUESTION")}</Text>
       <TextInput
         maxLength={180}
         multiline
         onChangeText={setQuestion}
-        placeholder="What should the crew decide?"
+        placeholder={t("What should the crew decide?")}
         placeholderTextColor={colors.textQuiet}
         selectionColor={colors.primary}
         style={[styles.field, styles.questionField]}
@@ -265,7 +268,7 @@ function PollComposer({
       />
       <Text style={styles.counter}>{question.trim().length} / 180</Text>
 
-      <Text style={styles.fieldLabel}>OPTIONS</Text>
+      <Text style={styles.fieldLabel}>{t("OPTIONS")}</Text>
       <View style={styles.optionFields}>
         {options.map((option, index) => (
           <View key={index} style={styles.optionFieldRow}>
@@ -307,11 +310,11 @@ function PollComposer({
           style={[styles.addOption]}
         >
           <Ionicons name="add" size={16} color={colors.primaryHover} />
-          <Text style={styles.addOptionText}>ADD OPTION</Text>
+          <Text style={styles.addOptionText}>{t("ADD OPTION")}</Text>
         </NoxaMotionPressable>
       ) : null}
 
-      <Text style={styles.fieldLabel}>VOTING WINDOW</Text>
+      <Text style={styles.fieldLabel}>{t("VOTING WINDOW")}</Text>
       <View style={styles.durationRow}>
         {durationOptions.map((item) => {
           const active = duration === item.hours;
@@ -338,7 +341,7 @@ function PollComposer({
           disabled={creating}
           onPress={onCancel}
           size="md"
-          title="Cancel"
+          title={t("Cancel")}
           variant="secondary"
         />
         <View style={styles.createPollButton}>
@@ -347,7 +350,7 @@ function PollComposer({
             fullWidth
             onPress={() => onCreate(question.trim(), validOptions, duration)}
             size="md"
-            title={creating ? "Creating…" : "Create Poll"}
+            title={creating ? "Creating…" : t("Create Poll")}
           />
         </View>
       </View>
@@ -356,6 +359,7 @@ function PollComposer({
 }
 
 export default function CrewPollsScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const crewId = typeof params.id === "string" ? params.id : "";
   const [crew, setCrew] = useState<CrewRow | null>(null);
@@ -604,28 +608,28 @@ export default function CrewPollsScreen() {
               <CrewModuleIconButton
                 disabled={refreshing}
                 icon="refresh"
-                label="Refresh crew polls"
+                label={t("Refresh crew polls")}
                 onPress={onRefresh}
               />
               {canManage ? (
                 <CrewModuleIconButton
                   icon={showComposer ? "close" : "add"}
-                  label={showComposer ? "Close poll composer" : "Create crew poll"}
+                  label={showComposer ? t("Close poll composer") : "Create crew poll"}
                   onPress={() => setShowComposer((current) => !current)}
                 />
               ) : null}
             </View>
           }
-          subtitle={crew?.name ?? "NOXA crew"}
-          title="CREW POLLS"
+          subtitle={crew?.name ?? t("NOXA crew")}
+          title={t("CREW POLLS")}
         />
 
         {loading ? (
           <CrewModuleState
             icon="stats-chart-outline"
             loading
-            message="Loading private crew decisions."
-            title="Loading polls"
+            message={t("Loading private crew decisions.")}
+            title={t("Loading polls")}
           />
         ) : error ? (
           <CrewModuleState
@@ -633,13 +637,13 @@ export default function CrewPollsScreen() {
             icon="cloud-offline-outline"
             message={error}
             onAction={() => void loadPolls()}
-            title="Polls unavailable"
+            title={t("Polls unavailable")}
           />
         ) : !canView ? (
           <CrewModuleState
             icon="lock-closed-outline"
-            message="Join this crew to view and vote in its polls."
-            title="Members only"
+            message={t("Join this crew to view and vote in its polls.")}
+            title={t("Members only")}
           />
         ) : (
           <ScrollView
@@ -669,7 +673,7 @@ export default function CrewPollsScreen() {
                 <Ionicons name="alert-circle-outline" size={17} color={colors.warning} />
                 <Text style={styles.errorText}>{actionError}</Text>
                 <NoxaMotionPressable
-                  accessibilityLabel="Dismiss error"
+                  accessibilityLabel={t("Dismiss error")}
                   accessibilityRole="button"
                   onPress={() => setActionError(null)}
                 >
@@ -680,15 +684,14 @@ export default function CrewPollsScreen() {
 
             <View style={styles.introRow}>
               <View style={styles.introCopy}>
-                <Text style={styles.introEyebrow}>CREW DECISIONS</Text>
-                <Text style={styles.introTitle}>VOTE TOGETHER</Text>
+                <Text style={styles.introEyebrow}>{t("CREW DECISIONS")}</Text>
+                <Text style={styles.introTitle}>{t("VOTE TOGETHER")}</Text>
                 <Text style={styles.introText}>
-                  Results show totals only. Individual voter identities stay private.
-                </Text>
+                  {t("Results show totals only. Individual voter identities stay private.")}</Text>
               </View>
               <View style={styles.totalBadge}>
                 <Text style={styles.totalValue}>{polls.length}</Text>
-                <Text style={styles.totalLabel}>POLLS</Text>
+                <Text style={styles.totalLabel}>{t("POLLS")}</Text>
               </View>
             </View>
 
@@ -735,16 +738,16 @@ export default function CrewPollsScreen() {
                 <View style={styles.emptyIcon}>
                   <Ionicons name="stats-chart-outline" size={28} color={colors.primaryHover} />
                 </View>
-                <Text style={styles.emptyTitle}>NO {filter === "all" ? "" : `${filter.toUpperCase()} `}POLLS</Text>
+                <Text style={styles.emptyTitle}>{t("NO")}{filter === "all" ? "" : `${filter.toUpperCase()} `}{t("POLLS")}</Text>
                 <Text style={styles.emptyText}>
                   {canManage && filter === "all"
                     ? "Start a private poll when the crew needs to make a decision."
                     : "There is nothing in this view yet."}
                 </Text>
                 {canManage && filter === "all" ? (
-                  <NoxaButton onPress={() => setShowComposer(true)} size="md" title="Create Poll" />
+                  <NoxaButton onPress={() => setShowComposer(true)} size="md" title={t("Create Poll")} />
                 ) : filter !== "all" ? (
-                  <NoxaButton onPress={() => setFilter("all")} size="md" title="Show All" variant="secondary" />
+                  <NoxaButton onPress={() => setFilter("all")} size="md" title={t("Show All")} variant="secondary" />
                 ) : null}
               </View>
             )}

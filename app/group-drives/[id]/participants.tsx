@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -29,6 +30,7 @@ function participantName(participant: DriveParticipant) {
 }
 
 export default function ActiveDriveParticipantsScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const [drive, setDrive] = useState<GroupDriveDetails | null>(null);
@@ -113,7 +115,7 @@ export default function ActiveDriveParticipantsScreen() {
   if (loading) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="PARTICIPANTS" />
+        <GroupDriveHeader title={t("PARTICIPANTS")} />
         <NoxaLoadingState label="Loading participants…" />
       </Screen>
     );
@@ -122,7 +124,7 @@ export default function ActiveDriveParticipantsScreen() {
   if (!drive) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="PARTICIPANTS" />
+        <GroupDriveHeader title={t("PARTICIPANTS")} />
         <NoxaEmptyState
           icon="people-outline"
           title="Participants unavailable"
@@ -135,7 +137,7 @@ export default function ActiveDriveParticipantsScreen() {
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
       <GroupDriveHeader
-        title="PARTICIPANTS"
+        title={t("PARTICIPANTS")}
         subtitle={`${participants.length} active ${participants.length === 1 ? 'participant' : 'participants'}`}
       />
 
@@ -195,7 +197,7 @@ export default function ActiveDriveParticipantsScreen() {
                       removingUserId && !isRemoving && styles.disabled,
                     ]}
                   >
-                    <Text style={styles.removeText}>{isRemoving ? 'Removing…' : 'Remove'}</Text>
+                    <Text style={styles.removeText}>{isRemoving ? 'Removing…' : t("Remove")}</Text>
                   </NoxaMotionPressable>
                 ) : null}
               </View>

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -34,6 +35,7 @@ function SelectMark({ selected, disabled }: { selected: boolean; disabled?: bool
 }
 
 function FriendRow({ friend, selected, onPress }: { friend: DriveInviteFriend; selected: boolean; onPress: () => void }) {
+  const { t } = useLanguage();
   return (
     <NoxaMotionPressable
       accessibilityLabel={`${friend.displayName}, ${friend.unavailable ? 'already invited' : selected ? 'selected' : 'not selected'}`}
@@ -45,7 +47,7 @@ function FriendRow({ friend, selected, onPress }: { friend: DriveInviteFriend; s
       <NoxaAvatar initials={initials(friend.displayName)} size={44} />
       <View style={styles.optionCopy}>
         <Text numberOfLines={1} style={styles.optionTitle}>{friend.displayName}</Text>
-        <Text style={styles.optionCaption}>{friend.unavailable ? 'Already part of this drive' : 'Mutual friend'}</Text>
+        <Text style={styles.optionCaption}>{friend.unavailable ? 'Already part of this drive' : t("Mutual friend")}</Text>
       </View>
       <SelectMark selected={selected || friend.unavailable} disabled={friend.unavailable} />
     </NoxaMotionPressable>
@@ -73,6 +75,7 @@ function CrewRow({ crew, selected, onPress }: { crew: DriveInviteCrew; selected:
 }
 
 export default function GroupDriveParticipantsScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const editMode = params.mode === 'edit';
@@ -185,7 +188,7 @@ export default function GroupDriveParticipantsScreen() {
             )) : <Text style={styles.emptyCopy}>No matching mutual friends.</Text>}
           </View>
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>YOUR CREWS</Text>
+            <Text style={styles.sectionLabel}>{t("YOUR CREWS")}</Text>
             {crews.length ? crews.map((crew) => (
               <CrewRow
                 crew={crew}

@@ -94,7 +94,7 @@ export default function ForgotPasswordScreen() {
       subtitle={
         sentTo
           ? t("If a NOXA account exists for {email}, a reset link will arrive there. Check spam if you do not see it.", { email: sentTo })
-          : "Enter the email address linked to your NOXA account. We'll request a reset link."
+          : t("Enter the email address linked to your NOXA account. We'll request a reset link.")
       }
       title={sentTo ? t("Check your inbox.") : t("Reset password.")}>
       {sentTo ? (

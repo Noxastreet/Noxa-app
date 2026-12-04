@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
@@ -69,6 +70,7 @@ function CountryRow({
 type ListRow = { key: string; kind: 'label'; label: string } | { key: string; kind: 'country'; country: Country };
 
 export function CountryPicker({ onClose, onSelect, selectedCode, visible }: CountryPickerProps) {
+  const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState('');
 
@@ -137,7 +139,7 @@ export function CountryPicker({ onClose, onSelect, selectedCode, visible }: Coun
             <Ionicons color={colors.text} name="close" size={22} />
           </NoxaMotionPressable>
           <View style={styles.headerCopy}>
-            <Text style={styles.title}>Country</Text>
+            <Text style={styles.title}>{t("Country")}</Text>
             <Text style={styles.subtitle}>Search or pick from popular countries.</Text>
           </View>
         </View>
@@ -155,7 +157,7 @@ export function CountryPicker({ onClose, onSelect, selectedCode, visible }: Coun
             value={query}
           />
           {query ? (
-            <NoxaMotionPressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => setQuery('')}>
+            <NoxaMotionPressable accessibilityLabel={t("Clear search")} accessibilityRole="button" onPress={() => setQuery('')}>
               <Ionicons color={colors.textQuiet} name="close-circle" size={18} />
             </NoxaMotionPressable>
           ) : null}

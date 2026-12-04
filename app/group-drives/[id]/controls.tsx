@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -16,6 +17,7 @@ import {
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 export default function ActiveDriveControlsScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const [drive, setDrive] = useState<GroupDriveDetails | null>(null);
@@ -116,7 +118,7 @@ export default function ActiveDriveControlsScreen() {
   if (loading) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="ACTIVE DRIVE" />
+        <GroupDriveHeader title={t("ACTIVE DRIVE")} />
         <NoxaLoadingState label="Loading drive controls…" />
       </Screen>
     );
@@ -125,14 +127,14 @@ export default function ActiveDriveControlsScreen() {
   if (!drive) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="ACTIVE DRIVE" />
+        <GroupDriveHeader title={t("ACTIVE DRIVE")} />
         <NoxaEmptyState
           icon="alert-circle-outline"
           title="Controls unavailable"
           body={error ?? 'This Active Drive is unavailable.'}
         />
-        <NoxaButton fullWidth onPress={() => void load()} title="Retry" variant="secondary" />
-        <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title="Back to Group Drives" variant="ghost" />
+        <NoxaButton fullWidth onPress={() => void load()} title={t("Retry")} variant="secondary" />
+        <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title={t("Back to Group Drives")} variant="ghost" />
       </Screen>
     );
   }
@@ -144,14 +146,14 @@ export default function ActiveDriveControlsScreen() {
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
       <GroupDriveHeader
-        title="ACTIVE DRIVE"
+        title={t("ACTIVE DRIVE")}
         subtitle={isHost ? 'Host controls' : 'Your drive controls'}
       />
 
       <View style={styles.hero}>
         <View style={styles.livePill}>
           <View style={styles.liveDot} />
-          <Text style={styles.liveText}>LIVE</Text>
+          <Text style={styles.liveText}>{t("LIVE")}</Text>
         </View>
         <Text style={styles.title}>{drive.title}</Text>
         <Text style={styles.body}>
@@ -162,7 +164,7 @@ export default function ActiveDriveControlsScreen() {
       <View style={styles.actions}>
         <NoxaButton
           fullWidth
-          title="Open Active Drive"
+          title={t("Open Active Drive")}
           onPress={() => router.push({ pathname: '/group-drives/[id]/active', params: { id: drive.id } })}
         />
         <NoxaButton
@@ -186,7 +188,7 @@ export default function ActiveDriveControlsScreen() {
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
 
       <View style={styles.dangerZone}>
-        <Text style={styles.dangerLabel}>{isHost ? 'HOST CONTROL' : 'LEAVE DRIVE'}</Text>
+        <Text style={styles.dangerLabel}>{isHost ? t("HOST CONTROL") : 'LEAVE DRIVE'}</Text>
         {isHost ? (
           <NoxaButton fullWidth loading={working} onPress={confirmEnd} title="End Group Drive" variant="danger" />
         ) : canLeave ? (
