@@ -283,7 +283,7 @@ function SignUpForm({
       />
 
       <Text style={styles.agreement}>
-        {t("By creating an account, you confirm you are at least 16 and agree to the NOXA")}{' '}
+        {t("By creating an account, you confirm you are at least 18 and agree to the NOXA")}{' '}
         <Text
           accessibilityRole="link"
           onPress={() => router.push('/terms-of-service')}
