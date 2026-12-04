@@ -27,10 +27,10 @@ const targeted = new Set([
 ]);
 let changed=0,converted=0,hookCount=0;
 for(const file of files){
-  if(!targeted.has(file))continue;
+  // Apply reviewed display strings to every supported component, not only prior screens.
   const original=fs.readFileSync(file,'utf8');
   let source=original;
-  if(file==='app/(tabs)/index.tsx'){
+  if(file==='app/(tabs)/index.tsx' && !source.includes('formatArrivalTime(seconds, locale)')){
     source=source.replace(/(function DrivingTripMetrics\([\s\S]*?\n\}\) \{\n)/,'$1  const { t, locale } = useLanguage();\n');
     source=source.replace(/formatArrivalTime\(seconds\)/g,'formatArrivalTime(seconds, locale)');
   }
