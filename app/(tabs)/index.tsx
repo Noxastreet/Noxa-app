@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from "@expo/vector-icons";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Image } from "expo-image";
@@ -459,6 +460,7 @@ function EventCard({
   onClose: () => void;
   onRoute: () => void;
 }) {
+  const { t } = useLanguage();
   const canRoute = hasValidCoordinates(event);
   return (
     <Animated.View
@@ -471,7 +473,7 @@ function EventCard({
         style={styles.eventCard}>
       <View style={styles.eventCardHeader}>
         <View style={styles.eventCardCopy}>
-          <Text style={styles.cardKicker}>{getEventLifecycle(event) === "live" ? "Live event" : "Upcoming event"}</Text>
+          <Text style={styles.cardKicker}>{getEventLifecycle(event) === "live" ? t("Live event") : t("Upcoming event")}</Text>
           <Text style={styles.cardTitle} numberOfLines={2}>
             {event.title}
           </Text>
@@ -479,7 +481,7 @@ function EventCard({
             {formatEventTime(event.starts_at)}
           </Text>
           <Text style={styles.cardLocation} numberOfLines={1}>
-            {event.location_name ?? "Exact location selected"}
+            {event.location_name ?? t("Exact location selected")}
           </Text>
         </View>
         <View style={styles.eventCardHeaderActions}>
@@ -487,7 +489,7 @@ function EventCard({
             <Ionicons name="calendar-outline" size={18} color={colors.text} />
           </View>
           <NoxaIconButton
-            accessibilityLabel="Close event preview"
+            accessibilityLabel={t("Close event preview")}
             icon="close"
             iconSize={18}
             onPress={onClose}
@@ -506,17 +508,17 @@ function EventCard({
           }
           size="md"
           style={styles.eventDetailsButton}
-          title="View details"
+          title={t("View details")}
           variant="ghost"
         />
         <NoxaButton
-          accessibilityLabel="Route to event"
+          accessibilityLabel={t("Route to event")}
           disabled={!canRoute}
           leadingIcon={<Ionicons name="navigate" size={15} color={colors.text} />}
           onPress={onRoute}
           size="md"
           style={styles.eventPrimaryButton}
-          title="Route"
+          title={t("Route")}
         />
       </View>
       </NoxaSurface>
@@ -553,6 +555,7 @@ function RouteCard({
   onRetry: () => void;
   onAddDriver: () => void;
 }) {
+  const { t } = useLanguage();
   const loading = status === "loading";
   return (
     <Animated.View
@@ -565,13 +568,13 @@ function RouteCard({
         style={styles.routeCard}>
       <View style={styles.routeHeader}>
         <View style={styles.routeTitleWrap}>
-          <Text style={styles.cardKicker}>NOXA route</Text>
+          <Text style={styles.cardKicker}>{t("NOXA route")}</Text>
           <Text style={styles.routeTitle} numberOfLines={1}>
             {event.title}
           </Text>
         </View>
         <NoxaIconButton
-          accessibilityLabel="Exit route mode"
+          accessibilityLabel={t("Exit route mode")}
           icon="close"
           iconSize={18}
           onPress={onClose}
@@ -586,7 +589,7 @@ function RouteCard({
             key="route-loading"
             style={styles.routeStatusRow}>
             <ActivityIndicator color={colors.primary} size="small" />
-            <Text style={styles.routeStatusTextInline}>Building road route…</Text>
+            <Text style={styles.routeStatusTextInline}>{t("Building road route…")}</Text>
           </Animated.View>
         ) : route ? (
           <Animated.View
@@ -604,7 +607,7 @@ function RouteCard({
         ) : (
           <Animated.View entering={ROUTE_STATE_ENTER} key="route-error">
             <Text style={styles.routeStatusText}>
-              {message ?? "Route unavailable. Keep exploring the NOXA map."}
+              {t(message ?? "Route unavailable. Keep exploring the NOXA map.")}
             </Text>
           </Animated.View>
         )}
@@ -612,7 +615,7 @@ function RouteCard({
       {route && canFollow ? (
         <NoxaButton
           accessibilityLabel={
-            following ? "Stop following current location" : "Follow route"
+            following ? t("Stop following current location") : t("Follow route")
           }
           leadingIcon={
             <Ionicons
@@ -624,18 +627,18 @@ function RouteCard({
           onPress={onFollowToggle}
           size="md"
           style={styles.routeFollowButton}
-          title={following ? "Following" : "Follow"}
+          title={following ? t("Following") : t("Follow")}
           variant={following ? "primary" : "secondary"}
         />
       ) : null}
       {route ? (
         <NoxaButton
-          accessibilityLabel="Add a driver to this event route"
+          accessibilityLabel={t("Add a driver to this event route")}
           leadingIcon={<Ionicons name="people-outline" size={16} color={colors.text} />}
           onPress={onAddDriver}
           size="md"
           style={styles.routeFollowButton}
-          title="Add driver"
+          title={t("Add driver")}
           variant="secondary"
         />
       ) : null}
@@ -644,7 +647,7 @@ function RouteCard({
           onPress={onRetry}
           size="sm"
           style={styles.routeRetryButton}
-          title="Retry route"
+          title={t("Retry route")}
           variant="secondary"
         />
       ) : null}
@@ -695,11 +698,12 @@ function RouteFocusOverlay({
   onRecenter: () => void;
   onExit: () => void;
 }) {
+  const { t } = useLanguage();
   const instruction = arrived
-    ? "You have arrived"
-    : nextManeuver?.maneuver.instruction || `Continue to ${event.title}`;
+    ? t("You have arrived")
+    : nextManeuver?.maneuver.instruction || t("Continue to {name}", { name: event.title });
   const instructionDistance = arrived
-    ? "ARRIVED"
+    ? t("ARRIVED")
     : nextManeuver
       ? formatDistance(nextManeuver.distanceMeters)
       : null;
@@ -730,7 +734,7 @@ function RouteFocusOverlay({
         </NoxaSurface>
 
         <NoxaIconButton
-          accessibilityLabel="End route navigation"
+          accessibilityLabel={t("End route navigation")}
           icon="close"
           iconSize={20}
           onPress={onExit}
@@ -755,14 +759,14 @@ function RouteFocusOverlay({
             <Text style={styles.routeFocusArrival}>
               {remainingDurationSeconds === null
                 ? ""
-                : `ETA ${formatArrivalTime(remainingDurationSeconds)}`}
+                : t("ETA {time}", { time: formatArrivalTime(remainingDurationSeconds) })}
             </Text>
           </View>
         </NoxaSurface>
 
         {!following ? (
           <NoxaIconButton
-            accessibilityLabel="Resume route following"
+            accessibilityLabel={t("Resume route following")}
             icon="locate"
             iconSize={20}
             onPress={onRecenter}
@@ -792,8 +796,9 @@ function DriveTogetherNavigationChrome({
   onRecenter: () => void;
   onOpenPanel: () => void;
 }) {
+  const { t } = useLanguage();
   const instruction =
-    navigation.nextInstruction || `Continue to ${navigation.destinationTitle}`;
+    navigation.nextInstruction || t("Continue to {name}", { name: navigation.destinationTitle });
   const instructionDistance =
     navigation.distanceToNextManeuverMeters === null
       ? null
@@ -818,7 +823,7 @@ function DriveTogetherNavigationChrome({
 
         {panelVisible && !following ? (
           <NoxaIconButton
-            accessibilityLabel="Recenter Drive Together navigation"
+            accessibilityLabel={t("Recenter Drive Together navigation")}
             icon="locate"
             iconSize={20}
             onPress={onRecenter}
@@ -827,7 +832,7 @@ function DriveTogetherNavigationChrome({
           />
         ) : (
           <NoxaIconButton
-            accessibilityLabel="Open Drive Together"
+            accessibilityLabel={t("Open Drive Together")}
             icon="people-outline"
             iconSize={20}
             onPress={onOpenPanel}
@@ -840,7 +845,7 @@ function DriveTogetherNavigationChrome({
       {!panelVisible ? (
         <View style={[styles.driveNavigationBottom, { bottom: bottomInset + spacing.md }]}>
           <TouchableOpacity
-            accessibilityLabel="Open Drive Together details"
+            accessibilityLabel={t("Open Drive Together details")}
             accessibilityRole="button"
             activeOpacity={0.82}
             onPress={onOpenPanel}
@@ -859,7 +864,7 @@ function DriveTogetherNavigationChrome({
                   {formatDuration(navigation.remainingDurationSeconds ?? 0)}
                 </Text>
                 <Text style={styles.driveNavigationDrivers}>
-                  {navigation.participantCount} drivers
+                  {t("{count} drivers", { count: String(navigation.participantCount) })}
                 </Text>
               </View>
             </NoxaSurface>
@@ -867,7 +872,7 @@ function DriveTogetherNavigationChrome({
 
           {!following ? (
             <NoxaIconButton
-              accessibilityLabel="Recenter Drive Together navigation"
+              accessibilityLabel={t("Recenter Drive Together navigation")}
               icon="locate"
               iconSize={20}
               onPress={onRecenter}
@@ -882,6 +887,7 @@ function DriveTogetherNavigationChrome({
 }
 
 export default function LiveMapScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{
     focusEventId?: string | string[];
     mapMode?: string | string[];
@@ -3093,10 +3099,10 @@ export default function LiveMapScreen() {
                   currentProfile?.display_name?.trim() ||
                   currentProfile?.username?.trim() ||
                   "Your identity"
-                }. Visibility: ${activeVisibilityMode.label}${
+                }. Visibility: ${t(activeVisibilityMode.label)}${
                   liveDriveRemaining ? `, ${liveDriveRemaining} remaining` : ""
                 }`}
-                accessibilityHint="Manage who can see your temporary live location"
+                accessibilityHint={t("Manage who can see your temporary live location")}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: visibilityMenuOpen }}
                 onPressIn={() => {
@@ -3120,9 +3126,9 @@ export default function LiveMapScreen() {
                   <Ionicons name={activeVisibilityMode.icon} size={20} color={colors.text} />
                 )}
                 <View style={styles.identityCopy}>
-                  <Text style={styles.identityLabel}>{activeVisibilityMode.label}</Text>
+                  <Text style={styles.identityLabel}>{t(activeVisibilityMode.label)}</Text>
                   {isVisibleOnMap && liveDriveRemaining ? (
-                    <Text style={styles.identityRemaining}>{liveDriveRemaining} left</Text>
+                    <Text style={styles.identityRemaining}>{t("{time} left", { time: liveDriveRemaining })}</Text>
                   ) : null}
                 </View>
                 <Ionicons
@@ -3135,8 +3141,8 @@ export default function LiveMapScreen() {
 
               <View style={styles.headerActions}>
                 <NoxaIconButton
-                  accessibilityHint="Find people, Crews and Events"
-                  accessibilityLabel="Search NOXA"
+                  accessibilityHint={t("Find people, Crews and Events")}
+                  accessibilityLabel={t("Search NOXA")}
                   icon="search-outline"
                   iconSize={19}
                   onPress={() => {
@@ -3147,8 +3153,8 @@ export default function LiveMapScreen() {
                   variant="overlay"
                 />
                 <NoxaIconButton
-                  accessibilityHint="Open notifications and invitations"
-                  accessibilityLabel="Notifications"
+                  accessibilityHint={t("Open notifications and invitations")}
+                  accessibilityLabel={t("Notifications")}
                   icon="notifications-outline"
                   iconSize={19}
                   onPress={() => {
@@ -3168,9 +3174,9 @@ export default function LiveMapScreen() {
                 size={14}
               />
               <Text style={styles.livingPulseLabel}>
-                {activeDriversRequestState === "loading" ? "Finding drivers…"
-                  : activeDriversRequestState === "error" ? "Drivers unavailable"
-                  : driverLocation ? `${nearbyDrivers.length} nearby` : `${nearbyDrivers.length} active`}
+                {activeDriversRequestState === "loading" ? t("Finding drivers…")
+                  : activeDriversRequestState === "error" ? t("Drivers unavailable")
+                  : driverLocation ? t("{count} nearby", { count: String(nearbyDrivers.length) }) : t("{count} active", { count: String(nearbyDrivers.length) })}
               </Text>
             </View>
           </Animated.View>
@@ -3185,12 +3191,12 @@ export default function LiveMapScreen() {
               { top: headerBottom + spacing.xs },
             ]}>
             <NoxaSurface level="overlay" style={styles.visibilityMenu}>
-              <Text style={styles.visibilityMenuEyebrow}>WHO CAN SEE YOU</Text>
+              <Text style={styles.visibilityMenuEyebrow}>{t("WHO CAN SEE YOU")}</Text>
               {VISIBILITY_MODES.map((mode) => {
                 const selected = visibilityMode === mode.id;
                 return (
                   <TouchableOpacity
-                    accessibilityLabel={`${mode.label}. ${mode.description}`}
+                    accessibilityLabel={`${t(mode.label)}. ${t(mode.description)}`}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
                     activeOpacity={0.76}
@@ -3220,10 +3226,10 @@ export default function LiveMapScreen() {
                           selected && styles.visibilityOptionLabelSelected,
                         ]}
                       >
-                        {mode.label}
+                        {t(mode.label)}
                       </Text>
                       <Text style={styles.visibilityOptionDescription}>
-                        {mode.description}
+                        {t(mode.description)}
                       </Text>
                     </View>
                     {selected ? (
@@ -3249,8 +3255,8 @@ export default function LiveMapScreen() {
             ]}
           >
             <NoxaIconButton
-              accessibilityHint="Invite a friend to drive together"
-              accessibilityLabel="Drive Together"
+              accessibilityHint={t("Invite a friend to drive together")}
+              accessibilityLabel={t("Drive Together")}
               icon="navigate-outline"
               iconSize={19}
               onPress={() => setDriveTogetherOpen(true)}
@@ -3266,7 +3272,7 @@ export default function LiveMapScreen() {
             style={[styles.locationControlStack, { bottom: controlBottom }]}
           >
             <NoxaIconButton
-              accessibilityLabel="Recenter map"
+              accessibilityLabel={t("Recenter map")}
               disabled={locationLoading}
               icon="locate"
               loading={locationLoading}
@@ -3294,7 +3300,7 @@ export default function LiveMapScreen() {
                 color={colors.primaryHover}
               />
               <Text style={styles.ghostToastText}>
-                Ghost mode · Location sharing off
+                {t("Ghost mode · Location sharing off")}
               </Text>
             </NoxaSurface>
           </Animated.View>
@@ -3311,7 +3317,7 @@ export default function LiveMapScreen() {
               size={15}
               color={colors.primaryHover}
             />
-            <Text style={styles.mapNoticeText}>{activeNotice.message}</Text>
+            <Text style={styles.mapNoticeText}>{t(activeNotice.message)}</Text>
           </NoxaSurface>
         ) : null}
 
@@ -3327,15 +3333,15 @@ export default function LiveMapScreen() {
                 color={colors.primaryHover}
               />
               <Text style={styles.mapDataNoticeText}>
-                {mapDataNoticeMessage}
+                {t(mapDataNoticeMessage)}
               </Text>
             </View>
             <NoxaButton
-              accessibilityLabel="Retry map data"
+              accessibilityLabel={t("Retry map data")}
               onPress={retryMapData}
               size="sm"
               style={styles.mapDataRetryButton}
-              title="Retry"
+              title={t("Retry")}
               variant="secondary"
             />
           </NoxaSurface>
@@ -3431,46 +3437,45 @@ export default function LiveMapScreen() {
 
       <LiveDrivePermissionRecoverySheet
         message={
-          pendingLiveDrivePermissionRecovery?.message
-          ?? "Live Drive needs background location access to keep you visible when NOXA is minimized."
+          t(pendingLiveDrivePermissionRecovery?.message ?? "Live Drive needs background location access to keep you visible when NOXA is minimized.")
         }
         onCancel={() => setPendingLiveDrivePermissionRecovery(null)}
         visible={pendingLiveDrivePermissionRecovery !== null}
       />
 
       <NoxaConfirmationSheet
-        body={`NOXA collects and shares your precise location with ${pendingVisibility?.label.toLowerCase() ?? "your selected audience"} while the app is in the background, so they can see you on the live map.`}
+        body={t("NOXA collects and shares your precise location with {audience} while the app is in the background, so they can see you on the live map.", { audience: t(pendingVisibility?.label ?? "your selected audience") })}
         busy={isStartingLiveDrive}
         confirmDisabled={!pendingVisibilityMode}
-        confirmTitle="Continue"
-        eyebrow="BACKGROUND LOCATION"
-        footnote="Sharing continues while NOXA is minimized. It stops after 4 hours, when you select Ghost, when you sign out, or after the app is fully closed and its live presence expires."
+        confirmTitle={t("Continue")}
+        eyebrow={t("BACKGROUND LOCATION")}
+        footnote={t("Sharing continues while NOXA is minimized. It stops after 4 hours, when you select Ghost, when you sign out, or after the app is fully closed and its live presence expires.")}
         icon="navigate"
         onCancel={() => setPendingVisibilityMode(null)}
         onConfirm={() => {
           if (pendingVisibilityMode) void startSharing(pendingVisibilityMode);
         }}
-        title="Stay visible while driving?"
+        title={t("Stay visible while driving?")}
         visible={pendingVisibilityMode !== null}
       />
 
       <NoxaConfirmationSheet
-        body={`Change who can see your precise location on the live map from ${pendingAudienceFromLabel ?? "your current audience"} to ${pendingAudienceToLabel ?? "the selected audience"}?`}
+        body={t("Change who can see your precise location on the live map from {from} to {to}?", { from: t(pendingAudienceFromLabel ?? "your current audience"), to: t(pendingAudienceToLabel ?? "the selected audience") })}
         busy={isChangingAudience}
         confirmDisabled={!pendingAudienceChange}
         confirmTitle={
           pendingAudienceToLabel
-            ? `Change to ${pendingAudienceToLabel}`
-            : "Change audience"
+            ? t("Change to {audience}", { audience: t(pendingAudienceToLabel) })
+            : t("Change audience")
         }
-        eyebrow="PRECISE LOCATION"
-        footnote={`This does not extend your Live Drive. Sharing keeps the current end time${liveDriveRemaining ? ` (${liveDriveRemaining} left)` : ""} and stops earlier if you select Ghost or sign out.`}
+        eyebrow={t("PRECISE LOCATION")}
+        footnote={`This does not extend your Live Drive. Sharing keeps the current end time${liveDriveRemaining ? ` (${t("{time} left", { time: liveDriveRemaining })})` : ""} and stops earlier if you select Ghost or sign out.`}
         icon="eye-outline"
         onCancel={() => setPendingAudienceChange(null)}
         onConfirm={() => {
           if (pendingAudienceChange) void applyAudienceChange(pendingAudienceChange.to);
         }}
-        title="Change Live Drive audience?"
+        title={t("Change Live Drive audience?")}
         visible={pendingAudienceChange !== null}
       />
     </View>
