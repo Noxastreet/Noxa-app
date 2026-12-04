@@ -123,7 +123,7 @@ function Identity({
 }) {
   const { t } = useLanguage();
   const displayName = profile?.display_name ?? t("NOXA Driver");
-  const username = t(formatUsername(profile?.username ?? null));
+  const username = profile?.username ? formatUsername(profile.username) : t("Add username");
   const bio = profile?.bio?.trim() || t("Tell the community about yourself.");
   const location = formatProfileLocation(profile?.country_code, profile?.city);
 
@@ -482,8 +482,8 @@ export default function ProfileScreen() {
     if (isSigningOut) return;
 
     Alert.alert(t("Log out of NOXA?"), t("You will need to sign in again on this device."), [
-      { text: t(t("Cancel")), style: 'cancel' },
-      { text: t(t("Log Out")), style: 'destructive', onPress: signOut },
+      { text: t("Cancel"), style: 'cancel' },
+      { text: t("Log Out"), style: 'destructive', onPress: signOut },
     ]);
   };
 
