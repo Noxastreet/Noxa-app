@@ -8,11 +8,13 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { animations } from '@/src/theme';
 
 const BACKGROUND = '#0A0A0A';
 const ACCENT = '#C30D2A';
-const TRACK = 'rgba(255,255,255,0.12)';
-const SPLASH_DURATION = 3600;
+// The branded reveal is not a loading meter. Never wait for simulated progress.
+const SPLASH_FALLBACK_MS = 1000;
 
 const logoSource = require('../../assets/images/icon.png');
 
@@ -24,13 +26,11 @@ type NoxaSplashScreenProps = {
 export function NoxaSplashScreen({ onFinish, onLayoutReady }: NoxaSplashScreenProps) {
   const { width, height } = useWindowDimensions();
   const logoSize = Math.min(Math.max(width * 0.28, 104), 120);
-  const progressWidth = Math.min(width * 0.42, 160);
+  const reduceMotion = useReducedMotion();
 
-  const logoOpacity = useRef(new Animated.Value(0)).current;
-  const logoScale = useRef(new Animated.Value(0.72)).current;
-  const logoTranslateY = useRef(new Animated.Value(24)).current;
-  const progressOpacity = useRef(new Animated.Value(0)).current;
-  const progressScaleX = useRef(new Animated.Value(0)).current;
+  const logoOpacity = useRef(new Animated.Value(reduceMotion ? 1 : 0.6)).current;
+  const logoScale = useRef(new Animated.Value(reduceMotion ? 1 : 0.94)).current;
+  const logoTranslateY = useRef(new Animated.Value(reduceMotion ? 0 : 6)).current;
   const rootOpacity = useRef(new Animated.Value(1)).current;
 
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);
@@ -52,47 +52,36 @@ export function NoxaSplashScreen({ onFinish, onLayoutReady }: NoxaSplashScreenPr
     }
 
     hasStartedRef.current = true;
+    if (reduceMotion) {
+      finishOnce();
+      return;
+    }
     const premiumEase = Easing.bezier(0.16, 1, 0.3, 1);
 
     animationRef.current = Animated.sequence([
-      Animated.delay(200),
       Animated.parallel([
         Animated.timing(logoOpacity, {
           toValue: 1,
-          duration: 900,
+          duration: animations.entrance,
           easing: premiumEase,
           useNativeDriver: true,
         }),
         Animated.timing(logoScale, {
           toValue: 1,
-          duration: 900,
+          duration: animations.entrance,
           easing: premiumEase,
           useNativeDriver: true,
         }),
         Animated.timing(logoTranslateY, {
           toValue: 0,
-          duration: 900,
+          duration: animations.entrance,
           easing: premiumEase,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.parallel([
-        Animated.timing(progressOpacity, {
-          toValue: 1,
-          duration: 450,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(progressScaleX, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
       ]),
       Animated.timing(rootOpacity, {
         toValue: 0,
-        duration: 300,
+        duration: animations.rootTab,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
@@ -103,7 +92,7 @@ export function NoxaSplashScreen({ onFinish, onLayoutReady }: NoxaSplashScreenPr
         finishOnce();
       }
     });
-  }, [finishOnce, logoOpacity, logoScale, logoTranslateY, progressOpacity, progressScaleX, rootOpacity]);
+  }, [finishOnce, logoOpacity, logoScale, logoTranslateY, reduceMotion, rootOpacity]);
 
   const handleLayout = useCallback(
     (_event: LayoutChangeEvent) => {
@@ -114,18 +103,13 @@ export function NoxaSplashScreen({ onFinish, onLayoutReady }: NoxaSplashScreenPr
   );
 
   useEffect(() => {
-    const timeout = setTimeout(finishOnce, SPLASH_DURATION + 500);
+    const timeout = setTimeout(finishOnce, SPLASH_FALLBACK_MS);
 
     return () => {
       clearTimeout(timeout);
       animationRef.current?.stop();
     };
   }, [finishOnce]);
-
-  const progressTranslateX = progressScaleX.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-progressWidth / 2, 0],
-  });
 
   return (
     <Animated.View
@@ -149,31 +133,6 @@ export function NoxaSplashScreen({ onFinish, onLayoutReady }: NoxaSplashScreenPr
         <Image source={logoSource} resizeMode="cover" style={styles.logoImage} />
       </Animated.View>
 
-      <Animated.View
-        style={[
-          styles.progressArea,
-          {
-            bottom: Math.max(48, height * 0.065),
-            width: progressWidth,
-            marginLeft: -progressWidth / 2,
-            opacity: progressOpacity,
-          },
-        ]}
-      >
-        <View style={styles.track}>
-          <Animated.View
-            style={[
-              styles.progress,
-              {
-                transform: [
-                  { translateX: progressTranslateX },
-                  { scaleX: progressScaleX },
-                ],
-              },
-            ]}
-          />
-        </View>
-      </Animated.View>
     </Animated.View>
   );
 }
@@ -203,26 +162,5 @@ const styles = StyleSheet.create({
   logoImage: {
     width: '100%',
     height: '100%',
-  },
-  progressArea: {
-    position: 'absolute',
-    left: '50%',
-  },
-  track: {
-    width: '100%',
-    height: 3,
-    overflow: 'hidden',
-    borderRadius: 99,
-    backgroundColor: TRACK,
-  },
-  progress: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 99,
-    backgroundColor: ACCENT,
-    shadowColor: ACCENT,
-    shadowOpacity: 0.7,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 0 },
   },
 });
