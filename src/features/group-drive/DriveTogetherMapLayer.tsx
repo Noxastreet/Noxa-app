@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
@@ -314,6 +315,7 @@ export function DriveTogetherMapLayer({
   onBeginMapPick,
   onEndMapPick,
 }: Props) {
+  const { t } = useLanguage();
   const [friends, setFriends] = useState<DriveProfile[]>([]);
   const [friendsLoaded, setFriendsLoaded] = useState(false);
   const [friendsLoading, setFriendsLoading] = useState(false);
@@ -1502,7 +1504,7 @@ export function DriveTogetherMapLayer({
     <View style={styles.composer}>
       <View style={styles.sheetHeader}>
         <Pressable accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t("Back")}
           onPress={() => {
             if (composerMode === 'change-destination') {
               transitionComposerMode('room', 'back');
@@ -1519,14 +1521,14 @@ export function DriveTogetherMapLayer({
           <Text style={styles.eyebrow}>
             {composerMode === 'change-destination'
               ? isHost
-                ? 'CHANGE DESTINATION'
-                : 'REQUEST DESTINATION'
-              : 'DRIVE TOGETHER'}
+                ? t("CHANGE DESTINATION")
+                : t("REQUEST DESTINATION")
+              : t("DRIVE TOGETHER")}
           </Text>
           <Text style={styles.sheetTitle}>
             {composerMode === 'change-destination'
-              ? 'Where should the room go next?'
-              : 'Choose the destination first.'}
+              ? t("Where should the room go next?")
+              : t("Choose the destination first.")}
           </Text>
         </View>
       </View>
@@ -1535,13 +1537,13 @@ export function DriveTogetherMapLayer({
         <View style={styles.mapPickNotice}>
           <Ionicons name="location-outline" size={20} color={colors.primaryHover} />
           <View style={styles.flexCopy}>
-            <Text style={styles.mapPickTitle}>Tap anywhere on the map</Text>
+            <Text style={styles.mapPickTitle}>{t("Tap anywhere on the map")}</Text>
             <Text style={styles.mapPickBody}>
-              That point becomes the shared destination.
+              {t("That point becomes the shared destination.")}
             </Text>
           </View>
           <Pressable accessibilityRole="button" onPress={cancelMapPick} style={styles.smallGhostButton}>
-            <Text style={styles.smallGhostText}>Cancel</Text>
+            <Text style={styles.smallGhostText}>{t("Cancel")}</Text>
           </Pressable>
         </View>
       ) : (
@@ -1552,7 +1554,7 @@ export function DriveTogetherMapLayer({
               autoCapitalize="words"
               autoCorrect={false}
               onChangeText={setSearchQuery}
-              placeholder="Address, place or destination"
+              placeholder={t("Address, place or destination")}
               placeholderTextColor={colors.textQuiet}
               returnKeyType="search"
               style={styles.searchInput}
@@ -1562,7 +1564,7 @@ export function DriveTogetherMapLayer({
               <ActivityIndicator color={colors.primary} size="small" />
             ) : searchQuery ? (
               <Pressable accessibilityRole="button" style={styles.searchClear}
-                accessibilityLabel="Clear destination search"
+                accessibilityLabel={t("Clear destination search")}
                 onPress={() => setSearchQuery('')}>
                 <Ionicons name="close-circle" size={18} color={colors.textMuted} />
               </Pressable>
@@ -1572,7 +1574,7 @@ export function DriveTogetherMapLayer({
           <SecondaryAction
             icon="map-outline"
             onPress={beginMapPick}
-            title="Pick on map"
+            title={t("Pick on map")}
           />
 
           <ScrollView
@@ -1582,7 +1584,7 @@ export function DriveTogetherMapLayer({
             style={styles.searchResultsViewport}>
             {!searchQuery.trim() && eventDestinations.length ? (
               <>
-                <Text style={styles.destinationSectionLabel}>EVENTS</Text>
+                <Text style={styles.destinationSectionLabel}>{t("EVENTS")}</Text>
                 {eventDestinations.slice(0, 6).map((eventDestination) => (
                   <Pressable accessibilityRole="button"
                     key={eventDestination.id ?? eventDestination.label}
@@ -1644,7 +1646,7 @@ export function DriveTogetherMapLayer({
             {searchQuery.trim().length >= 2
               && !searchingPlaces
               && searchResults.length === 0 ? (
-              <Text style={styles.emptyText}>No matching destination found.</Text>
+              <Text style={styles.emptyText}>{t("No matching destination found.")}</Text>
             ) : null}
           </ScrollView>
         </>
@@ -1659,14 +1661,14 @@ export function DriveTogetherMapLayer({
         : friends;
     const title =
       composerMode === 'invite-drivers'
-        ? 'Add drivers'
-        : 'Add drivers to your trip';
+        ? t("Add drivers")
+        : t("Add drivers to your trip");
 
     return (
       <View style={styles.composer}>
         <View style={styles.sheetHeader}>
           <Pressable accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={t("Back")}
             onPress={() => {
               if (composerMode === 'invite-drivers') {
                 transitionComposerMode('room', 'back');
@@ -1680,18 +1682,18 @@ export function DriveTogetherMapLayer({
             <Ionicons name="chevron-back" size={19} color={colors.text} />
           </Pressable>
           <View style={styles.headerCopy}>
-            <Text style={styles.eyebrow}>DRIVE TOGETHER</Text>
+            <Text style={styles.eyebrow}>{t("DRIVE TOGETHER")}</Text>
             <Text style={styles.sheetTitle}>{title}</Text>
             <Text style={styles.sheetSubtitle}>
               {composerMode === 'invite-drivers'
                 ? `${occupiedSlots}/8 places occupied`
-                : draftDestination?.label ?? 'Shared destination'}
+                : draftDestination?.label ?? t("Shared destination")}
             </Text>
           </View>
         </View>
 
         <Pressable
-          accessibilityLabel="Quick add a driver"
+          accessibilityLabel={t("Quick add a driver")}
           accessibilityRole="button"
           onPress={() =>
             router.push({
@@ -1710,9 +1712,9 @@ export function DriveTogetherMapLayer({
             <Ionicons name="scan-outline" size={19} color={colors.text} />
           </View>
           <View style={styles.flexCopy}>
-            <Text style={styles.quickConnectFriendTitle}>Quick add someone nearby</Text>
+            <Text style={styles.quickConnectFriendTitle}>{t("Quick add someone nearby")}</Text>
             <Text style={styles.quickConnectFriendMeta}>
-              Scan their temporary NOXA code
+              {t("Scan their temporary NOXA code")}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
@@ -1721,7 +1723,7 @@ export function DriveTogetherMapLayer({
         {friendsLoading ? (
           <View style={styles.loadingRow}>
             <ActivityIndicator color={colors.primary} />
-            <Text style={styles.muted}>Loading friends…</Text>
+            <Text style={styles.muted}>{t("Loading friends…")}</Text>
           </View>
         ) : (
           <ScrollView
@@ -1747,7 +1749,7 @@ export function DriveTogetherMapLayer({
                     <Text numberOfLines={1} style={styles.friendMeta}>
                       {friend.username
                         ? `@${friend.username}`
-                        : 'Mutual friend'}
+                        : t("Mutual friend")}
                     </Text>
                   </View>
                   <View
@@ -1764,7 +1766,7 @@ export function DriveTogetherMapLayer({
             })}
             {!source.length ? (
               <Text style={styles.emptyText}>
-                No available mutual friends right now.
+                {t("No available mutual friends right now.")}
               </Text>
             ) : null}
           </ScrollView>
@@ -1773,7 +1775,7 @@ export function DriveTogetherMapLayer({
         <View style={styles.stickyActions}>
           {composerMode === 'create-friends' ? (
             <Text style={styles.privacyNote}>
-              Creating or joining a Drive Together room does not share your location. After the drive becomes active, you can choose Share to enable precise location sharing with active participants.
+              {t("Creating or joining a Drive Together room does not share your location. After the drive becomes active, you can choose Share to enable precise location sharing with active participants.")}
             </Text>
           ) : null}
           <PrimaryAction
@@ -1788,8 +1790,8 @@ export function DriveTogetherMapLayer({
             }}
             title={
               composerMode === 'invite-drivers'
-                ? `Invite ${selectedFriendIds.size || ''} driver${selectedFriendIds.size === 1 ? '' : 's'}`
-                : `Invite ${selectedFriendIds.size || ''} driver${selectedFriendIds.size === 1 ? '' : 's'}`
+                ? t("Invite drivers: {count}", { count: String(selectedFriendIds.size) })
+                : t("Invite drivers: {count}", { count: String(selectedFriendIds.size) })
             }
             working={working}
           />
@@ -1805,12 +1807,12 @@ export function DriveTogetherMapLayer({
           <Ionicons name="navigate" size={15} color={colors.primaryHover} />
         </View>
         <View style={styles.flexCopy}>
-          <Text style={styles.eyebrow}>DRIVE TOGETHER INVITE</Text>
+          <Text style={styles.eyebrow}>{t("DRIVE TOGETHER INVITE")}</Text>
           <Text numberOfLines={1} style={styles.roomTitle}>
-            {invite?.hostDisplayName} invited you
+            {t("{name} invited you", { name: invite?.hostDisplayName ?? "NOXA" })}
           </Text>
           <Text numberOfLines={2} style={styles.destinationText}>
-            {invite?.destination?.label ?? 'Shared destination'}
+            {invite?.destination?.label ?? t("Shared destination")}
           </Text>
         </View>
       </View>
@@ -1820,20 +1822,20 @@ export function DriveTogetherMapLayer({
           disabled={working}
           grow
           onPress={() => void declineInvite()}
-          title="Decline"
+          title={t("Decline")}
         />
         <PrimaryAction
           disabled={working}
           grow
           icon="navigate"
           onPress={() => void joinInvite()}
-          title="Join drive"
+          title={t("Join drive")}
           working={working}
         />
       </View>
 
       <Text style={styles.privacyNote}>
-        Each driver gets their own route from their current position to the same destination.
+        {t("Each driver gets their own route from their current position to the same destination.")}
       </Text>
     </View>
   );
@@ -1843,7 +1845,7 @@ export function DriveTogetherMapLayer({
       return (
         <View style={styles.loadingRoom}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={styles.muted}>Opening Drive Together…</Text>
+          <Text style={styles.muted}>{t("Opening Drive Together…")}</Text>
         </View>
       );
     }
@@ -1877,7 +1879,7 @@ export function DriveTogetherMapLayer({
               <Text style={styles.eyebrow}>
                 {roomActive
                   ? `DRIVE TOGETHER · ${connectionLabel(connection)}`
-                  : 'DRIVE TOGETHER · WAITING'}
+                  : t("DRIVE TOGETHER · WAITING")}
               </Text>
               {roomActive && myDistance !== null ? (
                 <Text style={styles.myDistance}>
@@ -1886,7 +1888,7 @@ export function DriveTogetherMapLayer({
               ) : null}
             </View>
             <Text numberOfLines={1} style={styles.roomTitle}>
-              {destination?.label ?? 'Choose a destination'}
+              {destination?.label ?? t("Choose a destination")}
             </Text>
             {roomActive && nextInstruction ? (
               <Text numberOfLines={1} style={styles.nextTurn}>
@@ -1909,7 +1911,7 @@ export function DriveTogetherMapLayer({
         </Pressable>
 
         <Pressable
-          accessibilityLabel="Hide Drive Together panel"
+          accessibilityLabel={t("Hide Drive Together panel")}
           accessibilityRole="button"
           onPress={closePanel}
           style={({ pressed }) => [
@@ -1933,22 +1935,22 @@ export function DriveTogetherMapLayer({
           <View style={styles.noticeCard}>
             <Ionicons name="navigate-circle-outline" size={18} color={colors.primaryHover} />
             <View style={styles.flexCopy}>
-              <Text style={styles.noticeTitle}>Your location is shared</Text>
+              <Text style={styles.noticeTitle}>{t("Your location is shared")}</Text>
               <Text style={styles.noticeBody}>
-                Active participants can see your precise position until you stop sharing or the drive ends.
+                {t("Active participants can see your precise position until you stop sharing or the drive ends.")}
               </Text>
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: sharingLocation, busy: sharingLocation }}
-              accessibilityLabel="Stop sharing my Drive Together location"
+              accessibilityLabel={t("Stop sharing my Drive Together location")}
               disabled={sharingLocation}
               onPress={() => void stopSharing()}
               style={styles.inlineButton}>
               {sharingLocation ? (
                 <ActivityIndicator color={colors.text} size="small" />
               ) : (
-                <Text style={styles.inlineButtonText}>Stop</Text>
+                <Text style={styles.inlineButtonText}>{t("Stop")}</Text>
               )}
             </Pressable>
           </View>
@@ -1959,40 +1961,40 @@ export function DriveTogetherMapLayer({
             <Ionicons name="location-outline" size={18} color={colors.primaryHover} />
             <View style={styles.flexCopy}>
               <Text style={styles.noticeTitle}>
-                {cleanupPending ? 'Location cleanup pending' : 'Share your location (optional)'}
+                {cleanupPending ? t("Location cleanup pending") : t("Share your location (optional)")}
               </Text>
               <Text style={styles.noticeBody}>
                 {cleanupPending
-                  ? 'Location publishing has stopped. Your last server position may still be visible until it expires. Retry cleanup when online.'
-                  : 'Your location is hidden. Share it with active participants only if you choose. Updates continue in the background until you stop sharing or the drive ends.'}
+                  ? t("Location publishing has stopped. Your last server position may still be visible until it expires. Retry cleanup when online.")
+                  : t("Your location is hidden. Share it with active participants only if you choose. Updates continue in the background until you stop sharing or the drive ends.")}
               </Text>
             </View>
             {cleanupPending ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ disabled: sharingLocation, busy: sharingLocation }}
-                accessibilityLabel="Retry clearing my last Drive Together location"
+                accessibilityLabel={t("Retry clearing my last Drive Together location")}
                 disabled={sharingLocation}
                 onPress={() => void retryCleanup()}
                 style={styles.inlineButton}>
                 {sharingLocation ? (
                   <ActivityIndicator color={colors.text} size="small" />
                 ) : (
-                  <Text style={styles.inlineButtonText}>Retry</Text>
+                  <Text style={styles.inlineButtonText}>{t("Retry")}</Text>
                 )}
               </Pressable>
             ) : (
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ disabled: sharingLocation, busy: sharingLocation }}
-                accessibilityLabel="Share my location with Drive Together participants"
+                accessibilityLabel={t("Share my location with Drive Together participants")}
                 disabled={sharingLocation}
                 onPress={() => void enableSharing()}
                 style={styles.inlineButton}>
                 {sharingLocation ? (
                   <ActivityIndicator color={colors.text} size="small" />
                 ) : (
-                  <Text style={styles.inlineButtonText}>Share</Text>
+                  <Text style={styles.inlineButtonText}>{t("Share")}</Text>
                 )}
               </Pressable>
             )}
@@ -2003,18 +2005,18 @@ export function DriveTogetherMapLayer({
           <View style={styles.noticeCard}>
             <Ionicons name="warning-outline" size={18} color={colors.primaryHover} />
             <View style={styles.flexCopy}>
-              <Text style={styles.noticeTitle}>Route unavailable</Text>
-              <Text style={styles.noticeBody}>{navigation.error}</Text>
+              <Text style={styles.noticeTitle}>{t("Route unavailable")}</Text>
+              <Text style={styles.noticeBody}>{t(navigation.error)}</Text>
             </View>
             <Pressable accessibilityRole="button" onPress={navigation.retry} style={styles.inlineButton}>
-              <Text style={styles.inlineButtonText}>Retry</Text>
+              <Text style={styles.inlineButtonText}>{t("Retry")}</Text>
             </Pressable>
           </View>
         ) : null}
 
         {roomActive ? (
           <View style={styles.quickActions}>
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: following }} accessibilityLabel={following ? 'Stop following the route' : 'Follow the route'}
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: following }} accessibilityLabel={following ? t("Stop following the route") : t("Follow the route")}
               onPress={() => onFollowingChange(!following)}
               style={styles.quickAction}>
               <Ionicons
@@ -2023,7 +2025,7 @@ export function DriveTogetherMapLayer({
                 color={following ? colors.primaryHover : colors.text}
               />
               <Text style={styles.quickActionText}>
-                {following ? 'Following' : 'Follow'}
+                {following ? t("Following") : t("Follow")}
               </Text>
             </Pressable>
 
@@ -2032,7 +2034,7 @@ export function DriveTogetherMapLayer({
               style={styles.quickAction}>
               <Ionicons name="flag-outline" size={18} color={colors.text} />
               <Text style={styles.quickActionText}>
-                {isHost ? 'Destination' : 'Request'}
+                {isHost ? t("Destination") : t("Request")}
               </Text>
             </Pressable>
 
@@ -2044,7 +2046,7 @@ export function DriveTogetherMapLayer({
                 (occupiedSlots >= 8 || !isHost) && styles.actionDisabled,
               ]}>
               <Ionicons name="person-add-outline" size={18} color={colors.text} />
-              <Text style={styles.quickActionText}>Driver</Text>
+              <Text style={styles.quickActionText}>{t("Driver")}</Text>
             </Pressable>
           </View>
         ) : (
@@ -2053,13 +2055,13 @@ export function DriveTogetherMapLayer({
               onPress={openInviteComposer}
               style={styles.quickAction}>
               <Ionicons name="person-add-outline" size={18} color={colors.text} />
-              <Text style={styles.quickActionText}>Add driver</Text>
+              <Text style={styles.quickActionText}>{t("Add driver")}</Text>
             </Pressable>
             <Pressable accessibilityRole="button"
               onPress={openDestinationComposer}
               style={styles.quickAction}>
               <Ionicons name="flag-outline" size={18} color={colors.text} />
-              <Text style={styles.quickActionText}>Destination</Text>
+              <Text style={styles.quickActionText}>{t("Destination")}</Text>
             </Pressable>
           </View>
         )}
@@ -2071,7 +2073,7 @@ export function DriveTogetherMapLayer({
             </View>
             <View style={styles.flexCopy}>
               <Text style={styles.proposalLabel}>
-                {isHost ? 'DESTINATION REQUEST' : 'ROUTE CHANGE REQUESTED'}
+                {isHost ? t("DESTINATION REQUEST") : t("ROUTE CHANGE REQUESTED")}
               </Text>
               <Text numberOfLines={2} style={styles.proposalTitle}>
                 {destinationProposal.label}
@@ -2082,13 +2084,13 @@ export function DriveTogetherMapLayer({
             </View>
             {isHost ? (
               <View style={styles.proposalActions}>
-                <Pressable accessibilityRole="button" accessibilityState={{ disabled: working, busy: working }} accessibilityLabel="Decline destination request"
+                <Pressable accessibilityRole="button" accessibilityState={{ disabled: working, busy: working }} accessibilityLabel={t("Decline destination request")}
                   disabled={working}
                   onPress={() => void respondToProposal(false)}
                   style={styles.proposalButton}>
                   <Ionicons name="close" size={17} color={colors.textMuted} />
                 </Pressable>
-                <Pressable accessibilityRole="button" accessibilityState={{ disabled: working, busy: working }} accessibilityLabel="Accept destination request"
+                <Pressable accessibilityRole="button" accessibilityState={{ disabled: working, busy: working }} accessibilityLabel={t("Accept destination request")}
                   disabled={working}
                   onPress={() => void respondToProposal(true)}
                   style={[styles.proposalButton, styles.proposalButtonAccept]}>
@@ -2107,7 +2109,7 @@ export function DriveTogetherMapLayer({
               style={styles.roomScroll}>
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>Drivers</Text>
+                  <Text style={styles.sectionTitle}>{t("Drivers")}</Text>
                   <Text style={styles.sectionMeta}>
                     {roomActive
                       ? `${activeParticipants.length}/8`
@@ -2142,7 +2144,7 @@ export function DriveTogetherMapLayer({
                         </Text>
                         <Text style={styles.participantMeta}>
                           {participant.status === 'active'
-                            ? 'In drive'
+                            ? t("In drive")
                             : participant.status}
                         </Text>
                       </View>
@@ -2164,7 +2166,7 @@ export function DriveTogetherMapLayer({
                       <Text numberOfLines={1} style={styles.participantName}>
                         {profileName(pending.profile)}
                       </Text>
-                      <Text style={styles.participantMeta}>Invited</Text>
+                      <Text style={styles.participantMeta}>{t("Invited")}</Text>
                     </View>
                   </View>
                 ))}
@@ -2173,7 +2175,7 @@ export function DriveTogetherMapLayer({
 
             {error ? (
               <Text accessibilityRole="alert" style={styles.error}>
-                {error}
+                {t(error)}
               </Text>
             ) : null}
 
@@ -2189,9 +2191,9 @@ export function DriveTogetherMapLayer({
                 title={
                   roomActive
                     ? isHost
-                      ? 'End Drive Together'
-                      : 'Leave Drive Together'
-                    : 'Cancel room'
+                      ? t("End Drive Together")
+                      : t("Leave Drive Together")
+                    : t("Cancel room")
                 }
               />
             </View>
@@ -2203,7 +2205,7 @@ export function DriveTogetherMapLayer({
               onPress={() => setSheetSnap('expanded')}
               style={styles.driversSummary}>
               <View>
-                <Text style={styles.sectionTitle}>Drivers</Text>
+                <Text style={styles.sectionTitle}>{t("Drivers")}</Text>
                 <Text style={styles.driversSummaryMeta}>
                   {roomActive
                     ? `${activeParticipants.length} active · up to 8`
@@ -2214,7 +2216,7 @@ export function DriveTogetherMapLayer({
             </Pressable>
             {error ? (
               <Text accessibilityRole="alert" numberOfLines={2} style={styles.error}>
-                {error}
+                {t(error)}
               </Text>
             ) : null}
           </>
@@ -2295,14 +2297,14 @@ export function DriveTogetherMapLayer({
                     ? renderRoom()
                     : (
                       <View style={styles.emptyComposer}>
-                        <Text style={styles.eyebrow}>DRIVE TOGETHER</Text>
-                        <Text style={styles.sheetTitle}>Choose a destination.</Text>
+                        <Text style={styles.eyebrow}>{t("DRIVE TOGETHER")}</Text>
+                        <Text style={styles.sheetTitle}>{t("Choose a destination.")}</Text>
                         <PrimaryAction
                           icon="flag-outline"
                           onPress={() =>
                             transitionComposerMode('create-destination', 'forward')
                           }
-                          title="Set destination"
+                          title={t("Set destination")}
                         />
                       </View>
                     )}
@@ -2311,11 +2313,11 @@ export function DriveTogetherMapLayer({
       ) : null}
 
       <NoxaConfirmationSheet
-        body={`Set ${pendingExternalDestination?.label ?? 'this event'} as the shared destination for the current Drive Together room?`}
+        body={`Set ${pendingExternalDestination?.label ?? t("this event")} as the shared destination for the current Drive Together room?`}
         confirmDisabled={!roomId || !pendingExternalDestination}
-        confirmTitle={isHost ? 'Set destination' : 'Request destination'}
-        eyebrow="EVENT DESTINATION"
-        footnote="Each driver keeps their own route from their current position to the same shared destination."
+        confirmTitle={isHost ? t("Set destination") : t("Request destination")}
+        eyebrow={t("EVENT DESTINATION")}
+        footnote={t("Each driver keeps their own route from their current position to the same shared destination.")}
         icon="calendar-outline"
         onCancel={() => setPendingExternalDestination(null)}
         onConfirm={() => {
@@ -2343,33 +2345,33 @@ export function DriveTogetherMapLayer({
             })
             .finally(() => setWorking(false));
         }}
-        title="Drive Together to this event?"
+        title={t("Drive Together to this event?")}
         visible={Boolean(pendingExternalDestination && roomId)}
       />
 
       <NoxaConfirmationSheet
         body={
           pendingDestructiveAction === 'cancel-room'
-            ? 'The room and all pending invitations will be removed. No trip history will be saved.'
+            ? t("The room and all pending invitations will be removed. No trip history will be saved.")
             : Boolean(details && details.hostId === details.currentUserId)
-              ? 'This ends the shared drive for everyone. No trip history will be saved.'
-              : 'You will leave the room and stop sharing your Drive Together location.'
+              ? t("This ends the shared drive for everyone. No trip history will be saved.")
+              : t("You will leave the room and stop sharing your Drive Together location.")
         }
         busy={working}
         cancelTitle={
           pendingDestructiveAction === 'cancel-room'
-            ? 'Keep room'
-            : 'Cancel'
+            ? t("Keep room")
+            : t("Cancel")
         }
         confirmTitle={
           pendingDestructiveAction === 'cancel-room'
-            ? 'Cancel room'
+            ? t("Cancel room")
             : Boolean(details && details.hostId === details.currentUserId)
-              ? 'End'
-              : 'Leave'
+              ? t("End")
+              : t("Leave")
         }
         confirmVariant="danger"
-        eyebrow="DRIVE TOGETHER"
+        eyebrow={t("DRIVE TOGETHER")}
         icon={
           pendingDestructiveAction === 'cancel-room'
             ? 'trash-outline'
@@ -2379,10 +2381,10 @@ export function DriveTogetherMapLayer({
         onConfirm={confirmDestructiveAction}
         title={
           pendingDestructiveAction === 'cancel-room'
-            ? 'Cancel Drive Together?'
+            ? t("Cancel Drive Together?")
             : Boolean(details && details.hostId === details.currentUserId)
-              ? 'End Drive Together?'
-              : 'Leave Drive Together?'
+              ? t("End Drive Together?")
+              : t("Leave Drive Together?")
         }
         visible={pendingDestructiveAction !== null}
       />

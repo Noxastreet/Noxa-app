@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -128,17 +129,18 @@ function vehicleName(vehicle: VehicleResult) {
 }
 
 function SearchHeader({ loading }: { loading: boolean }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.header}>
       <Pressable
-        accessibilityLabel="Go back"
+        accessibilityLabel={t("Go back")}
         accessibilityRole="button"
         onPress={() => router.back()}
         style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
       >
         <Ionicons name="chevron-back" size={22} color={colors.text} />
       </Pressable>
-      <Text style={styles.headerTitle}>EXPLORE</Text>
+      <Text style={styles.headerTitle}>{t("EXPLORE")}</Text>
       <View style={styles.headerStatus}>
         {loading ? <ActivityIndicator color={colors.primary} size="small" /> : null}
       </View>
@@ -155,6 +157,7 @@ function FilterChip({
   label: string;
   onPress: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <Pressable
       accessibilityRole="tab"
@@ -167,7 +170,7 @@ function FilterChip({
       ]}
     >
       <Text style={[styles.filterText, active && styles.filterTextActive]}>
-        {label}
+        {t(label)}
       </Text>
     </Pressable>
   );
@@ -234,6 +237,7 @@ function DriverCard({ driver }: { driver: DriverResult }) {
 }
 
 function DriverRow({ driver }: { driver: DriverResult }) {
+  const { t } = useLanguage();
   const name = driverName(driver);
 
   return (
@@ -255,10 +259,10 @@ function DriverRow({ driver }: { driver: DriverResult }) {
         <Text numberOfLines={1} style={styles.resultSubtitle}>
           {[driver.username ? `@${driver.username}` : null, driver.city]
             .filter(Boolean)
-            .join(" · ") || "NOXA community"}
+            .join(" · ") || t("NOXA community")}
         </Text>
       </View>
-      <Text style={styles.resultType}>DRIVER</Text>
+      <Text style={styles.resultType}>{t("DRIVER")}</Text>
       <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
     </Pressable>
   );
@@ -283,6 +287,7 @@ function ResultArtwork({
 }
 
 function VehicleRow({ vehicle }: { vehicle: VehicleResult }) {
+  const { t } = useLanguage();
   return (
     <Pressable
       accessibilityRole="button"
@@ -300,13 +305,14 @@ function VehicleRow({ vehicle }: { vehicle: VehicleResult }) {
           {vehicle.horsepower} HP · {vehicle.color}
         </Text>
       </View>
-      <Text style={styles.resultType}>VEHICLE</Text>
+      <Text style={styles.resultType}>{t("VEHICLE")}</Text>
       <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
     </Pressable>
   );
 }
 
 function CrewRow({ crew }: { crew: CrewResult }) {
+  const { t } = useLanguage();
   return (
     <Pressable
       accessibilityRole="button"
@@ -321,19 +327,20 @@ function CrewRow({ crew }: { crew: CrewResult }) {
           {crew.name}
         </Text>
         <Text numberOfLines={1} style={styles.resultSubtitle}>
-          {crew.city || crew.description || "NOXA crew"}
+          {crew.city || crew.description || t("NOXA crew")}
         </Text>
       </View>
-      <Text style={styles.resultType}>{crew.is_public ? "PUBLIC" : "PRIVATE"}</Text>
+      <Text style={styles.resultType}>{crew.is_public ? t("PUBLIC") : t("PRIVATE")}</Text>
       <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
     </Pressable>
   );
 }
 
 function EventRow({ event }: { event: EventResult }) {
+  const { t } = useLanguage();
   const parsedDate = new Date(event.starts_at);
   const dateText = Number.isNaN(parsedDate.getTime())
-    ? "Date unavailable"
+    ? t("Date unavailable")
     : eventDateFormatter.format(parsedDate);
 
   return (
@@ -359,18 +366,20 @@ function EventRow({ event }: { event: EventResult }) {
 }
 
 function ErrorBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.errorBanner}>
       <Ionicons name="alert-circle-outline" size={19} color={colors.primaryHover} />
-      <Text style={styles.errorText}>{message}</Text>
+      <Text style={styles.errorText}>{t(message)}</Text>
       <Pressable accessibilityRole="button" onPress={onRetry}>
-        <Text style={styles.retryText}>RETRY</Text>
+        <Text style={styles.retryText}>{t("RETRY")}</Text>
       </Pressable>
     </View>
   );
 }
 
 export default function SearchScreen() {
+  const { t } = useLanguage();
   const [activeFilter, setActiveFilter] = useState<SearchFilter>("all");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResults>(emptyResults);
@@ -462,7 +471,7 @@ export default function SearchScreen() {
       events: (eventsResult.data ?? []) as EventResult[],
     });
     setErrorMessage(
-      firstError ? "Some live search results could not be loaded." : null,
+      firstError ? t("Some live search results could not be loaded.") : null,
     );
     setIsLoading(false);
   }, []);
@@ -511,7 +520,7 @@ export default function SearchScreen() {
               autoCorrect={false}
               maxLength={80}
               onChangeText={setQuery}
-              placeholder="Drivers, vehicles, events, crews…"
+              placeholder={t("Drivers, vehicles, events, crews…")}
               placeholderTextColor={colors.textQuiet}
               selectionColor={colors.primary}
               style={styles.searchInput}
@@ -519,7 +528,7 @@ export default function SearchScreen() {
             />
             {query ? (
               <Pressable
-                accessibilityLabel="Clear search"
+                accessibilityLabel={t("Clear search")}
                 accessibilityRole="button"
                 hitSlop={8}
                 onPress={() => setQuery("")}
@@ -565,23 +574,23 @@ export default function SearchScreen() {
           {isLoading && !hasAnyResults ? (
             <View style={styles.loadingState}>
               <ActivityIndicator color={colors.primary} />
-              <Text style={styles.loadingText}>Loading live NOXA results…</Text>
+              <Text style={styles.loadingText}>{t("Loading live NOXA results…")}</Text>
             </View>
           ) : visibleResultCount === 0 ? (
             <NoxaEmptyState
               icon="search-outline"
-              title={hasQuery ? "No live matches" : "Nothing to explore yet"}
+              title={hasQuery ? t("No live matches") : t("Nothing to explore yet")}
               body={
                 hasQuery
                   ? `No drivers, vehicles, events, or crews match “${query.trim()}”.`
-                  : "New public NOXA activity will appear here."
+                  : t("New public NOXA activity will appear here.")
               }
             />
           ) : (
             <>
               {showDrivers && results.drivers.length > 0 ? (
                 <View style={styles.section}>
-                  <SectionHeading count={results.drivers.length} title="Drivers" />
+                  <SectionHeading count={results.drivers.length} title={t("Drivers")} />
                   {hasQuery ? (
                     <View style={styles.resultStack}>
                       {results.drivers.map((driver) => (
@@ -604,7 +613,7 @@ export default function SearchScreen() {
 
               {showEvents && results.events.length > 0 ? (
                 <View style={styles.section}>
-                  <SectionHeading count={results.events.length} title="Upcoming events" />
+                  <SectionHeading count={results.events.length} title={t("Upcoming events")} />
                   <View style={styles.resultStack}>
                     {results.events.map((event) => (
                       <EventRow event={event} key={event.id} />
@@ -615,7 +624,7 @@ export default function SearchScreen() {
 
               {showCrews && results.crews.length > 0 ? (
                 <View style={styles.section}>
-                  <SectionHeading count={results.crews.length} title="Crews" />
+                  <SectionHeading count={results.crews.length} title={t("Crews")} />
                   <View style={styles.resultStack}>
                     {results.crews.map((crew) => (
                       <CrewRow crew={crew} key={crew.id} />
@@ -626,7 +635,7 @@ export default function SearchScreen() {
 
               {showVehicles && results.vehicles.length > 0 ? (
                 <View style={styles.section}>
-                  <SectionHeading count={results.vehicles.length} title="Vehicles" />
+                  <SectionHeading count={results.vehicles.length} title={t("Vehicles")} />
                   <View style={styles.resultStack}>
                     {results.vehicles.map((vehicle) => (
                       <VehicleRow key={vehicle.id} vehicle={vehicle} />

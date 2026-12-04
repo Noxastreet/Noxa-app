@@ -59,7 +59,7 @@ assert(
 );
 
 assert(
-  /function DriveTogetherNavigationChrome[\s\S]*!following[\s\S]*accessibilityLabel="Recenter Drive Together navigation"[\s\S]*onPress=\{onRecenter\}/.test(home)
+  /function DriveTogetherNavigationChrome[\s\S]*!following[\s\S]*accessibilityLabel=(?:"Recenter Drive Together navigation"|\{t\(["']Recenter Drive Together navigation["']\)\})[\s\S]*onPress=\{onRecenter\}/.test(home)
     && /const recenterDriveTogether = useCallback[\s\S]{0,320}setIsDriveTogetherFollowing\(true\)/.test(home),
   'Drive Together must expose Recenter after a manual pan and resume the existing follow camera.',
 );

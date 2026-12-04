@@ -1,3 +1,4 @@
+import { getLanguage } from '@/src/i18n/language';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import {
@@ -404,7 +405,7 @@ export async function calculateDriveRoute(
   points: { latitude: number; longitude: number }[],
 ): Promise<DriveRouteResult> {
   const { data, error } = await supabase.functions.invoke<DriveRouteResult>('drive-route', {
-    body: { points },
+    body: { points, language: getLanguage() },
   });
   if (error) {
     const status = error instanceof FunctionsHttpError ? error.context.status : undefined;

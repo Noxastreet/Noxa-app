@@ -57,10 +57,10 @@ assert(
 );
 
 assert(
-  /title: 'Connect'/.test(card)
-    && /title: 'Accept'/.test(card)
-    && /title: 'Connection sent'/.test(card)
-    && /title: 'Invite to Drive'/.test(card),
+  /title: (?:'Connect'|t\(["']Connect["']\))/.test(card)
+    && /title: (?:'Accept'|t\(["']Accept["']\))/.test(card)
+    && /title: (?:'Connection sent'|t\(["']Connection sent["']\))/.test(card)
+    && /title: (?:'Invite to Drive'|t\(["']Invite to Drive["']\))/.test(card),
   'Driver card must expose contextual social actions instead of one generic profile action.',
 );
 
@@ -103,7 +103,7 @@ assert(
 );
 assert(
   /disabled=\{primaryAction.disabled \|\| Boolean\(error\) \|\| unavailable\}/.test(card)
-    && /title="Retry"/.test(card),
+    && /title=(?:"Retry"|\{t\(["']Retry["']\)\})/.test(card),
   'Failed/private driver state must gate actions and offer retry for loading errors.',
 );
 await import('./test-map-driver-card.mjs');

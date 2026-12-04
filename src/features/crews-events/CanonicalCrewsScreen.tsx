@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -94,8 +95,8 @@ function getOwnerName(row: CrewRow) {
   return relation?.display_name || relation?.username || "NOXA driver";
 }
 
-function formatDrive(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
+function formatDrive(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
     weekday: "short",
     hour: "numeric",
     minute: "2-digit",
@@ -145,13 +146,14 @@ function CrewFilterControl({
   discoverCount?: number;
   onChange: (value: CrewFilter) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <NoxaSegmentedControl
-      accessibilityLabel="Crew view"
+      accessibilityLabel={t("Crew view")}
       onChange={onChange}
       options={[
-        { value: "mine", label: "YOUR CREWS", count: myCount },
-        { value: "discover", label: "DISCOVER", count: discoverCount },
+        { value: "mine", label: t("YOUR CREWS"), count: myCount },
+        { value: "discover", label: t("DISCOVER"), count: discoverCount },
       ]}
       value={value}
     />
@@ -169,6 +171,7 @@ function HeroCrew({
   busy: boolean;
   onAction: (crew: Crew) => void;
 }) {
+  const { t, locale } = useLanguage();
   const label = actionLabel(crew);
   const canAction = !["OWNER", "INVITE ONLY"].includes(label);
   const artworkUri = crew.cover_image_url || event?.cover_image_url || null;
@@ -194,7 +197,7 @@ function HeroCrew({
 
         <View style={styles.heroTopRow}>
           <CanonicalPill
-            label={crew.isCurrentUserMember ? "YOUR CREW" : "DISCOVER"}
+            label={crew.isCurrentUserMember ? t("YOUR CREW") : t("DISCOVER")}
             tone={event ? "accent" : "neutral"}
           />
           <View style={styles.heroMenuButton}>
@@ -210,20 +213,20 @@ function HeroCrew({
                 {crew.name.toUpperCase()}
               </Text>
               <Text numberOfLines={1} style={styles.heroMeta}>
-                {(crew.city || "NOXA").toUpperCase()}{crew.memberCount === null ? " · CREW" : ` · ${crew.memberCount} MEMBERS`}
+                {(crew.city || "NOXA").toUpperCase()}{crew.memberCount === null ? " · CREW" : " · " + t("{count} members", { count: String(crew.memberCount) })}
               </Text>
             </View>
           </View>
 
           {event ? (
             <Text numberOfLines={1} style={styles.heroSignal}>
-              NEXT: {event.title.toUpperCase()} · {formatDrive(event.starts_at)}
+              {t("NEXT:")} {event.title.toUpperCase()} · {formatDrive(event.starts_at, locale)}
             </Text>
           ) : null}
 
           <View style={styles.heroFooter}>
             <View style={styles.organizerBlock}>
-              <Text style={styles.organizerEyebrow}>ORGANIZER</Text>
+              <Text style={styles.organizerEyebrow}>{t("ORGANIZER")}</Text>
               <Text numberOfLines={1} style={styles.organizerName}>
                 {crew.ownerName}
               </Text>
@@ -234,7 +237,7 @@ function HeroCrew({
                 compact
                 disabled={!canAction || busy}
                 loading={busy}
-                label={label}
+                label={t(label)}
                 variant={crew.isCurrentUserMember ? "surface" : "accent"}
                 onPress={() => onAction(crew)}
               />
@@ -247,6 +250,7 @@ function HeroCrew({
 }
 
 function CompactCrewCard({ crew, event }: { crew: Crew; event?: CrewEvent }) {
+  const { t } = useLanguage();
   return (
     <NoxaPressableSurface
       accessibilityLabel={`Open ${crew.name}`}
@@ -266,7 +270,7 @@ function CompactCrewCard({ crew, event }: { crew: Crew; event?: CrewEvent }) {
         <View style={styles.compactShade} />
         <View style={styles.compactTop}>
           <CanonicalPill
-            label={crew.isCurrentUserMember ? "YOURS" : "DISCOVER"}
+            label={crew.isCurrentUserMember ? t("YOURS") : t("DISCOVER")}
           />
           {crew.memberCount !== null ? <Text style={styles.compactMemberCount}>{crew.memberCount}</Text> : null}
         </View>
@@ -287,9 +291,10 @@ function CompactCrewCard({ crew, event }: { crew: Crew; event?: CrewEvent }) {
 }
 
 function UpcomingDrive({ event, crew }: { event: CrewEvent; crew?: Crew }) {
+  const { t, locale } = useLanguage();
   const date = new Date(event.starts_at);
-  const day = new Intl.DateTimeFormat(undefined, { day: "2-digit" }).format(date);
-  const month = new Intl.DateTimeFormat(undefined, { month: "short" })
+  const day = new Intl.DateTimeFormat(locale, { day: "2-digit" }).format(date);
+  const month = new Intl.DateTimeFormat(locale, { month: "short" })
     .format(date)
     .replace(".", "")
     .toUpperCase();
@@ -307,15 +312,15 @@ function UpcomingDrive({ event, crew }: { event: CrewEvent; crew?: Crew }) {
         <Text style={styles.dateMonth}>{month}</Text>
       </View>
       <View style={styles.driveCopy}>
-        <Text style={styles.driveEyebrow}>UPCOMING FROM YOUR CREW</Text>
+        <Text style={styles.driveEyebrow}>{t("UPCOMING FROM YOUR CREW")}</Text>
         <Text numberOfLines={1} style={styles.driveTitle}>
           {event.title.toUpperCase()}
         </Text>
         <Text numberOfLines={1} style={styles.driveMeta}>
-          {formatDrive(event.starts_at)} · {event.location_name}
+          {formatDrive(event.starts_at, locale)} · {event.location_name}
         </Text>
         <Text numberOfLines={1} style={styles.driveSignal}>
-          {crew ? `Hosted by ${crew.name}` : "Crew members are invited"}
+          {crew ? t("Hosted by {name}", { name: crew.name }) : t("Crew members are invited")}
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={20} color={colors.textQuiet} />
@@ -340,6 +345,7 @@ function CreateCrewModal({
     joinPolicy: JoinPolicy;
   }) => void;
 }) {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
@@ -372,14 +378,14 @@ function CreateCrewModal({
           ]}
         >
           <Pressable
-            accessibilityLabel="Close"
+            accessibilityLabel={t("Close")}
             accessibilityRole="button"
             onPress={close}
             style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
           >
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </Pressable>
-          <Text style={styles.modalTitle}>CREATE CREW</Text>
+          <Text style={styles.modalTitle}>{t("CREATE CREW")}</Text>
           <View style={styles.iconButton} />
         </View>
 
@@ -397,17 +403,17 @@ function CreateCrewModal({
               </View>
               <View>
                 <Text numberOfLines={1} style={styles.previewTitle}>
-                  {(name || "YOUR CREW").toUpperCase()}
+                  {(name || t("YOUR CREW")).toUpperCase()}
                 </Text>
                 <Text style={styles.previewMeta}>
-                  {(city || "YOUR CITY").toUpperCase()}
+                  {(city || t("YOUR CITY")).toUpperCase()}
                 </Text>
               </View>
             </View>
           </CanonicalArtwork>
 
           <View style={styles.field}>
-            <Text style={styles.fieldLabel}>CREW NAME</Text>
+            <Text style={styles.fieldLabel}>{t("CREW NAME")}</Text>
             <TextInput
               autoCapitalize="words"
               maxLength={60}
@@ -421,7 +427,7 @@ function CreateCrewModal({
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.fieldLabel}>CITY</Text>
+            <Text style={styles.fieldLabel}>{t("CITY")}</Text>
             <TextInput
               autoCapitalize="words"
               maxLength={80}
@@ -435,12 +441,12 @@ function CreateCrewModal({
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.fieldLabel}>DESCRIPTION</Text>
+            <Text style={styles.fieldLabel}>{t("DESCRIPTION")}</Text>
             <TextInput
               maxLength={500}
               multiline
               onChangeText={setDescription}
-              placeholder="What brings your crew together?"
+              placeholder={t("What brings your crew together?")}
               placeholderTextColor={colors.textQuiet}
               selectionColor={colors.primary}
               style={[styles.input, styles.textArea]}
@@ -449,11 +455,11 @@ function CreateCrewModal({
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.fieldLabel}>ACCESS</Text>
+            <Text style={styles.fieldLabel}>{t("ACCESS")}</Text>
             <View style={styles.optionRow}>
               {[
-                { label: "PUBLIC", value: true },
-                { label: "PRIVATE", value: false },
+                { label: t("PUBLIC"), value: true },
+                { label: t("PRIVATE"), value: false },
               ].map((option) => (
                 <Pressable
                   key={option.label}
@@ -481,12 +487,12 @@ function CreateCrewModal({
 
           {isPublic ? (
             <View style={styles.field}>
-              <Text style={styles.fieldLabel}>JOIN POLICY</Text>
+              <Text style={styles.fieldLabel}>{t("JOIN POLICY")}</Text>
               <View style={styles.optionRow}>
                 {[
-                  { label: "OPEN", value: "open" as JoinPolicy },
-                  { label: "APPROVAL", value: "approval" as JoinPolicy },
-                  { label: "INVITE", value: "invite_only" as JoinPolicy },
+                  { label: t("OPEN"), value: "open" as JoinPolicy },
+                  { label: t("APPROVAL"), value: "approval" as JoinPolicy },
+                  { label: t("INVITE"), value: "invite_only" as JoinPolicy },
                 ].map((option) => (
                   <Pressable
                     key={option.value}
@@ -523,7 +529,7 @@ function CreateCrewModal({
           <CanonicalPrimaryButton
             disabled={name.trim().length < 2 || creating}
             loading={creating}
-            label="CREATE CREW"
+            label={t("CREATE CREW")}
             onPress={() =>
               onSubmit({
                 name,
@@ -541,6 +547,7 @@ function CreateCrewModal({
 }
 
 export default function CanonicalCrewsScreen() {
+  const { t } = useLanguage();
   const { gutter } = useResponsive();
   const [crews, setCrews] = useState<Crew[]>([]);
   const [events, setEvents] = useState<CrewEvent[]>([]);
@@ -713,10 +720,10 @@ export default function CanonicalCrewsScreen() {
       const label = actionLabel(crew);
 
       if (label === "JOINED") {
-        Alert.alert("Leave crew?", `Leave ${crew.name}?`, [
-          { text: "Cancel", style: "cancel" },
+        Alert.alert(t("Leave crew?"), t("Leave {name}?", { name: crew.name }), [
+          { text: t("Cancel"), style: "cancel" },
           {
-            text: "Leave",
+            text: t("Leave"),
             style: "destructive",
             onPress: async () => {
               setBusyCrewId(crew.id);
@@ -758,7 +765,7 @@ export default function CanonicalCrewsScreen() {
       await load(false);
       setBusyCrewId(null);
     },
-    [busyCrewId, load, userId],
+    [busyCrewId, load, t, userId],
   );
 
   const createCrew = useCallback(
@@ -808,7 +815,7 @@ export default function CanonicalCrewsScreen() {
       return (
         <NoxaSurface style={styles.stateCard}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={styles.stateText}>Loading crews…</Text>
+          <Text style={styles.stateText}>{t("Loading crews…")}</Text>
         </NoxaSurface>
       );
     }
@@ -818,15 +825,15 @@ export default function CanonicalCrewsScreen() {
         <NoxaSurface style={styles.stateCard}>
           <Ionicons name="people-outline" size={36} color={colors.primary} />
           <Text style={styles.stateTitle}>
-            {filter === "mine" ? "No crews yet" : "No crews to discover yet"}
+            {filter === "mine" ? t("No crews yet") : t("No crews to discover yet")}
           </Text>
           <Text style={styles.stateText}>
             {filter === "mine"
-              ? "Create a crew or discover a community that matches your road."
-              : "New public crews will appear here when drivers create them."}
+              ? t("Create a crew or discover a community that matches your road.")
+              : t("New public crews will appear here when drivers create them.")}
           </Text>
           <CanonicalPrimaryButton
-            label={filter === "mine" ? "CREATE CREW" : "REFRESH"}
+            label={filter === "mine" ? t("CREATE CREW") : t("REFRESH")}
             variant={filter === "mine" ? "accent" : "surface"}
             onPress={() =>
               filter === "mine" ? setCreateVisible(true) : void load(false)
@@ -848,7 +855,7 @@ export default function CanonicalCrewsScreen() {
         {secondaryCrews.length ? (
           <>
             <CanonicalSectionHeader
-              title={filter === "mine" ? "MORE OF YOUR CREWS" : "ACTIVE NEAR YOU"}
+              title={filter === "mine" ? t("MORE OF YOUR CREWS") : t("ACTIVE NEAR YOU")}
             />
             <ScrollView
               horizontal
@@ -873,12 +880,12 @@ export default function CanonicalCrewsScreen() {
         <View style={styles.peopleStrip}>
           <View style={styles.peopleCopy}>
             <Text style={styles.peopleEyebrow}>
-              {filter === "mine" ? "YOUR COMMUNITY" : "COMMUNITY"}
+              {filter === "mine" ? t("YOUR COMMUNITY") : t("COMMUNITY")}
             </Text>
             <Text style={styles.peopleText}>
               {filter === "mine"
-                ? `${myCrews.length} crew${myCrews.length === 1 ? "" : "s"} connected to your garage`
-                : `${discovery.length} public crew${discovery.length === 1 ? "" : "s"} to discover`}
+                ? t("{count} crews connected to your garage", { count: String(myCrews.length) })
+                : t("{count} public crews to discover", { count: String(discovery.length) })}
             </Text>
           </View>
           <CanonicalAvatarStack
@@ -891,6 +898,7 @@ export default function CanonicalCrewsScreen() {
       </>
     );
   }, [
+    t,
     busyCrewId,
     discovery.length,
     eventForCrew,
@@ -925,16 +933,16 @@ export default function CanonicalCrewsScreen() {
         <NoxaRootHeader
           actions={
             <NoxaButton
-              accessibilityLabel="Create crew"
+              accessibilityLabel={t("Create crew")}
               leadingIcon={<Ionicons name="add" size={16} color={colors.text} />}
               onPress={() => setCreateVisible(true)}
               size="sm"
-              title="CREATE"
+              title={t("CREATE")}
               variant="secondary"
             />
           }
-          subtitle="Find your people. Drive together."
-          title="CREWS"
+          subtitle={t("Find your people. Drive together.")}
+          title={t("CREWS")}
         />
 
         <CrewFilterControl

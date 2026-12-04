@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -59,6 +60,7 @@ const pages: readonly OnboardingPage[] = [
 ];
 
 export default function OnboardingScreen() {
+  const { t } = useLanguage();
   const { replay } = useLocalSearchParams<{ replay?: string }>();
   const isReplay = replay === '1';
   const { width } = useWindowDimensions();
@@ -115,11 +117,11 @@ export default function OnboardingScreen() {
     } catch {
       isFinishingRef.current = false;
       Alert.alert(
-        'Could not finish setup',
-        'NOXA could not save onboarding completion. Check your connection and try again.',
+        t('Could not finish setup'),
+        t('NOXA could not save onboarding completion. Check your connection and try again.'),
       );
     }
-  }, [isReplay, userId]);
+  }, [isReplay, t, userId]);
 
   const continueFromIntro = useCallback(() => {
     if (isReplay) {
@@ -227,7 +229,7 @@ export default function OnboardingScreen() {
       <View style={styles.screen}>
         <View style={styles.header}>
           <NoxaCompactLogo size="sm" />
-          {isReplay ? <Text style={styles.replayLabel}>REPLAY</Text> : null}
+          {isReplay ? <Text style={styles.replayLabel}>{t("REPLAY")}</Text> : null}
         </View>
 
         <FlatList
@@ -241,7 +243,7 @@ export default function OnboardingScreen() {
           pagingEnabled
           renderItem={({ item, index }) => (
             <ScrollView
-              accessibilityLabel={`${item.title}. ${item.body}`}
+              accessibilityLabel={`${t(item.title)}. ${t(item.body)}`}
               contentContainerStyle={styles.page}
               showsVerticalScrollIndicator={false}
               style={{ width }}>
@@ -278,11 +280,11 @@ export default function OnboardingScreen() {
             </View>
             {pageIndex < pages.length - 1 ? (
               <Pressable
-                accessibilityLabel="Close onboarding replay"
+                accessibilityLabel={t("Close onboarding replay")}
                 accessibilityRole="button"
                 onPress={continueFromIntro}
                 style={({ pressed }) => [styles.skipButton, pressed && styles.pressed]}>
-                <Text maxFontSizeMultiplier={1.6} style={styles.skipText}>Close</Text>
+                <Text maxFontSizeMultiplier={1.6} style={styles.skipText}>{t("Close")}</Text>
               </Pressable>
             ) : (
               <View style={styles.skipPlaceholder} />
@@ -292,7 +294,7 @@ export default function OnboardingScreen() {
             disabled={!userId || isFinishingRef.current}
             fullWidth
             onPress={pageIndex === pages.length - 1 ? continueFromIntro : () => goToPage(pageIndex + 1)}
-            title={pageIndex === pages.length - 1 ? 'Done' : 'Next'}
+            title={pageIndex === pages.length - 1 ? t('Done') : t('Next')}
           />
         </View>
       </View>

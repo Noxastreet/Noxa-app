@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -19,6 +20,7 @@ function backToSignIn() {
 }
 
 export default function ForgotPasswordScreen() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
@@ -84,17 +86,17 @@ export default function ForgotPasswordScreen() {
   };
 
   const resendTitle =
-    secondsRemaining > 0 ? `Resend in ${secondsRemaining}s` : 'Resend reset email';
+    secondsRemaining > 0 ? t("Resend in {seconds}s", { seconds: String(secondsRemaining) }) : t("Resend reset email");
 
   return (
     <NoxaAuthScreen
       onBack={backToSignIn}
       subtitle={
         sentTo
-          ? `If a NOXA account exists for ${sentTo}, a reset link will arrive there. Check spam if you do not see it.`
+          ? t("If a NOXA account exists for {email}, a reset link will arrive there. Check spam if you do not see it.", { email: sentTo })
           : "Enter the email address linked to your NOXA account. We'll request a reset link."
       }
-      title={sentTo ? 'Check your inbox.' : 'Reset password.'}>
+      title={sentTo ? t("Check your inbox.") : t("Reset password.")}>
       {sentTo ? (
         <View style={styles.successContent}>
           <View style={styles.successIcon}>
@@ -109,10 +111,10 @@ export default function ForgotPasswordScreen() {
               title={resendTitle}
               variant="secondary"
             />
-            <NoxaButton fullWidth onPress={backToSignIn} title="Back to Sign In" variant="secondary" />
+            <NoxaButton fullWidth onPress={backToSignIn} title={t("Back to Sign In")} variant="secondary" />
           </View>
           {statusMessage ? <Text style={styles.statusMessage}>{statusMessage}</Text> : null}
-          {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+          {formError ? <Text style={styles.formError}>{t(formError)}</Text> : null}
         </View>
       ) : (
         <View style={styles.form}>
@@ -120,10 +122,10 @@ export default function ForgotPasswordScreen() {
             autoCapitalize="none"
             autoComplete="email"
             editable={!isLoading}
-            error={emailError}
+            error={emailError ? t(emailError) : undefined}
             inputMode="email"
             keyboardType="email-address"
-            label="Email"
+            label={t("Email")}
             onChangeText={(value) => {
               setEmail(value);
               if (emailError) setEmailError(undefined);
@@ -135,7 +137,7 @@ export default function ForgotPasswordScreen() {
             value={email}
           />
 
-          {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+          {formError ? <Text style={styles.formError}>{t(formError)}</Text> : null}
 
           <View style={styles.submit}>
             <NoxaButton
@@ -143,11 +145,11 @@ export default function ForgotPasswordScreen() {
               fullWidth
               loading={isLoading}
               onPress={() => void sendResetLink()}
-              title="Send Reset Link"
+              title={t("Send Reset Link")}
             />
           </View>
 
-          <NoxaButton fullWidth onPress={backToSignIn} title="Back to Sign In" variant="ghost" size="md" />
+          <NoxaButton fullWidth onPress={backToSignIn} title={t("Back to Sign In")} variant="ghost" size="md" />
         </View>
       )}
     </NoxaAuthScreen>

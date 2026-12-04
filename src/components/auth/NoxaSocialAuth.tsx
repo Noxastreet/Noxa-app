@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -16,6 +17,7 @@ import { colors, spacing, typography } from '@/src/theme';
 type SocialProvider = 'apple' | 'google';
 
 export function NoxaSocialAuth() {
+  const { t } = useLanguage();
   const [activeProvider, setActiveProvider] = useState<SocialProvider | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export function NoxaSocialAuth() {
     <View style={styles.section}>
       <View style={styles.divider}>
         <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>or continue with</Text>
+        <Text style={styles.dividerText}>{t("or continue with")}</Text>
         <View style={styles.dividerLine} />
       </View>
 
@@ -93,7 +95,7 @@ export function NoxaSocialAuth() {
 
       {errorMessage ? (
         <Text accessibilityLiveRegion="polite" style={styles.error}>
-          {errorMessage}
+          {t(errorMessage)}
         </Text>
       ) : null}
     </View>

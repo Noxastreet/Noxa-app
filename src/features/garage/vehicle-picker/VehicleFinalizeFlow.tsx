@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useMemo, useState } from 'react';
@@ -34,6 +35,7 @@ const progressByStep: Record<FinalizeStep, `${number}%`> = {
 };
 
 export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: VehicleFinalizeFlowProps) {
+  const { t } = useLanguage();
   const [step, setStep] = useState<FinalizeStep>('color');
   const [selectedColor, setSelectedColor] = useState<VehicleColorOption | null>(null);
   const [coverAsset, setCoverAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
@@ -128,10 +130,10 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {step === 'color' ? (
           <VehiclePickerStage
-            eyebrow="YOUR VEHICLE"
+            eyebrow={t("YOUR VEHICLE")}
             onBack={goBack}
-            subtitle="Choose the closest color. You can refine it later in Garage."
-            title="Choose color">
+            subtitle={t("Choose the closest color. You can refine it later in Garage.")}
+            title={t("Choose color")}>
             <VehicleIdentityPreview
               generation={generation?.label}
               make={make?.name}
@@ -158,7 +160,7 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
               disabled={!selectedColor}
               onPress={() => setStep('photo')}
               style={({ pressed }) => [styles.primaryButton, !selectedColor && styles.disabled, pressed && selectedColor && styles.pressed]}>
-              <Text style={styles.primaryButtonText}>CONTINUE</Text>
+              <Text style={styles.primaryButtonText}>{t("CONTINUE")}</Text>
               <Ionicons name="arrow-forward" size={17} color={colors.text} />
             </Pressable>
           </VehiclePickerStage>
@@ -166,10 +168,10 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
 
         {step === 'photo' ? (
           <VehiclePickerStage
-            eyebrow={selectedColor?.name.toUpperCase() ?? 'PHOTO'}
+            eyebrow={selectedColor?.name.toUpperCase() ?? t("PHOTO")}
             onBack={goBack}
-            subtitle="Make the vehicle recognizable in Garage. A photo is optional."
-            title="Add a photo">
+            subtitle={t("Make the vehicle recognizable in Garage. A photo is optional.")}
+            title={t("Add a photo")}>
             <VehicleIdentityPreview
               generation={generation?.label}
               make={make?.name}
@@ -188,7 +190,7 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
               accessibilityRole="button"
               onPress={() => setStep('confirm')}
               style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
-              <Text style={styles.primaryButtonText}>{coverAsset ? 'CONTINUE' : 'CONTINUE WITHOUT PHOTO'}</Text>
+              <Text style={styles.primaryButtonText}>{coverAsset ? t("CONTINUE") : t("CONTINUE WITHOUT PHOTO")}</Text>
               <Ionicons name="arrow-forward" size={17} color={colors.text} />
             </Pressable>
           </VehiclePickerStage>
@@ -196,10 +198,10 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
 
         {step === 'confirm' && selectedColor ? (
           <VehiclePickerStage
-            eyebrow="READY FOR GARAGE"
+            eyebrow={t("READY FOR GARAGE")}
             onBack={goBack}
-            subtitle="You can add power, tuning and other build details later."
-            title="Add to garage">
+            subtitle={t("You can add power, tuning and other build details later.")}
+            title={t("Add to garage")}>
             <View style={styles.finalCard}>
               <View style={styles.finalArtwork}>
                 {coverAsset ? (
@@ -219,7 +221,7 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
               </View>
               <View style={styles.finalNote}>
                 <Ionicons name="information-circle-outline" size={17} color={colors.textMuted} />
-                <Text style={styles.finalNoteText}>Saved as Public by default. Visibility can be changed later.</Text>
+                <Text style={styles.finalNoteText}>{t("Saved as Public by default. Visibility can be changed later.")}</Text>
               </View>
             </View>
 
@@ -231,7 +233,7 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
               onPress={() => void saveVehicle()}
               style={({ pressed }) => [styles.primaryButton, isSaving && styles.disabled, pressed && !isSaving && styles.pressed]}>
               {isSaving ? <ActivityIndicator color={colors.text} size="small" /> : <Ionicons name="add" size={18} color={colors.text} />}
-              <Text style={styles.primaryButtonText}>{isSaving ? 'ADDING…' : 'ADD TO GARAGE'}</Text>
+              <Text style={styles.primaryButtonText}>{isSaving ? t("ADDING…") : t("ADD TO GARAGE")}</Text>
             </Pressable>
           </VehiclePickerStage>
         ) : null}
