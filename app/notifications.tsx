@@ -1,3 +1,4 @@
+import { useLanguage, translate, type Language } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -88,7 +89,7 @@ function BackButton() {
   const { t } = useLanguage();
   return (
     <NoxaMotionPressable
-      accessibilityLabel="Go back"
+      accessibilityLabel={t("Go back")}
       accessibilityRole="button"
       onPress={() => router.back()}
       style={[styles.headerAction]}>
@@ -203,7 +204,7 @@ function ActivityRow({
                 onRespond(item, true);
               }}
               style={[styles.acceptButton, isBusy && styles.disabled]}>
-              <Text style={styles.acceptText}>{isBusy ? 'Working…' : 'Accept'}</Text>
+              <Text style={styles.acceptText}>{isBusy ? t("Working…") : t("Accept")}</Text>
             </NoxaMotionPressable>
             <NoxaMotionPressable
               accessibilityRole="button"
@@ -213,7 +214,7 @@ function ActivityRow({
                 onRespond(item, false);
               }}
               style={[styles.declineButton, isBusy && styles.disabled]}>
-              <Text style={styles.declineText}>Decline</Text>
+              <Text style={styles.declineText}>{t("Decline")}</Text>
             </NoxaMotionPressable>
           </View>
         ) : null}
@@ -526,7 +527,7 @@ export default function NotificationsScreen() {
           left={<BackButton />}
           right={
             <NoxaMotionPressable
-              accessibilityLabel="Refresh activity"
+              accessibilityLabel={t("Refresh activity")}
               accessibilityRole="button"
               onPress={() => void loadActivities(true)}
               style={[styles.headerAction]}>
@@ -564,17 +565,17 @@ export default function NotificationsScreen() {
                   accessibilityRole="button"
                   onPress={() => router.push('/sign-in')}
                   style={[styles.primaryAction]}>
-                  <Text style={styles.primaryActionText}>SIGN IN</Text>
+                  <Text style={styles.primaryActionText}>{t("SIGN IN")}</Text>
                 </NoxaMotionPressable>
               </View>
             ) : errorMessage ? (
               <View style={styles.emptyStack}>
-                <NoxaEmptyState icon="cloud-offline-outline" title="Notifications unavailable" body={errorMessage} />
+                <NoxaEmptyState icon="cloud-offline-outline" title={t("Notifications unavailable")} body={errorMessage} />
                 <NoxaMotionPressable
                   accessibilityRole="button"
                   onPress={() => void loadActivities()}
                   style={[styles.primaryAction]}>
-                  <Text style={styles.primaryActionText}>TRY AGAIN</Text>
+                  <Text style={styles.primaryActionText}>{t("TRY AGAIN")}</Text>
                 </NoxaMotionPressable>
               </View>
             ) : activities.length === 0 ? (

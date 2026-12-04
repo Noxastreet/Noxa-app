@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -1523,7 +1524,7 @@ export function DriveTogetherMapLayer({
     <View style={styles.composer}>
       <View style={styles.sheetHeader}>
         <NoxaMotionPressable accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t("Back")}
           onPress={() => {
             if (composerMode === 'change-destination') {
               transitionComposerMode('room', 'back');
@@ -1562,7 +1563,7 @@ export function DriveTogetherMapLayer({
             </Text>
           </View>
           <NoxaMotionPressable accessibilityRole="button" onPress={cancelMapPick} style={styles.smallGhostButton}>
-            <Text style={styles.smallGhostText}>Cancel</Text>
+            <Text style={styles.smallGhostText}>{t("Cancel")}</Text>
           </NoxaMotionPressable>
         </View>
       ) : (
@@ -1583,7 +1584,7 @@ export function DriveTogetherMapLayer({
               <ActivityIndicator color={colors.primary} size="small" />
             ) : searchQuery ? (
               <NoxaMotionPressable accessibilityRole="button" style={styles.searchClear}
-                accessibilityLabel="Clear destination search"
+                accessibilityLabel={t("Clear destination search")}
                 onPress={() => setSearchQuery('')}>
                 <Ionicons name="close-circle" size={18} color={colors.textMuted} />
               </NoxaMotionPressable>
@@ -1685,7 +1686,7 @@ export function DriveTogetherMapLayer({
       <View style={styles.composer}>
         <View style={styles.sheetHeader}>
           <NoxaMotionPressable accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={t("Back")}
             onPress={() => {
               if (composerMode === 'invite-drivers') {
                 transitionComposerMode('room', 'back');
@@ -1710,7 +1711,7 @@ export function DriveTogetherMapLayer({
         </View>
 
         <NoxaMotionPressable
-          accessibilityLabel="Quick add a driver"
+          accessibilityLabel={t("Quick add a driver")}
           accessibilityRole="button"
           onPress={() =>
             router.push({
@@ -1898,7 +1899,7 @@ export function DriveTogetherMapLayer({
               </Text>
               {roomActive && myDistance !== null ? (
                 <Text style={styles.myDistance}>
-                  {navigation.projection?.arrived ? 'ARRIVED' : formatQuickRemainingDistance(myDistance)}
+                  {navigation.projection?.arrived ? t("ARRIVED") : formatQuickRemainingDistance(myDistance)}
                 </Text>
               ) : null}
             </View>
@@ -1926,7 +1927,7 @@ export function DriveTogetherMapLayer({
         </NoxaMotionPressable>
 
         <NoxaMotionPressable
-          accessibilityLabel="Hide Drive Together panel"
+          accessibilityLabel={t("Hide Drive Together panel")}
           accessibilityRole="button"
           onPress={closePanel}
           style={[
@@ -2023,14 +2024,14 @@ export function DriveTogetherMapLayer({
               <Text style={styles.noticeBody}>{t(navigation.error)}</Text>
             </View>
             <NoxaMotionPressable accessibilityRole="button" onPress={navigation.retry} style={styles.inlineButton}>
-              <Text style={styles.inlineButtonText}>Retry</Text>
+              <Text style={styles.inlineButtonText}>{t("Retry")}</Text>
             </NoxaMotionPressable>
           </View>
         ) : null}
 
         {roomActive ? (
           <View style={styles.quickActions}>
-            <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ selected: following }} accessibilityLabel={following ? 'Stop following the route' : 'Follow the route'}
+            <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ selected: following }} accessibilityLabel={following ? t("Stop following the route") : t("Follow the route")}
               onPress={() => onFollowingChange(!following)}
               style={styles.quickAction}>
               <Ionicons
@@ -2060,7 +2061,7 @@ export function DriveTogetherMapLayer({
                 (occupiedSlots >= 8 || !isHost) && styles.actionDisabled,
               ]}>
               <Ionicons name="person-add-outline" size={18} color={colors.text} />
-              <Text style={styles.quickActionText}>Driver</Text>
+              <Text style={styles.quickActionText}>{t("Driver")}</Text>
             </NoxaMotionPressable>
           </View>
         ) : (
@@ -2069,13 +2070,13 @@ export function DriveTogetherMapLayer({
               onPress={openInviteComposer}
               style={styles.quickAction}>
               <Ionicons name="person-add-outline" size={18} color={colors.text} />
-              <Text style={styles.quickActionText}>Add driver</Text>
+              <Text style={styles.quickActionText}>{t("Add driver")}</Text>
             </NoxaMotionPressable>
             <NoxaMotionPressable accessibilityRole="button"
               onPress={openDestinationComposer}
               style={styles.quickAction}>
               <Ionicons name="flag-outline" size={18} color={colors.text} />
-              <Text style={styles.quickActionText}>Destination</Text>
+              <Text style={styles.quickActionText}>{t("Destination")}</Text>
             </NoxaMotionPressable>
           </View>
         )}
@@ -2098,13 +2099,13 @@ export function DriveTogetherMapLayer({
             </View>
             {isHost ? (
               <View style={styles.proposalActions}>
-                <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: working, busy: working }} accessibilityLabel="Decline destination request"
+                <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: working, busy: working }} accessibilityLabel={t("Decline destination request")}
                   disabled={working}
                   onPress={() => void respondToProposal(false)}
                   style={styles.proposalButton}>
                   <Ionicons name="close" size={17} color={colors.textMuted} />
                 </NoxaMotionPressable>
-                <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: working, busy: working }} accessibilityLabel="Accept destination request"
+                <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: working, busy: working }} accessibilityLabel={t("Accept destination request")}
                   disabled={working}
                   onPress={() => void respondToProposal(true)}
                   style={[styles.proposalButton, styles.proposalButtonAccept]}>

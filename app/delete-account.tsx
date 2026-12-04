@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -170,7 +171,7 @@ export default function DeleteAccountScreen() {
           <NoxaHeader
             left={
               <NoxaMotionPressable
-                accessibilityLabel="Go back"
+                accessibilityLabel={t("Go back")}
                 accessibilityRole="button"
                 disabled={deleting}
                 onPress={() => router.back()}

@@ -1,3 +1,4 @@
+import { useLanguage, getLanguage } from '@/src/i18n/language';
 import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
@@ -636,7 +637,7 @@ function RouteCard({
           onPress={onFollowToggle}
           size="md"
           style={styles.routeFollowButton}
-          title={following ? "Following" : "Start navigation"}
+          title={following ? t("Following") : "Start navigation"}
           variant="primary"
         />
       ) : null}
@@ -713,6 +714,7 @@ function DrivingTripMetrics({
   seconds: number | null;
   participantCount?: number;
 }) {
+  const { t, locale } = useLanguage();
   return (
     <NoxaSurface level="overlay" style={styles.routeFocusMetrics}>
       <Text numberOfLines={1} style={styles.routeFocusDestination}>{destination}</Text>
@@ -726,7 +728,7 @@ function DrivingTripMetrics({
           <Text style={styles.drivingMetricLabel}>Distance</Text>
         </View>
         <View style={styles.drivingMetric}>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatArrivalTime(seconds)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatArrivalTime(seconds, locale)}</Text>
           <Text style={styles.drivingMetricLabel}>ETA</Text>
         </View>
       </View>
@@ -793,6 +795,7 @@ function RouteFocusOverlay({
   voice: NavigationVoiceControl;
   onBottomHeightChange: (height: number) => void;
 }) {
+  const { t } = useLanguage();
   const unavailable = gpsUnavailable || routeUnavailable || routeUpdating || routeOffCourse;
   const instruction = gpsUnavailable ? "Waiting for GPS" : routeUpdating ? "Recalculating route" : routeUnavailable ? "Route unavailable" : routeOffCourse ? "Off route" : arrived
     ? "You have arrived"
@@ -811,7 +814,7 @@ function RouteFocusOverlay({
 
         <View style={styles.drivingTopControls}>
           <NoxaIconButton
-            accessibilityLabel="End route navigation"
+            accessibilityLabel={t("End route navigation")}
             icon="close"
             iconSize={20}
             onPress={onExit}
@@ -828,7 +831,7 @@ function RouteFocusOverlay({
         {!following ? (
           <View pointerEvents="box-none" style={styles.drivingRecenterRow}>
             <NoxaIconButton
-              accessibilityLabel="Resume route following"
+              accessibilityLabel={t("Resume route following")}
               icon="locate"
               iconSize={22}
               onPress={onRecenter}
@@ -867,6 +870,7 @@ function DriveTogetherNavigationChrome({
   voice: NavigationVoiceControl;
   onBottomHeightChange: (height: number) => void;
 }) {
+  const { t } = useLanguage();
   const arrived = !gpsUnavailable && navigation.status === "arrived";
   const waiting = gpsUnavailable || navigation.status === "locating" || navigation.status === "routing"
     || navigation.status === "rerouting" || navigation.status === "error";
@@ -898,7 +902,7 @@ function DriveTogetherNavigationChrome({
             />
           ) : (
             <NoxaIconButton
-              accessibilityLabel="Open Drive Together"
+              accessibilityLabel={t("Open Drive Together")}
               icon="people-outline"
               iconSize={20}
               onPress={onOpenPanel}
@@ -917,7 +921,7 @@ function DriveTogetherNavigationChrome({
           {!following ? (
             <View pointerEvents="box-none" style={styles.drivingRecenterRow}>
               <NoxaIconButton
-                accessibilityLabel="Recenter Drive Together navigation"
+                accessibilityLabel={t("Recenter Drive Together navigation")}
                 icon="locate"
                 iconSize={22}
                 onPress={onRecenter}
@@ -927,7 +931,7 @@ function DriveTogetherNavigationChrome({
             </View>
           ) : null}
           <NoxaMotionPressable
-            accessibilityLabel="Open Drive Together details"
+            accessibilityLabel={t("Open Drive Together details")}
             accessibilityRole="button"
             onPress={onOpenPanel}
             style={styles.driveNavigationSummaryPressable}

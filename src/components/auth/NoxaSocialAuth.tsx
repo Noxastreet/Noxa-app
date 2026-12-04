@@ -18,6 +18,7 @@ type SocialProvider = 'apple' | 'google';
 
 type Props = { disabled?: boolean; onBusyChange?: (busy: boolean) => void; placement?: 'last' | 'first' };
 export function NoxaSocialAuth({ disabled = false, onBusyChange, placement = 'last' }: Props) {
+  const { t } = useLanguage();
   const [activeProvider, setActiveProvider] = useState<SocialProvider | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -73,7 +74,7 @@ export function NoxaSocialAuth({ disabled = false, onBusyChange, placement = 'la
   };
 
   const isBusy = activeProvider !== null || disabled;
-  const divider = <View style={styles.divider}><View style={styles.dividerLine} /><Text style={styles.dividerText}>{placement === 'first' ? 'or use email' : 'or continue with'}</Text><View style={styles.dividerLine} /></View>;
+  const divider = <View style={styles.divider}><View style={styles.dividerLine} /><Text style={styles.dividerText}>{placement === 'first' ? 'or use email' : t("or continue with")}</Text><View style={styles.dividerLine} /></View>;
 
   return (
     <View style={[styles.section, placement === 'first' && styles.firstSection]}>

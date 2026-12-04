@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -717,7 +718,7 @@ export default function CanonicalEventDetailScreen() {
         <View style={styles.state}>
           <Ionicons name="calendar-outline" size={38} color={colors.primary} />
           <Text style={styles.stateTitle}>{t("Event unavailable")}</Text>
-          <Text style={styles.stateText}>{error || "This event no longer exists."}</Text>
+          <Text style={styles.stateText}>{error || t("This event no longer exists.")}</Text>
           <NoxaButton
             title={t("Go back")}
             variant="secondary"
@@ -752,7 +753,7 @@ export default function CanonicalEventDetailScreen() {
         />
 
         {error ? (
-          <NoxaMotionPressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)} style={styles.errorBanner}>
+          <NoxaMotionPressable accessibilityRole="button" accessibilityLabel={t("Dismiss error")} onPress={() => setError(null)} style={styles.errorBanner}>
             <Ionicons name="alert-circle-outline" size={16} color={colors.primaryHover} />
             <Text numberOfLines={2} style={styles.errorText}>{error}</Text>
           </NoxaMotionPressable>
@@ -808,7 +809,7 @@ export default function CanonicalEventDetailScreen() {
         </View>
 
         <View style={styles.sectionDivided}>
-          <CanonicalSectionHeader title="ORGANIZER" />
+          <CanonicalSectionHeader title={t("ORGANIZER")} />
           <NoxaMotionPressable
             accessibilityRole="button"
             onPress={() => {
@@ -827,7 +828,7 @@ export default function CanonicalEventDetailScreen() {
             )}
             <View style={styles.organizerCopy}>
               <Text style={styles.organizerEyebrow}>
-                ORGANIZED BY {crew ? "· CREW" : ""}
+                {t("ORGANIZED BY")}{crew ? "· CREW" : ""}
               </Text>
               <Text numberOfLines={1} style={styles.organizerTitle}>
                 {organizerName}

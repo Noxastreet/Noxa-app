@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
@@ -194,7 +195,7 @@ export default function PostEditorScreen() {
         style={styles.flex}>
         <View style={styles.header}>
           <NoxaMotionPressable
-            accessibilityLabel="Go back"
+            accessibilityLabel={t("Go back")}
             accessibilityRole="button"
             disabled={publishing}
             onPress={() => router.back()}
@@ -216,7 +217,7 @@ export default function PostEditorScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <NoxaMotionPressable
-            accessibilityLabel={imageAsset ? "Change post image" : "Choose post image"}
+            accessibilityLabel={imageAsset ? t("Change post image") : t("Choose post image")}
             accessibilityRole="button"
             disabled={publishing}
             onPress={() => void chooseImage()}

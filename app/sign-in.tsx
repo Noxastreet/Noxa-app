@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -61,7 +62,7 @@ export default function SignInScreen() {
             accessibilityRole="button"
             onPress={() => router.push('/forgot-password')}
             style={styles.forgotButton}>
-            <Text style={styles.forgotText}>Forgot password?</Text>
+            <Text style={styles.forgotText}>{t("Forgot password?")}</Text>
           </NoxaMotionPressable>
         </View>
       }

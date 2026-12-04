@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -145,6 +146,7 @@ function SignUpForm({
 }: {
   onConfirmationRequired: (email: string) => void;
 }) {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -242,7 +244,7 @@ function SignUpForm({
         error={errors.email}
         inputMode="email"
         keyboardType="email-address"
-        label="Email"
+        label={t("Email")}
         onChangeText={value => { setEmail(value); setErrors(current => ({ ...current, email: undefined, submit: undefined })); }}
         placeholder="you@example.com"
         returnKeyType="next"
@@ -254,7 +256,7 @@ function SignUpForm({
         autoComplete="new-password"
         editable={!busy}
         error={errors.password}
-        label="Password"
+        label={t("Password")}
         accessibilityHint="At least 8 characters"
         onChangeText={value => { setPassword(value); setErrors(current => ({ ...current, password: undefined, submit: undefined })); }}
         onTogglePassword={() => setShowPassword((current) => !current)}

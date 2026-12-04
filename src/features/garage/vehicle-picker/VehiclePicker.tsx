@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -78,7 +79,7 @@ function SearchField({ onChangeText, placeholder, value }: { onChangeText: (valu
         value={value}
       />
       {value ? (
-        <NoxaMotionPressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => onChangeText('')}>
+        <NoxaMotionPressable accessibilityLabel={t("Clear search")} accessibilityRole="button" onPress={() => onChangeText('')}>
           <Ionicons name="close-circle" size={18} color={colors.textQuiet} />
         </NoxaMotionPressable>
       ) : null}
@@ -91,12 +92,13 @@ function ManualEntryAction({ onPress }: { onPress: () => void }) {
   return (
     <NoxaMotionPressable accessibilityRole="button" onPress={onPress} style={[styles.manualAction]}>
       <Ionicons name="create-outline" size={17} color={colors.textMuted} />
-      <Text style={styles.manualText}>CAN’T FIND IT? ADD MANUALLY</Text>
+      <Text style={styles.manualText}>{t("CAN’T FIND IT? ADD MANUALLY")}</Text>
     </NoxaMotionPressable>
   );
 }
 
 export function VehiclePicker({ quickSetup = false, initialSelection = null, onCancel, onComplete, onManualEntry, onSkip }: VehiclePickerProps) {
+  const { t } = useLanguage();
   const [step, setStep] = useState<VehiclePickerStep>(initialSelection?.year ? 'year' : 'type');
   const [selection, setSelection] = useState<VehiclePickerSelection>(initialSelection ? { ...initialSelection, generationId: quickSetup ? null : initialSelection.generationId } : emptyVehiclePickerSelection);
   const [query, setQuery] = useState('');
@@ -259,7 +261,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
         {step === 'type' ? (
           <VehiclePickerStage
             direction={direction}
-            eyebrow="NOXA GARAGE"
+            eyebrow={t("NOXA GARAGE")}
             onBack={goBack}
             subtitle={t("Start with the machine that represents you.")}
             title={t("What do you drive?")}>
@@ -274,11 +276,11 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
         {step === 'make' && selection.vehicleType ? (
           <VehiclePickerStage
             direction={direction}
-            eyebrow={selection.vehicleType === 'car' ? 'CAR' : 'MOTORCYCLE'}
+            eyebrow={selection.vehicleType === 'car' ? t("CAR") : t("MOTORCYCLE")}
             onBack={goBack}
             subtitle="Search or choose a manufacturer."
-            title="Choose make">
-            <SearchField onChangeText={setQuery} placeholder="Search make" value={query} />
+            title={t("Choose make")}>
+            <SearchField onChangeText={setQuery} placeholder={t("Search make")} value={query} />
 
             {hasMakeQuery ? (
               <View style={styles.sectionBlock}>
@@ -323,10 +325,10 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
         {step === 'model' && selection.vehicleType && selection.makeId ? (
           <VehiclePickerStage
             direction={direction}
-            eyebrow={make?.name ?? 'MODEL'}
+            eyebrow={make?.name ?? t("MODEL")}
             onBack={goBack}
             subtitle="Select your model."
-            title="Choose model">
+            title={t("Choose model")}>
             <VehicleIdentityPreview make={make?.name} vehicleType={selection.vehicleType} />
             <SearchField onChangeText={setQuery} placeholder={t("Search model")} value={query} />
             <View style={styles.stack}>
@@ -342,7 +344,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
         {step === 'generation' && selection.vehicleType && selection.makeId && selection.modelId ? (
           <VehiclePickerStage
             direction={direction}
-            eyebrow={model?.name ?? 'GENERATION'}
+            eyebrow={model?.name ?? t("GENERATION")}
             onBack={goBack}
             subtitle={t("Pick the generation that matches your vehicle.")}
             title={t("Choose generation")}>
@@ -358,7 +360,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
         {step === 'year' && selection.vehicleType && selection.makeId && selection.modelId ? (
           <VehiclePickerStage
             direction={direction}
-            eyebrow={generation?.label ?? model?.name ?? 'YEAR'}
+            eyebrow={generation?.label ?? model?.name ?? t("YEAR")}
             onBack={goBack}
             subtitle={t("Choose the production year.")}
             title={t("Choose year")}>
@@ -381,7 +383,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
         {step === 'confirm' && selection.vehicleType && selection.makeId && selection.modelId && selection.year ? (
           <VehiclePickerStage
             direction={direction}
-            eyebrow="YOUR VEHICLE"
+            eyebrow={t("YOUR VEHICLE")}
             onBack={goBack}
             subtitle={t("Confirm the identity before adding details.")}
             title={t("Looks right?")}>
@@ -398,7 +400,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
                 accessibilityRole="button"
                 onPress={() => onComplete(selection)}
                 style={[styles.primaryButton]}>
-                <Text style={styles.primaryButtonText}>USE THIS VEHICLE</Text>
+                <Text style={styles.primaryButtonText}>{t("USE THIS VEHICLE")}</Text>
                 <Ionicons name="arrow-forward" size={17} color={colors.text} />
               </NoxaMotionPressable>
             </View>

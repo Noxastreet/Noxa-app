@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { createLatestReadGate } from '@/src/lib/latestReadGate';
 import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
 import { Image, ImageBackground, type ImageStyle } from 'expo-image';
@@ -184,7 +185,7 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
   if (!vehicle) {
     return (
       <NoxaDetailReveal style={styles.section}>
-        <Text style={styles.sectionEyebrow}>YOUR GARAGE</Text>
+        <Text style={styles.sectionEyebrow}>{t("YOUR GARAGE")}</Text>
         <NoxaMotionPressable
           accessibilityRole="button"
           onPress={() => router.push('/vehicle-picker')}
@@ -229,9 +230,9 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
   return (
     <NoxaDetailReveal style={styles.section}>
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionEyebrow}>YOUR GARAGE</Text>
+        <Text style={styles.sectionEyebrow}>{t("YOUR GARAGE")}</Text>
         <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/(tabs)/garage')}>
-          <Text style={styles.sectionLink}>VIEW ALL</Text>
+          <Text style={styles.sectionLink}>{t("VIEW ALL")}</Text>
         </NoxaMotionPressable>
       </View>
       <NoxaPressableSurface
@@ -290,7 +291,7 @@ function SocialContext({
           onPress={profileId ? () => router.push({ pathname: '/social-list', params: { userId: profileId, mode: 'followers' } }) : undefined}
           style={styles.socialMetric}>
           <Text style={styles.socialValue}>{followersCount}</Text>
-          <Text style={styles.socialLabel}>Followers</Text>
+          <Text style={styles.socialLabel}>{t("Followers")}</Text>
         </NoxaMotionPressable>
         <View style={styles.socialDivider} />
         <NoxaMotionPressable
@@ -299,7 +300,7 @@ function SocialContext({
           onPress={profileId ? () => router.push({ pathname: '/social-list', params: { userId: profileId, mode: 'following' } }) : undefined}
           style={styles.socialMetric}>
           <Text style={styles.socialValue}>{followingCount}</Text>
-          <Text style={styles.socialLabel}>Following</Text>
+          <Text style={styles.socialLabel}>{t("Following")}</Text>
         </NoxaMotionPressable>
       </View>
     </NoxaDetailReveal>
@@ -315,7 +316,7 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
           <Text style={styles.sectionEyebrow}>{t("MOMENTS")}</Text>
           <Text style={styles.sectionCaption}>{t("{count} shared moments", { count: String(posts.length) })}</Text>
         </View>
-        <NoxaMotionPressable accessibilityLabel="Create post" accessibilityRole="button" onPress={() => router.push('/post-editor')}>
+        <NoxaMotionPressable accessibilityLabel={t("Create post")} accessibilityRole="button" onPress={() => router.push('/post-editor')}>
           <Ionicons name="add" size={20} color={colors.textMuted} />
         </NoxaMotionPressable>
       </View>

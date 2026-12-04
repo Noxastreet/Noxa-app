@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Redirect, Tabs, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Easing, StyleSheet, View } from 'react-native';

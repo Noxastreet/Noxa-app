@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -83,7 +84,7 @@ export default function BlockedUsersScreen() {
         <NoxaHeader
           left={
             <NoxaMotionPressable
-              accessibilityLabel="Go back"
+              accessibilityLabel={t("Go back")}
               accessibilityRole="button"
               onPress={() => router.back()}
               style={[styles.backButton]}>
@@ -111,7 +112,7 @@ export default function BlockedUsersScreen() {
             <NoxaMotionPressable accessibilityRole="button" onPress={() => void load()} style={[styles.state]}>
               <Ionicons name="cloud-offline-outline" size={25} color={colors.primaryHover} />
               <Text style={styles.stateTitle}>{t("Unable to load")}</Text>
-              <Text style={styles.stateText}>{error} Tap to retry.</Text>
+              <Text style={styles.stateText}>{error} {t("Tap to retry.")}</Text>
             </NoxaMotionPressable>
           ) : users.length ? (
             <View style={styles.list}>
@@ -142,7 +143,7 @@ export default function BlockedUsersScreen() {
                       disabled={busy}
                       onPress={() => confirmUnblock(user)}
                       style={[styles.unblockButton, busy && styles.disabled]}>
-                      {busy ? <ActivityIndicator color={colors.textMuted} size="small" /> : <Text style={styles.unblockText}>UNBLOCK</Text>}
+                      {busy ? <ActivityIndicator color={colors.textMuted} size="small" /> : <Text style={styles.unblockText}>{t("UNBLOCK")}</Text>}
                     </NoxaMotionPressable>
                   </View>
                 );

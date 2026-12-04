@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -132,14 +133,14 @@ function SearchHeader({ loading }: { loading: boolean }) {
   return (
     <View style={styles.header}>
       <NoxaMotionPressable
-        accessibilityLabel="Go back"
+        accessibilityLabel={t("Go back")}
         accessibilityRole="button"
         onPress={() => router.back()}
         style={[styles.backButton]}
       >
         <Ionicons name="chevron-back" size={22} color={colors.text} />
       </NoxaMotionPressable>
-      <Text style={styles.headerTitle}>EXPLORE</Text>
+      <Text style={styles.headerTitle}>{t("EXPLORE")}</Text>
       <View style={styles.headerStatus}>
         {loading ? <ActivityIndicator color={colors.primary} size="small" /> : null}
       </View>
@@ -209,6 +210,7 @@ function DriverAvatar({ driver, size = 52 }: { driver: DriverResult; size?: numb
 }
 
 function DriverCard({ driver }: { driver: DriverResult }) {
+  const { t } = useLanguage();
   const name = driverName(driver);
 
   return (
@@ -228,7 +230,7 @@ function DriverCard({ driver }: { driver: DriverResult }) {
         {name}
       </Text>
       <Text numberOfLines={1} style={styles.driverCardMeta}>
-        {driver.username ? `@${driver.username}` : driver.city || "NOXA driver"}
+        {driver.username ? `@${driver.username}` : driver.city || t("NOXA driver")}
       </Text>
     </NoxaMotionPressable>
   );
@@ -370,7 +372,7 @@ function ErrorBanner({ message, onRetry }: { message: string; onRetry: () => voi
       <Ionicons name="alert-circle-outline" size={19} color={colors.primaryHover} />
       <Text style={styles.errorText}>{message}</Text>
       <NoxaMotionPressable accessibilityRole="button" onPress={onRetry}>
-        <Text style={styles.retryText}>RETRY</Text>
+        <Text style={styles.retryText}>{t("RETRY")}</Text>
       </NoxaMotionPressable>
     </View>
   );
@@ -526,7 +528,7 @@ export default function SearchScreen() {
             />
             {query ? (
               <NoxaMotionPressable
-                accessibilityLabel="Clear search"
+                accessibilityLabel={t("Clear search")}
                 accessibilityRole="button"
                 hitSlop={8}
                 onPress={() => setQuery("")}

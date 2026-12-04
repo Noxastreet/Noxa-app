@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -132,15 +133,16 @@ function VehicleFallback({ vehicleType }: { vehicleType: VehicleDetails['vehicle
 }
 
 function VehicleHero({ vehicle }: { vehicle: VehicleDetails }) {
+  const { t } = useLanguage();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const content = (
     <>
       <View style={styles.heroContent}>
-        {typeof vehicle.is_public === 'boolean' ? <NoxaBadge label={vehicle.is_public ? 'PUBLIC' : 'PRIVATE'} variant="primary" /> : <View />}
+        {typeof vehicle.is_public === 'boolean' ? <NoxaBadge label={vehicle.is_public ? t("PUBLIC") : t("PRIVATE")} variant="primary" /> : <View />}
         <View>
-          <Text numberOfLines={1} style={styles.heroTitle}>{vehicle.brand || 'VEHICLE'}</Text>
+          <Text numberOfLines={1} style={styles.heroTitle}>{vehicle.brand || t("VEHICLE")}</Text>
           <Text numberOfLines={1} style={styles.heroSubtitle}>
-            {[vehicle.model, vehicle.year].filter(isPresent).join(' · ') || 'NOXA garage'}
+            {[vehicle.model, vehicle.year].filter(isPresent).join(' · ') || t("NOXA garage")}
           </Text>
         </View>
       </View>

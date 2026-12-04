@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { createLatestReadGate } from '@/src/lib/latestReadGate';
 import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
 import { ImageBackground, type ImageStyle } from 'expo-image';

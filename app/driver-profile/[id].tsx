@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -186,7 +187,7 @@ function CommunityRow({
         onPress={() => router.push({ pathname: "/social-list", params: { userId: profileId, mode: "followers" } })}
         style={[styles.communityMetric]}>
         <Text style={styles.communityValue}>{followersCount}</Text>
-        <Text style={styles.communityLabel}>Followers</Text>
+        <Text style={styles.communityLabel}>{t("Followers")}</Text>
       </NoxaMotionPressable>
       <View style={styles.communityDivider} />
       <NoxaMotionPressable
@@ -194,13 +195,14 @@ function CommunityRow({
         onPress={() => router.push({ pathname: "/social-list", params: { userId: profileId, mode: "following" } })}
         style={[styles.communityMetric]}>
         <Text style={styles.communityValue}>{followingCount}</Text>
-        <Text style={styles.communityLabel}>Following</Text>
+        <Text style={styles.communityLabel}>{t("Following")}</Text>
       </NoxaMotionPressable>
     </View>
   );
 }
 
 function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
+  const { t } = useLanguage();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const meta = [
     vehicle.year ? String(vehicle.year) : null,
@@ -213,7 +215,7 @@ function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
       <View style={styles.vehicleShade} />
       <View style={styles.vehicleBadge}>
         <VehicleTypeIcon vehicleType={vehicle.vehicle_type} size={14} color={colors.primaryHover} />
-        <Text style={styles.vehicleBadgeText}>{vehicle.vehicle_type === "motorcycle" ? "MOTORCYCLE" : "CAR"}</Text>
+        <Text style={styles.vehicleBadgeText}>{vehicle.vehicle_type === "motorcycle" ? t("MOTORCYCLE") : t("CAR")}</Text>
       </View>
       <View style={styles.vehicleCopy}>
         <Text numberOfLines={1} style={styles.vehicleTitle}>{vehicleName(vehicle)}</Text>
@@ -298,7 +300,7 @@ function Moments({ posts }: { posts: PublicPost[] }) {
       <View style={styles.postGrid}>
         {posts.slice(0, 6).map((post) => (
           <NoxaMotionPressable
-            accessibilityLabel="Open post"
+            accessibilityLabel={t("Open post")}
             accessibilityRole="button"
             key={post.id}
             onPress={() => router.push({ pathname: "/post-details", params: { id: post.id } })}
@@ -562,7 +564,7 @@ export default function PublicDriverProfileScreen() {
                 <Ionicons name="information-circle-outline" size={17} color={colors.textMuted} />
                 <Text style={styles.warningText}>{errorMessage}</Text>
                 <NoxaMotionPressable accessibilityRole="button" onPress={loadDriverProfile}>
-                  <Text style={styles.warningAction}>RETRY</Text>
+                  <Text style={styles.warningAction}>{t("RETRY")}</Text>
                 </NoxaMotionPressable>
               </View>
             ) : null}

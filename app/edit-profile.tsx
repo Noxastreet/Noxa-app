@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
@@ -408,7 +409,7 @@ export default function EditProfileScreen() {
             subtitle={t("Identity only · privacy stays in Settings")}
             left={
               <NoxaMotionPressable
-                accessibilityLabel="Back to profile"
+                accessibilityLabel={t("Back to profile")}
                 accessibilityRole="button"
                 disabled={isSubmitting}
                 onPress={() => router.back()}
@@ -453,7 +454,7 @@ export default function EditProfileScreen() {
                   onPress={chooseAvatar}
                   style={[styles.avatarActionButton, (isLoading || isSubmitting) && styles.disabledAction]}>
                   <Ionicons name="camera-outline" size={16} color={colors.text} />
-                  <Text style={styles.avatarActionText}>{previewUri ? "Change Photo" : "Choose Photo"}</Text>
+                  <Text style={styles.avatarActionText}>{previewUri ? t("Change Photo") : t("Choose Photo")}</Text>
                 </NoxaMotionPressable>
                 {previewUri ? (
                   <NoxaMotionPressable
@@ -462,7 +463,7 @@ export default function EditProfileScreen() {
                     onPress={removeAvatar}
                     style={[styles.avatarActionButton, styles.removeButton, (isLoading || isSubmitting) && styles.disabledAction]}>
                     <Ionicons name="trash-outline" size={16} color={colors.primaryHover} />
-                    <Text style={styles.removeText}>Remove</Text>
+                    <Text style={styles.removeText}>{t("Remove")}</Text>
                   </NoxaMotionPressable>
                 ) : null}
               </View>
@@ -521,7 +522,7 @@ export default function EditProfileScreen() {
               </FieldError>
             </Section>
 
-            <Section eyebrow="PRIVACY" title="Visibility & account settings">
+            <Section eyebrow={t("PRIVACY")} title={t("Visibility & account settings")}>
               <NoxaMotionPressable
                 accessibilityRole="button"
                 disabled={isSubmitting}

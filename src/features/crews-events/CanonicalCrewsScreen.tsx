@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { useReducedMotion } from 'react-native-reanimated';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
@@ -346,6 +347,7 @@ function CreateCrewModal({
     joinPolicy: JoinPolicy;
   }) => void;
 }) {
+  const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
@@ -379,14 +381,14 @@ function CreateCrewModal({
           ]}
         >
           <NoxaMotionPressable
-            accessibilityLabel="Close"
+            accessibilityLabel={t("Close")}
             accessibilityRole="button"
             onPress={close}
             style={styles.iconButton}
           >
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </NoxaMotionPressable>
-          <Text style={styles.modalTitle}>CREATE CREW</Text>
+          <Text style={styles.modalTitle}>{t("CREATE CREW")}</Text>
           <View style={styles.iconButton} />
         </View>
 

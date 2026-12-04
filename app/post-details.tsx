@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
@@ -739,7 +740,7 @@ export default function PostDetailsScreen() {
             <View style={styles.errorCard}>
               <Text style={styles.errorText}>{error}</Text>
               <NoxaMotionPressable accessibilityRole="button" onPress={() => void loadPost(false)} style={styles.retryButton}>
-                <Text style={styles.retryText}>RETRY</Text>
+                <Text style={styles.retryText}>{t("RETRY")}</Text>
               </NoxaMotionPressable>
             </View>
           ) : null}
@@ -750,7 +751,7 @@ export default function PostDetailsScreen() {
             {replyTarget ? (
               <View style={styles.replyingRow}>
                 <Text style={styles.replyingText}>Replying to {profileName(replyTarget)}</Text>
-                <NoxaMotionPressable accessibilityRole="button" style={styles.replyCancel} accessibilityLabel="Cancel reply" onPress={() => setReplyTarget(null)}>
+                <NoxaMotionPressable accessibilityRole="button" style={styles.replyCancel} accessibilityLabel={t("Cancel reply")} onPress={() => setReplyTarget(null)}>
                   <Ionicons name="close-circle" size={18} color={colors.textMuted} />
                 </NoxaMotionPressable>
               </View>
@@ -768,7 +769,7 @@ export default function PostDetailsScreen() {
                 value={commentBody}
               />
               <NoxaMotionPressable
-                accessibilityLabel="Post comment"
+                accessibilityLabel={t("Post comment")}
                 accessibilityRole="button"
                 disabled={!commentBody.trim() || submittingComment}
                 onPress={() => void submitComment()}
@@ -886,12 +887,12 @@ function CommentItem({
             </Text>
           ) : null}
           <NoxaMotionPressable accessibilityRole="button" disabled={disabled} onPress={onReply}>
-            <Text style={styles.replyButtonText}>Reply</Text>
+            <Text style={styles.replyButtonText}>{t("Reply")}</Text>
           </NoxaMotionPressable>
         </View>
       </NoxaMotionPressable>
       <NoxaMotionPressable
-        accessibilityLabel={comment.likedByMe ? "Unlike comment" : "Like comment"}
+        accessibilityLabel={comment.likedByMe ? t("Unlike comment") : t("Like comment")}
         accessibilityRole="button"
         disabled={busy || disabled}
         onPress={onLike}
