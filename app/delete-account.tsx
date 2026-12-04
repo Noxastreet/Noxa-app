@@ -274,7 +274,7 @@ export default function DeleteAccountScreen() {
 
               <View style={styles.confirmationGroup}>
                 <Text style={styles.confirmationLabel}>
-                  {t("TYPE")} <Text style={styles.confirmationWord}>DELETE</Text> {t("TO CONFIRM")}
+                  {t("TYPE TO CONFIRM: {word}", { word: "DELETE" })}
                 </Text>
                 <TextInput
                   autoCapitalize="characters"
