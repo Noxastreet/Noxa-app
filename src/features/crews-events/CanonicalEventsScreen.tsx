@@ -60,28 +60,28 @@ type EventCardModel = EventRow & {
   myResponse: "going" | "maybe" | null;
 };
 
-function formatDay(value: string) {
-  return new Intl.DateTimeFormat(undefined, { day: "2-digit" }).format(
+function formatDay(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { day: "2-digit" }).format(
     new Date(value),
   );
 }
 
-function formatMonth(value: string) {
-  return new Intl.DateTimeFormat(undefined, { month: "short" })
+function formatMonth(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { month: "short" })
     .format(new Date(value))
     .replace(".", "")
     .toUpperCase();
 }
 
-function formatTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
+function formatTime(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(value));
 }
 
-function formatWeekday(value: string) {
-  return new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(
+function formatWeekday(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { weekday: "short" }).format(
     new Date(value),
   );
 }
@@ -132,7 +132,7 @@ function HeroEvent({
   busy: boolean;
   onRsvp: (event: EventCardModel) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const responseLabel = event.attendeeCount === null ? t("VIEW EVENT") : event.myResponse === "going" ? t("GOING ✓") : t("I'M GOING");
 
   return (
@@ -160,9 +160,9 @@ function HeroEvent({
             <CanonicalPill label={t(eventType(event))} />
           </View>
           <View style={styles.heroDate}>
-            <Text style={styles.heroDateDay}>{formatDay(event.starts_at)}</Text>
+            <Text style={styles.heroDateDay}>{formatDay(event.starts_at, locale)}</Text>
             <Text numberOfLines={1} style={styles.heroDateMonth}>
-              {formatMonth(event.starts_at)}
+              {formatMonth(event.starts_at, locale)}
             </Text>
           </View>
         </View>
@@ -172,7 +172,7 @@ function HeroEvent({
             {event.title.toUpperCase()}
           </Text>
           <Text numberOfLines={1} style={styles.heroMeta}>
-            {formatTime(event.starts_at)} · {compactLocation(event.location_name)}
+            {formatTime(event.starts_at, locale)} · {compactLocation(event.location_name)}
           </Text>
 
           <View style={styles.heroSocialRow}>
@@ -199,7 +199,7 @@ function HeroEvent({
               compact
               disabled={busy}
               loading={busy}
-              label={t(responseLabel)}
+              label={responseLabel}
               variant={event.myResponse === "going" ? "surface" : "accent"}
               onPress={() => onRsvp(event)}
             />
@@ -211,7 +211,7 @@ function HeroEvent({
 }
 
 function EventListCard({ event }: { event: EventCardModel }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   return (
     <NoxaPressableSurface
       accessibilityLabel={`Open ${event.title}`}
@@ -221,8 +221,8 @@ function EventListCard({ event }: { event: EventCardModel }) {
         router.push({ pathname: "/event-details", params: { id: event.id } })
       }>
       <View style={styles.dateTile}>
-        <Text style={styles.dateDay}>{formatDay(event.starts_at)}</Text>
-        <Text style={styles.dateMonth}>{formatMonth(event.starts_at)}</Text>
+        <Text style={styles.dateDay}>{formatDay(event.starts_at, locale)}</Text>
+        <Text style={styles.dateMonth}>{formatMonth(event.starts_at, locale)}</Text>
       </View>
       <View
         style={[
@@ -236,7 +236,7 @@ function EventListCard({ event }: { event: EventCardModel }) {
           {event.title.toUpperCase()}
         </Text>
         <Text numberOfLines={1} style={styles.eventMeta}>
-          {formatWeekday(event.starts_at)} · {formatTime(event.starts_at)} ·{" "}
+          {formatWeekday(event.starts_at, locale)} · {formatTime(event.starts_at, locale)} ·{" "}
           {compactLocation(event.location_name)}
         </Text>
         <View style={styles.eventBottomRow}>
@@ -268,7 +268,7 @@ function NearbyStrip({ count }: { count: number }) {
 }
 
 export default function CanonicalEventsScreen() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { gutter } = useResponsive();
   const [events, setEvents] = useState<EventCardModel[]>([]);
   const [heroAttendees, setHeroAttendees] = useState<CanonicalProfile[]>([]);
@@ -550,8 +550,8 @@ export default function CanonicalEventsScreen() {
                         {event.title.toUpperCase()}
                       </Text>
                       <Text style={styles.pickMeta}>
-                        {formatWeekday(event.starts_at)} ·{" "}
-                        {formatTime(event.starts_at)}
+                        {formatWeekday(event.starts_at, locale)} ·{" "}
+                        {formatTime(event.starts_at, locale)}
                       </Text>
                     </View>
                   </CanonicalArtwork>
@@ -564,6 +564,7 @@ export default function CanonicalEventsScreen() {
     );
   }, [
     t,
+    locale,
     busyEventId,
     error,
     events,
