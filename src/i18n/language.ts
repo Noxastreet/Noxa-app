@@ -2,9 +2,9 @@ import 'expo-sqlite/localStorage/install';
 import { useCallback, useSyncExternalStore } from 'react';
 
 export const languages = [
-  { code: 'en', name: 'English' },
-  { code: 'ru', name: 'Русский' },
-  { code: 'el', name: 'Ελληνικά' },
+  { code: 'en', name: 'English', flag: '🇬🇧' },
+  { code: 'ru', name: 'Русский', flag: '🇷🇺' },
+  { code: 'el', name: 'Ελληνικά', flag: '🇬🇷' },
 ] as const;
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
@@ -3328,6 +3328,18 @@ export const translations = {
   "Like comment": {
     "ru": "Нравится комментарий",
     "el": "Μου αρέσει το σχόλιο"
+  },
+  "Language": {
+    "ru": "Язык",
+    "el": "Γλώσσα"
+  },
+  "Languages": {
+    "ru": "Языки",
+    "el": "Γλώσσες"
+  },
+  "LANGUAGES": {
+    "ru": "ЯЗЫКИ",
+    "el": "ΓΛΩΣΣΕΣ"
   }
 } as const;
 export type TranslationKey = keyof typeof translations;
