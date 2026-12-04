@@ -2790,7 +2790,7 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
-function getLanguage() { return language; }
+export function getLanguage() { return language; }
 function getServerLanguage(): Language { return 'en'; }
 export function setLanguage(next: Language) {
   if (next === language) return;
