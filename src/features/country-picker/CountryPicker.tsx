@@ -165,7 +165,7 @@ export function CountryPicker({ onClose, onSelect, selectedCode, visible }: Coun
 
         {filteredCountries.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyText}>No countries match “{query.trim()}”.</Text>
+            <Text style={styles.emptyText}>{t("No countries match “{query}”.", { query: query.trim() })}</Text>
           </View>
         ) : (
           <FlatList
