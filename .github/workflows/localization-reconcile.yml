@@ -24,6 +24,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      # Pass 2: expanded bilingual catalog and all supported UI components.
       - name: Reconcile known UI strings and audit untranslated copy
         run: node scripts/reconcile-localization-ui.mjs
       - name: Regression check for reported event editor omissions
