@@ -268,7 +268,7 @@ export default function VehicleDetailsScreen() {
       { label: 'Tuning', value: vehicle.tuning_stage },
       { label: 'Visibility', value: typeof vehicle.is_public === 'boolean' ? (vehicle.is_public ? t('Public') : t('Private')) : null },
     ].filter((row) => isPresent(row.value));
-  }, [vehicle]);
+  }, [vehicle, t]);
 
   const loadVehicle = useCallback(async () => {
     if (!vehicleId || !isUuid(vehicleId)) {
