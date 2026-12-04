@@ -240,8 +240,7 @@ export default function DeleteAccountScreen() {
               ) : verificationMode === 'google' || verificationMode === 'apple' ? (
                 <View style={styles.socialVerification}>
                   <Text style={styles.verificationText}>
-                    Confirm with {verificationMode === 'google' ? 'Google' : 'Apple'} before
-                    permanently deleting this account.
+                    {t("Confirm with {provider} before permanently deleting this account.", { provider: verificationMode === 'google' ? 'Google' : 'Apple' })}
                   </Text>
                   {socialVerified ? (
                     <View accessibilityLiveRegion="polite" style={styles.verifiedRow}>
