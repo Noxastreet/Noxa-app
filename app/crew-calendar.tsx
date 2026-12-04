@@ -79,6 +79,7 @@ function stateVariant(state: string): "primary" | "success" {
 }
 
 function CalendarEventCard({ event }: { event: CalendarEvent }) {
+  const { t } = useLanguage();
   const state = eventState(event);
   const startsAt = new Date(event.starts_at);
   return (
@@ -108,8 +109,7 @@ function CalendarEventCard({ event }: { event: CalendarEvent }) {
           <View style={styles.metaDot} />
           <Ionicons name="people-outline" size={13} color={colors.textMuted} />
           <Text style={styles.metaText}>
-            {event.goingCount}{event.capacity ? ` / ${event.capacity}` : ""} going
-          </Text>
+            {event.goingCount}{event.capacity ? ` / ${event.capacity}` : ""} {t("going")}</Text>
         </View>
         <View style={styles.metaRow}>
           <Ionicons name="location-outline" size={13} color={colors.textMuted} />

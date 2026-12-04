@@ -257,7 +257,7 @@ function SignUpForm({
         editable={!busy}
         error={errors.password}
         label={t("Password")}
-        accessibilityHint="At least 8 characters"
+        accessibilityHint={t("At least 8 characters")}
         onChangeText={value => { setPassword(value); setErrors(current => ({ ...current, password: undefined, submit: undefined })); }}
         onTogglePassword={() => setShowPassword((current) => !current)}
         passwordVisible={showPassword}
@@ -269,7 +269,7 @@ function SignUpForm({
         value={password}
       />
 
-      <Text style={styles.passwordHint}>At least 8 characters. Use a strong password.</Text>
+      <Text style={styles.passwordHint}>{t("At least 8 characters. Use a strong password.")}</Text>
       {errors.submit ? <Text style={styles.error}>{errors.submit}</Text> : null}
 
       <View style={styles.submit}>
@@ -278,7 +278,7 @@ function SignUpForm({
           fullWidth
           loading={isSubmitting}
           onPress={handleCreateAccount}
-          title="Create account with email"
+          title={t("Create account with email")}
         />
       </View>
     </View>

@@ -184,8 +184,7 @@ function Hero({
           {event.title.toUpperCase()}
         </Text>
         <Text style={styles.heroUrgency}>
-          {formatEventTimeLine(event)} · {goingCount} GOING
-        </Text>
+          {formatEventTimeLine(event)} · {goingCount} {t("GOING")}</Text>
         <Text numberOfLines={1} style={styles.heroLocation}>
           {event.location_name}
         </Text>
@@ -244,7 +243,7 @@ function EssentialInfo({ event }: { event: EventExperienceRow }) {
           </View>
           <View style={styles.infoCopy}>
             <Text style={styles.infoLabel}>{t("CAPACITY")}</Text>
-            <Text style={styles.infoValue}>{event.capacity} confirmed drivers</Text>
+            <Text style={styles.infoValue}>{event.capacity} {t("confirmed drivers")}</Text>
           </View>
         </View>
       ) : null}

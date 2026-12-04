@@ -393,7 +393,7 @@ export default function ActiveDriveScreen() {
     return (
       <View style={styles.stateView}>
         <ActivityIndicator color={colors.primary} />
-        <Text style={styles.stateText}>Opening Active Drive…</Text>
+        <Text style={styles.stateText}>{t("Opening Active Drive…")}</Text>
       </View>
     );
   }
@@ -402,7 +402,7 @@ export default function ActiveDriveScreen() {
     return (
       <View style={styles.stateView}>
         <Ionicons name="alert-circle-outline" size={28} color={colors.primaryHover} />
-        <Text style={styles.stateTitle}>Active Drive unavailable</Text>
+        <Text style={styles.stateTitle}>{t("Active Drive unavailable")}</Text>
         <Text style={styles.stateText}>{error ?? 'You no longer have access to this Group Drive.'}</Text>
         <NoxaMotionPressable
           accessibilityRole="button"
@@ -441,7 +441,7 @@ export default function ActiveDriveScreen() {
       <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
         <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
           <NoxaMotionPressable
-            accessibilityLabel="Back to Group Drive"
+            accessibilityLabel={t("Back to Group Drive")}
             accessibilityRole="button"
             onPress={() => router.replace({ pathname: '/group-drives/[id]', params: { id: driveSessionId } })}
             style={styles.iconButton}
@@ -458,7 +458,7 @@ export default function ActiveDriveScreen() {
               <Text style={styles.connectionText}>{connectionLabel(connection)}</Text>
             </View>
             <NoxaMotionPressable
-              accessibilityLabel="View participants"
+              accessibilityLabel={t("View participants")}
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/group-drives/[id]/participants', params: { id: driveSessionId } })}
               style={styles.moreButton}
@@ -466,7 +466,7 @@ export default function ActiveDriveScreen() {
               <Ionicons name="people-outline" size={18} color={colors.text} />
             </NoxaMotionPressable>
             <NoxaMotionPressable
-              accessibilityLabel="Drive controls"
+              accessibilityLabel={t("Drive controls")}
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/group-drives/[id]/controls', params: { id: driveSessionId } })}
               style={styles.moreButton}
@@ -491,7 +491,7 @@ export default function ActiveDriveScreen() {
 
         <View style={[styles.bottomControls, { bottom: insets.bottom + spacing.lg }]}>
           <NoxaMotionPressable
-            accessibilityLabel="Recenter on me"
+            accessibilityLabel={t("Recenter on me")}
             accessibilityRole="button"
             onPress={() => void recenter()}
             style={[

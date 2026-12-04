@@ -66,8 +66,8 @@ export default function GroupDriveSummaryScreen() {
   if (loading) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="DRIVE SUMMARY" />
-        <NoxaLoadingState label="Loading drive summary…" />
+        <GroupDriveHeader title={t("DRIVE SUMMARY")} />
+        <NoxaLoadingState label={t("Loading drive summary…")} />
       </Screen>
     );
   }
@@ -75,10 +75,10 @@ export default function GroupDriveSummaryScreen() {
   if (!summary) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="DRIVE SUMMARY" />
+        <GroupDriveHeader title={t("DRIVE SUMMARY")} />
         <NoxaEmptyState
           icon="alert-circle-outline"
-          title="Summary unavailable"
+          title={t("Summary unavailable")}
           body={error ?? 'This completed Group Drive is unavailable.'}
         />
         <NoxaButton fullWidth onPress={() => void load()} title={t("Retry")} variant="secondary" />
@@ -89,7 +89,7 @@ export default function GroupDriveSummaryScreen() {
 
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
-      <GroupDriveHeader title="DRIVE SUMMARY" subtitle="Recorded Group Drive outcome" />
+      <GroupDriveHeader title={t("DRIVE SUMMARY")} subtitle={t("Recorded Group Drive outcome")} />
 
       <View style={styles.hero}>
         <DriveStatus status={summary.sessionStatus} />
@@ -108,16 +108,15 @@ export default function GroupDriveSummaryScreen() {
       <View style={styles.metrics}>
         <View style={styles.metricBlock}>
           <Text style={styles.metric}>{formatDriveDistance(summary.routeDistanceMeters)}</Text>
-          <Text style={styles.metricLabel}>PLANNED ROUTE</Text>
+          <Text style={styles.metricLabel}>{t("PLANNED ROUTE")}</Text>
         </View>
         <View style={styles.metricBlock}>
           <Text style={styles.metric}>{formatDriveDuration(summary.routeDurationSeconds)}</Text>
-          <Text style={styles.metricLabel}>PLANNED TIME</Text>
+          <Text style={styles.metricLabel}>{t("PLANNED TIME")}</Text>
         </View>
       </View>
       <Text style={styles.truthNote}>
-        NOXA does not infer distance driven, speed, rank or arrival history from this summary. These values describe the route that was planned for the Group Drive.
-      </Text>
+        {t("NOXA does not infer distance driven, speed, rank or arrival history from this summary. These values describe the route that was planned for the Group Drive.")}</Text>
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
@@ -141,7 +140,7 @@ export default function GroupDriveSummaryScreen() {
             </View>
           </View>
         )) : (
-          <Text style={styles.emptyParticipants}>No participant records are available.</Text>
+          <Text style={styles.emptyParticipants}>{t("No participant records are available.")}</Text>
         )}
       </View>
 

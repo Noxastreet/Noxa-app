@@ -147,26 +147,26 @@ export default function GroupDriveScheduleScreen() {
 
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
-      <GroupDriveHeader title={editMode ? 'EDIT TIMING' : 'SCHEDULE'} subtitle="Invite-only · no visibility toggle" />
+      <GroupDriveHeader title={editMode ? 'EDIT TIMING' : 'SCHEDULE'} subtitle={t("Invite-only · no visibility toggle")} />
       {!editMode ? <GroupDriveStep current={4} label={t("Timing")} /> : null}
       <View style={styles.intro}>
         <Text style={styles.title}>{editMode ? 'Update the timing.' : 'Choose when the group gets ready.'}</Text>
-        <Text style={styles.body}>A scheduled time never starts location sharing. The host starts the Active Drive explicitly later.</Text>
+        <Text style={styles.body}>{t("A scheduled time never starts location sharing. The host starts the Active Drive explicitly later.")}</Text>
       </View>
-      {loading ? <NoxaLoadingState label="Loading schedule…" /> : (
+      {loading ? <NoxaLoadingState label={t("Loading schedule…")} /> : (
         <View accessibilityRole="radiogroup" style={styles.choices}>
           <ScheduleChoice
             active={mode === 'ready'}
-            caption="Keep the drive ready until the host starts it"
+            caption={t("Keep the drive ready until the host starts it")}
             icon="flash-outline"
-            label="When everyone is ready"
+            label={t("When everyone is ready")}
             onPress={() => setMode('ready')}
           />
           <ScheduleChoice
             active={mode === 'scheduled'}
-            caption="Show invited drivers a planned start time"
+            caption={t("Show invited drivers a planned start time")}
             icon="calendar-outline"
-            label="Schedule for later"
+            label={t("Schedule for later")}
             onPress={() => setMode('scheduled')}
           />
         </View>
@@ -174,7 +174,7 @@ export default function GroupDriveScheduleScreen() {
       {mode === 'scheduled' && !loading ? (
         <View style={styles.pickers}>
           <NoxaMotionPressable accessibilityRole="button" onPress={() => openPicker('date')} style={[styles.picker]}>
-            <Text style={styles.pickerLabel}>DATE</Text>
+            <Text style={styles.pickerLabel}>{t("DATE")}</Text>
             <Text style={styles.pickerValue}>{dateFormat.format(scheduledAt)}</Text>
           </NoxaMotionPressable>
           <NoxaMotionPressable accessibilityRole="button" onPress={() => openPicker('time')} style={[styles.picker]}>
@@ -186,8 +186,8 @@ export default function GroupDriveScheduleScreen() {
       <View style={styles.privacyNote}>
         <Ionicons name="shield-checkmark-outline" size={20} color={colors.primaryHover} />
         <View style={styles.privacyCopy}>
-          <Text style={styles.privacyTitle}>Invite-only access</Text>
-          <Text style={styles.privacyBody}>There is no Public or Crew-wide visibility mode in the MVP.</Text>
+          <Text style={styles.privacyTitle}>{t("Invite-only access")}</Text>
+          <Text style={styles.privacyBody}>{t("There is no Public or Crew-wide visibility mode in the MVP.")}</Text>
         </View>
       </View>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -204,7 +204,7 @@ export default function GroupDriveScheduleScreen() {
           <View style={styles.pickerSheet}>
             <View style={styles.pickerHeader}>
               <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerMode(null)}><Text style={styles.pickerAction}>{t("Cancel")}</Text></NoxaMotionPressable>
-              <Text style={styles.pickerTitle}>Select {pickerMode}</Text>
+              <Text style={styles.pickerTitle}>{t("Select")}{pickerMode}</Text>
               <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}><Text style={styles.pickerDone}>{t("Done")}</Text></NoxaMotionPressable>
             </View>
             <DateTimePicker

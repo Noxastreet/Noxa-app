@@ -192,7 +192,7 @@ export default function GroupDriveLocationSharingScreen() {
   if (loading) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <NoxaLoadingState label="Checking Active Drive…" />
+        <NoxaLoadingState label={t("Checking Active Drive…")} />
       </Screen>
     );
   }
@@ -202,7 +202,7 @@ export default function GroupDriveLocationSharingScreen() {
       <Screen constrained={false} contentStyle={styles.content}>
         <NoxaEmptyState
           icon="location-outline"
-          title="Location sharing unavailable"
+          title={t("Location sharing unavailable")}
           body={error ?? 'This Group Drive is no longer active.'}
         />
         <NoxaButton fullWidth variant="secondary" title={t("Back")} onPress={() => router.back()} />
@@ -216,24 +216,22 @@ export default function GroupDriveLocationSharingScreen() {
         <Ionicons name="navigate" size={26} color={colors.accent} />
       </View>
       <Text style={styles.eyebrow}>{t("ACTIVE DRIVE")}</Text>
-      <Text style={styles.title}>Group Drive location sharing</Text>
+      <Text style={styles.title}>{t("Group Drive location sharing")}</Text>
       <Text style={styles.body}>
-        NOXA shares your precise location only with participants of this active Group Drive.
-        Join and Ready never enable sharing. You can stop Group Drive sharing at any time and stay in the drive.
-      </Text>
+        {t("NOXA shares your precise location only with participants of this active Group Drive.\n        Join and Ready never enable sharing. You can stop Group Drive sharing at any time and stay in the drive.")}</Text>
 
       <View style={styles.card}>
         <View style={styles.row}>
           <Ionicons name="people-outline" size={20} color={colors.textMuted} />
-          <Text style={styles.rowText}>Visible only to authorized active participants.</Text>
+          <Text style={styles.rowText}>{t("Visible only to authorized active participants.")}</Text>
         </View>
         <View style={styles.row}>
           <Ionicons name="phone-portrait-outline" size={20} color={colors.textMuted} />
-          <Text style={styles.rowText}>Uses precise location in foreground and background while sharing is active.</Text>
+          <Text style={styles.rowText}>{t("Uses precise location in foreground and background while sharing is active.")}</Text>
         </View>
         <View style={styles.row}>
           <Ionicons name="shield-checkmark-outline" size={20} color={colors.textMuted} />
-          <Text style={styles.rowText}>Personal Live Drive / Ghost is separate from Group Drive sharing.</Text>
+          <Text style={styles.rowText}>{t("Personal Live Drive / Ghost is separate from Group Drive sharing.")}</Text>
         </View>
       </View>
 
@@ -241,24 +239,24 @@ export default function GroupDriveLocationSharingScreen() {
         <View style={styles.statusCard}>
           <Ionicons name="checkmark-circle" size={22} color={colors.success} />
           <View style={styles.statusCopy}>
-            <Text style={styles.statusTitle}>Group Drive sharing is on</Text>
-            <Text style={styles.statusBody}>You can stop sharing without leaving this Group Drive.</Text>
+            <Text style={styles.statusTitle}>{t("Group Drive sharing is on")}</Text>
+            <Text style={styles.statusBody}>{t("You can stop sharing without leaving this Group Drive.")}</Text>
           </View>
         </View>
       ) : cleanupPending ? (
         <View style={styles.statusCard}>
           <Ionicons name="cloud-offline-outline" size={22} color={colors.warning} />
           <View style={styles.statusCopy}>
-            <Text style={styles.statusTitle}>Sharing is off on this device</Text>
-            <Text style={styles.statusBody}>Server cleanup is waiting for confirmation. No new local updates are being sent.</Text>
+            <Text style={styles.statusTitle}>{t("Sharing is off on this device")}</Text>
+            <Text style={styles.statusBody}>{t("Server cleanup is waiting for confirmation. No new local updates are being sent.")}</Text>
           </View>
         </View>
       ) : (
         <View style={styles.statusCard}>
           <Ionicons name="location-outline" size={22} color={colors.textMuted} />
           <View style={styles.statusCopy}>
-            <Text style={styles.statusTitle}>Group Drive sharing is off</Text>
-            <Text style={styles.statusBody}>You remain an active participant without publishing your location.</Text>
+            <Text style={styles.statusTitle}>{t("Group Drive sharing is off")}</Text>
+            <Text style={styles.statusBody}>{t("You remain an active participant without publishing your location.")}</Text>
           </View>
         </View>
       )}
@@ -270,7 +268,7 @@ export default function GroupDriveLocationSharingScreen() {
           fullWidth
           variant="danger"
           loading={working}
-          title="Stop Group Drive sharing"
+          title={t("Stop Group Drive sharing")}
           onPress={() => void disableSharing()}
         />
       ) : cleanupPending ? (
@@ -278,7 +276,7 @@ export default function GroupDriveLocationSharingScreen() {
           fullWidth
           variant="secondary"
           loading={working}
-          title="Retry server cleanup"
+          title={t("Retry server cleanup")}
           onPress={() => void retryCleanup()}
         />
       ) : (
@@ -293,7 +291,7 @@ export default function GroupDriveLocationSharingScreen() {
         fullWidth
         variant="secondary"
         disabled={working}
-        title="Back to Group Drive"
+        title={t("Back to Group Drive")}
         onPress={() => router.back()}
       />
     </Screen>

@@ -116,7 +116,7 @@ export default function ActiveDriveParticipantsScreen() {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
         <GroupDriveHeader title={t("PARTICIPANTS")} />
-        <NoxaLoadingState label="Loading participants…" />
+        <NoxaLoadingState label={t("Loading participants…")} />
       </Screen>
     );
   }
@@ -127,7 +127,7 @@ export default function ActiveDriveParticipantsScreen() {
         <GroupDriveHeader title={t("PARTICIPANTS")} />
         <NoxaEmptyState
           icon="people-outline"
-          title="Participants unavailable"
+          title={t("Participants unavailable")}
           body={error ?? 'This Active Drive is unavailable.'}
         />
       </Screen>
@@ -144,14 +144,13 @@ export default function ActiveDriveParticipantsScreen() {
       <View style={styles.intro}>
         <Text style={styles.title}>{drive.title}</Text>
         <Text style={styles.body}>
-          Everyone listed here has active Group Drive access. Location sharing remains optional on each device.
-        </Text>
+          {t("Everyone listed here has active Group Drive access. Location sharing remains optional on each device.")}</Text>
       </View>
 
       {participants.length === 0 ? (
         <NoxaEmptyState
           icon="people-outline"
-          title="No active participants"
+          title={t("No active participants")}
           body="There are no active participants to show."
         />
       ) : (
@@ -183,7 +182,7 @@ export default function ActiveDriveParticipantsScreen() {
                   </Text>
                 </View>
                 {isParticipantHost ? (
-                  <View accessibilityLabel="Group Drive host" style={styles.hostBadge}>
+                  <View accessibilityLabel={t("Group Drive host")} style={styles.hostBadge}>
                     <Ionicons name="key-outline" size={15} color={colors.textMuted} />
                   </View>
                 ) : canRemove ? (
@@ -210,8 +209,7 @@ export default function ActiveDriveParticipantsScreen() {
         <View style={styles.hostNote}>
           <Ionicons name="shield-checkmark-outline" size={19} color={colors.textMuted} />
           <Text style={styles.hostNoteText}>
-            Host removal revokes Group Drive access and clears that participant’s exact Group Drive location on the server.
-          </Text>
+            {t("Host removal revokes Group Drive access and clears that participant’s exact Group Drive location on the server.")}</Text>
         </View>
       ) : null}
 

@@ -196,13 +196,12 @@ export default function GroupDriveRouteScreen() {
 
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
-      <GroupDriveHeader title={editMode ? 'EDIT ROUTE' : 'BUILD ROUTE'} subtitle="Start and destination only" />
+      <GroupDriveHeader title={editMode ? 'EDIT ROUTE' : 'BUILD ROUTE'} subtitle={t("Start and destination only")} />
       {!editMode ? <GroupDriveStep current={2} label={t("Route")} /> : null}
       <View style={styles.intro}>
         <Text style={styles.title}>{editMode ? 'Update the route.' : 'Choose two real points.'}</Text>
         <Text style={styles.body}>
-          The route stays private. Invited drivers receive only an approximate destination before joining.
-        </Text>
+          {t("The route stays private. Invited drivers receive only an approximate destination before joining.")}</Text>
       </View>
       <View style={styles.routeSurface}>
         <PointRow icon="radio-button-on" label={t("Start")} point={start} onPress={() => openPicker('start')} />

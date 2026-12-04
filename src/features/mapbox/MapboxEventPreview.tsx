@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import Mapbox, { Camera, MapView, MarkerView } from "@rnmapbox/maps";
 import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
@@ -11,7 +12,8 @@ import type { LatLng } from "./types";
 if (MAPBOX_ACCESS_TOKEN) Mapbox.setAccessToken(MAPBOX_ACCESS_TOKEN);
 
 export function MapboxEventPreview({ coordinate }: { coordinate: LatLng }) {
-  if (!MAPBOX_ACCESS_TOKEN) return <MapboxStateView title="Mapbox token missing" />;
+  const { t } = useLanguage();
+  if (!MAPBOX_ACCESS_TOKEN) return <MapboxStateView title={t("Mapbox token missing")} />;
   return (
     <MapView attributionEnabled={false} compassEnabled={false} logoEnabled={false} pitchEnabled={false} pointerEvents="none" rotateEnabled={false} scaleBarEnabled={false} scrollEnabled={false} style={StyleSheet.absoluteFillObject} styleURL={NOXA_MAPBOX_STYLE_URL} zoomEnabled={false}>
       <Camera defaultSettings={{ centerCoordinate: [coordinate.longitude, coordinate.latitude], zoomLevel: 14 }} />

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
@@ -16,6 +17,7 @@ type CountryFieldProps = {
 };
 
 export function CountryField({ disabled = false, label = 'Country · optional', onChange, value }: CountryFieldProps) {
+  const { t } = useLanguage();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const country = getCountryByCode(value);
 
@@ -40,7 +42,7 @@ export function CountryField({ disabled = false, label = 'Country · optional', 
         </Text>
         {country ? (
           <NoxaMotionPressable
-            accessibilityLabel="Clear country"
+            accessibilityLabel={t("Clear country")}
             accessibilityRole="button"
             disabled={disabled}
             hitSlop={8}

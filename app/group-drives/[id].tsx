@@ -535,7 +535,7 @@ export default function GroupDriveViewScreen() {
               <Text style={styles.meetingMeta}>{t("Calculating your route to A…")}</Text>
             ) : approach.status === 'ready' ? (
               <Text style={styles.meetingMeta}>
-                {formatDriveDistance(approach.distanceMeters)} away · {formatDriveDuration(approach.durationSeconds)}
+                {formatDriveDistance(approach.distanceMeters)} {t("away ·")}{formatDriveDuration(approach.durationSeconds)}
               </Text>
             ) : approach.status === 'at_meeting' ? (
               <Text style={styles.meetingReady}>{t("You are at A · mark yourself ready")}</Text>

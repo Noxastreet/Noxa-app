@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { memo } from 'react';
 import {
@@ -36,6 +37,7 @@ function ParticipantOrb({
   row: ParticipantStackRow;
   selected: boolean;
 }) {
+  const { t } = useLanguage();
   const statusStyle = row.kind === 'arrived'
     ? styles.statusArrived
     : row.kind === 'distance'
@@ -71,7 +73,7 @@ function ParticipantOrb({
         >
           {row.kind === 'unavailable' ? '—' : row.valueLabel}
         </Text>
-        {row.isCurrentUser ? <Text style={styles.youLabel}>YOU</Text> : null}
+        {row.isCurrentUser ? <Text style={styles.youLabel}>{t("YOU")}</Text> : null}
       </NoxaMotionPressable>
     </Animated.View>
   );

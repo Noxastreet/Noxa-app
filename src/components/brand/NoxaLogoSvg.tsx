@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { G, Defs, Line, LinearGradient, Path, Stop, Svg } from 'react-native-svg';
 
 import { colors } from '@/src/theme';
@@ -8,8 +9,9 @@ type NoxaLogoSvgProps = {
 };
 
 export function NoxaLogoSvg({ size = 160, glow = true }: NoxaLogoSvgProps) {
+  const { t } = useLanguage();
   return (
-    <Svg width={size} height={size} viewBox="0 0 160 160" fill="none" accessibilityLabel="Noxa geometric N logo">
+    <Svg width={size} height={size} viewBox="0 0 160 160" fill="none" accessibilityLabel={t("Noxa geometric N logo")}>
       <Defs>
         <LinearGradient id="noxaMetalLeft" x1="30" y1="20" x2="62" y2="134" gradientUnits="userSpaceOnUse">
           <Stop offset="0" stopColor="#FFFFFF" />

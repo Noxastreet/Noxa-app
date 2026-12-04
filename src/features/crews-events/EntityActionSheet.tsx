@@ -231,7 +231,7 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
         <Pressable
           accessible={false}
           importantForAccessibility="no-hide-descendants"
-          accessibilityLabel="Close actions"
+          accessibilityLabel={t("Close actions")}
           accessibilityRole="button"
           onPress={() => requestClose()}
           style={StyleSheet.absoluteFill}

@@ -86,8 +86,8 @@ export default function GroupDriveInvitationScreen() {
   if (loading) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="INVITATION" />
-        <NoxaLoadingState label="Loading invitation…" />
+        <GroupDriveHeader title={t("INVITATION")} />
+        <NoxaLoadingState label={t("Loading invitation…")} />
       </Screen>
     );
   }
@@ -95,8 +95,8 @@ export default function GroupDriveInvitationScreen() {
   if (!preview) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="INVITATION" />
-        <NoxaEmptyState icon="mail-unread-outline" title="Invitation unavailable" body={error ?? 'This invitation can no longer be opened.'} />
+        <GroupDriveHeader title={t("INVITATION")} />
+        <NoxaEmptyState icon="mail-unread-outline" title={t("Invitation unavailable")} body={error ?? 'This invitation can no longer be opened.'} />
         <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title={t("Back to Group Drives")} variant="secondary" />
       </Screen>
     );
@@ -104,24 +104,23 @@ export default function GroupDriveInvitationScreen() {
 
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
-      <GroupDriveHeader title="INVITATION" subtitle="Limited preview before joining" />
+      <GroupDriveHeader title={t("INVITATION")} subtitle={t("Limited preview before joining")} />
       <View style={styles.hero}>
         <View style={styles.heroIcon}><Ionicons name="navigate" size={27} color={colors.text} /></View>
-        <Text style={styles.eyebrow}>PRIVATE GROUP DRIVE</Text>
+        <Text style={styles.eyebrow}>{t("PRIVATE GROUP DRIVE")}</Text>
         <Text style={styles.title}>{preview.title}</Text>
-        <Text style={styles.host}>Invited by {preview.hostDisplayName}</Text>
+        <Text style={styles.host}>{t("Invited by")}{preview.hostDisplayName}</Text>
       </View>
       <View style={styles.facts}>
-        <GroupDriveFact icon="location-outline" label="Approximate destination" value={preview.approximateDestinationLabel} />
+        <GroupDriveFact icon="location-outline" label={t("Approximate destination")} value={preview.approximateDestinationLabel} />
         <GroupDriveFact icon="calendar-outline" label={t("Timing")} value={formatDriveDate(preview.scheduledStartAt)} />
-        <GroupDriveFact icon="navigate-outline" label="Distance" value={formatDriveDistance(preview.routeDistanceMeters)} />
-        <GroupDriveFact icon="time-outline" label="Estimated drive" value={formatDriveDuration(preview.routeDurationSeconds)} />
+        <GroupDriveFact icon="navigate-outline" label={t("Distance")} value={formatDriveDistance(preview.routeDistanceMeters)} />
+        <GroupDriveFact icon="time-outline" label={t("Estimated drive")} value={formatDriveDuration(preview.routeDurationSeconds)} />
       </View>
       <View style={styles.privacyNote}>
         <Ionicons name="shield-checkmark-outline" size={20} color={colors.primaryHover} />
         <Text style={styles.privacyText}>
-          Exact start, destination, route and participant list appear only after you join. Joining does not start location sharing.
-        </Text>
+          {t("Exact start, destination, route and participant list appear only after you join. Joining does not start location sharing.")}</Text>
       </View>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       <View style={styles.actions}>
@@ -130,7 +129,7 @@ export default function GroupDriveInvitationScreen() {
           loading={responding === 'join'}
           disabled={responding !== null}
           onPress={() => void respond(true)}
-          title="Join Drive"
+          title={t("Join Drive")}
         />
         <NoxaButton
           fullWidth

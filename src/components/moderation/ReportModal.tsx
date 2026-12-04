@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -47,6 +48,7 @@ export function ReportModal({
   targetType: ReportTargetType;
   visible: boolean;
 }) {
+  const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
@@ -102,7 +104,7 @@ export function ReportModal({
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close report" onPress={close} style={styles.backdrop} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t("Close report")} onPress={close} style={styles.backdrop} />
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.header}>
@@ -110,11 +112,11 @@ export function ReportModal({
               <Ionicons name="flag-outline" size={21} color={colors.primaryHover} />
             </View>
             <View style={styles.headerCopy}>
-              <Text style={styles.eyebrow}>NOXA SAFETY</Text>
-              <Text style={styles.title}>Report {targetLabel}</Text>
+              <Text style={styles.eyebrow}>{t("NOXA SAFETY")}</Text>
+              <Text style={styles.title}>{t("Report")}{targetLabel}</Text>
             </View>
             <NoxaMotionPressable
-              accessibilityLabel="Close report"
+              accessibilityLabel={t("Close report")}
               accessibilityRole="button"
               onPress={close}
               style={[styles.closeButton]}>
@@ -127,9 +129,7 @@ export function ReportModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
             <Text style={styles.explainer}>
-              Choose the reason that best describes the problem. Reports are private and are not
-              shown to the reported user.
-            </Text>
+              {t("Choose the reason that best describes the problem. Reports are private and are not\n              shown to the reported user.")}</Text>
 
             <View style={styles.reasonGrid}>
               {reasons.map((item) => {
@@ -158,12 +158,12 @@ export function ReportModal({
             </View>
 
             <View style={styles.detailsGroup}>
-              <Text style={styles.label}>DETAILS · OPTIONAL</Text>
+              <Text style={styles.label}>{t("DETAILS · OPTIONAL")}</Text>
               <TextInput
                 maxLength={1000}
                 multiline
                 onChangeText={setDetails}
-                placeholder="Add context that will help us review the report…"
+                placeholder={t("Add context that will help us review the report…")}
                 placeholderTextColor={colors.textQuiet}
                 selectionColor={colors.primary}
                 style={styles.detailsInput}
@@ -193,7 +193,7 @@ export function ReportModal({
               ) : (
                 <>
                   <Ionicons name="flag" size={18} color={colors.text} />
-                  <Text style={styles.submitText}>SUBMIT REPORT</Text>
+                  <Text style={styles.submitText}>{t("SUBMIT REPORT")}</Text>
                 </>
               )}
             </NoxaMotionPressable>

@@ -1,68 +1,8 @@
 [
   {
-    "file": "app/(tabs)/index.tsx",
-    "strings": [
-      "Remaining",
-      "Distance",
-      "ETA",
-      "drivers · Drive Together"
-    ]
-  },
-  {
     "file": "app/choose-username.tsx",
     "strings": [
       "noxa_driver"
-    ]
-  },
-  {
-    "file": "app/convoy-setup.tsx",
-    "strings": [
-      "CREW CONVOY",
-      "Loading crew convoy…",
-      "CREW MEMBERS ONLY",
-      "Join",
-      "to open its private convoy lobby.",
-      "PRIVATE CREW PLAN",
-      "Meeting details stay inside",
-      ". NOXA does not publish routes, speeds, or rankings.",
-      "CONVOY NAME",
-      "Sunday morning convoy",
-      "MEETING POINT",
-      "Legal public meeting location",
-      "DESTINATION",
-      "Final destination",
-      "START",
-      "MAX SLOTS",
-      "Reduce convoy slots",
-      "Increase convoy slots",
-      "SAFETY NOTE",
-      "Shared safety reminder",
-      "CREATE CONVOY · OPEN LOBBY",
-      "NO ACTIVE CONVOY",
-      "A crew owner or admin can open the next private lobby.",
-      "LOBBY OPEN",
-      "· waiting for the crew",
-      "LOBBY ·",
-      "READY",
-      "JOIN LOBBY",
-      "LEAVE",
-      "START CONVOY",
-      "At least two drivers must join and everyone must be ready.",
-      "PRIVATE CONVOY IS LIVE",
-      "vehicles · no public route sharing",
-      "STARTED FROM",
-      "SAFETY FIRST",
-      "COMPLETE CONVOY",
-      "The crew host will close the convoy after arrival.",
-      "CONVOY COMPLETE",
-      "reached",
-      "PLAN ANOTHER CONVOY"
-    ]
-  },
-  {
-    "file": "app/crew-calendar.tsx",
-    "strings": [
-      "going"
     ]
   },
   {
@@ -74,212 +14,13 @@
   {
     "file": "app/delete-account.tsx",
     "strings": [
-      "Confirm with",
-      "before\n                    permanently deleting this account.",
-      "DELETE",
-      "If deletion cannot be completed, contact noxastreetapp@gmail.com from your registered\n              email address."
+      "DELETE"
     ]
   },
   {
     "file": "app/forgot-password.tsx",
     "strings": [
       "you@example.com"
-    ]
-  },
-  {
-    "file": "app/group-drives/[id]/active.tsx",
-    "strings": [
-      "Opening Active Drive…",
-      "Active Drive unavailable",
-      "Back to Group Drive",
-      "View participants",
-      "Drive controls",
-      "Recenter on me"
-    ]
-  },
-  {
-    "file": "app/group-drives/[id]/controls.tsx",
-    "strings": [
-      "Loading drive controls…",
-      "Controls unavailable",
-      "Opening the map does not start location sharing. Sharing remains a separate, explicit action on this device.",
-      "Group Drive location",
-      "Location lifecycle",
-      "Local Group Drive publishing stops immediately after a confirmed Stop, Leave or End action. Server cleanup is shown separately until confirmed. Personal Live Drive is separate.",
-      "End Group Drive",
-      "Leave Group Drive",
-      "Your participant access is no longer active."
-    ]
-  },
-  {
-    "file": "app/group-drives/[id]/location-sharing.tsx",
-    "strings": [
-      "Checking Active Drive…",
-      "Location sharing unavailable",
-      "Group Drive location sharing",
-      "NOXA shares your precise location only with participants of this active Group Drive.\n        Join and Ready never enable sharing. You can stop Group Drive sharing at any time and stay in the drive.",
-      "Visible only to authorized active participants.",
-      "Uses precise location in foreground and background while sharing is active.",
-      "Personal Live Drive / Ghost is separate from Group Drive sharing.",
-      "Group Drive sharing is on",
-      "You can stop sharing without leaving this Group Drive.",
-      "Sharing is off on this device",
-      "Server cleanup is waiting for confirmation. No new local updates are being sent.",
-      "Group Drive sharing is off",
-      "You remain an active participant without publishing your location.",
-      "Stop Group Drive sharing",
-      "Retry server cleanup",
-      "Back to Group Drive"
-    ]
-  },
-  {
-    "file": "app/group-drives/[id]/participants.tsx",
-    "strings": [
-      "Loading participants…",
-      "Participants unavailable",
-      "Everyone listed here has active Group Drive access. Location sharing remains optional on each device.",
-      "No active participants",
-      "Group Drive host",
-      "Host removal revokes Group Drive access and clears that participant’s exact Group Drive location on the server."
-    ]
-  },
-  {
-    "file": "app/group-drives/[id]/summary.tsx",
-    "strings": [
-      "DRIVE SUMMARY",
-      "Loading drive summary…",
-      "Summary unavailable",
-      "Recorded Group Drive outcome",
-      "PLANNED ROUTE",
-      "PLANNED TIME",
-      "NOXA does not infer distance driven, speed, rank or arrival history from this summary. These values describe the route that was planned for the Group Drive.",
-      "No participant records are available."
-    ]
-  },
-  {
-    "file": "app/group-drives/[id].tsx",
-    "strings": [
-      "away ·"
-    ]
-  },
-  {
-    "file": "app/group-drives/details.tsx",
-    "strings": [
-      "Drive details",
-      "Keep it clear. The people you invite should know what this drive is for.",
-      "Night coast drive",
-      "A short note for invited drivers"
-    ]
-  },
-  {
-    "file": "app/group-drives/index.tsx",
-    "strings": [
-      "Invitation",
-      "Resume",
-      "View summary",
-      "GROUP DRIVES",
-      "Private drives with invited people",
-      "Refresh Group Drives",
-      "A route shared with the people you choose.",
-      "Invite-only by default. Exact route details appear only after a driver joins.",
-      "Create Group Drive",
-      "is active. Resume the map without changing your participation or location-sharing choice.",
-      "Resume Active Drive",
-      "Group Drive location",
-      "Drive controls",
-      "YOUR DRIVES",
-      "Loading Group Drives…",
-      "Couldn’t load Group Drives",
-      "No Group Drives yet"
-    ]
-  },
-  {
-    "file": "app/group-drives/invitation/[id].tsx",
-    "strings": [
-      "INVITATION",
-      "Loading invitation…",
-      "Invitation unavailable",
-      "Limited preview before joining",
-      "PRIVATE GROUP DRIVE",
-      "Invited by",
-      "Approximate destination",
-      "Distance",
-      "Estimated drive",
-      "Exact start, destination, route and participant list appear only after you join. Joining does not start location sharing.",
-      "Join Drive"
-    ]
-  },
-  {
-    "file": "app/group-drives/participant-stack-preview.tsx",
-    "strings": [
-      "Active Drive",
-      "Participant Stack preview",
-      "SIMULATION · NO GPS",
-      "Next update",
-      "Reset"
-    ]
-  },
-  {
-    "file": "app/group-drives/participants.tsx",
-    "strings": [
-      "individual invites",
-      "Each person chooses for themselves",
-      "Participants",
-      "Selecting a Crew sends separate invitations to its current members. Nobody joins automatically.",
-      "Find a friend",
-      "Name or username",
-      "Loading people…",
-      "FRIENDS",
-      "No matching mutual friends.",
-      "You are not in a Crew with inviteable members."
-    ]
-  },
-  {
-    "file": "app/group-drives/review.tsx",
-    "strings": [
-      "REVIEW",
-      "Preparing review…",
-      "Review unavailable",
-      "Nothing starts without the host",
-      "Confirm",
-      "Creating this drive does not start GPS sharing. Active Drive consent and location begin only after a later explicit host start.",
-      "Edit route"
-    ]
-  },
-  {
-    "file": "app/group-drives/route.tsx",
-    "strings": [
-      "Start and destination only",
-      "The route stays private. Invited drivers receive only an approximate destination before joining."
-    ]
-  },
-  {
-    "file": "app/group-drives/schedule.tsx",
-    "strings": [
-      "Invite-only · no visibility toggle",
-      "A scheduled time never starts location sharing. The host starts the Active Drive explicitly later.",
-      "Loading schedule…",
-      "Keep the drive ready until the host starts it",
-      "When everyone is ready",
-      "Show invited drivers a planned start time",
-      "Schedule for later",
-      "DATE",
-      "Invite-only access",
-      "There is no Public or Crew-wide visibility mode in the MVP.",
-      "Select"
-    ]
-  },
-  {
-    "file": "app/index.tsx",
-    "strings": [
-      "ACCOUNT CHECK UNAVAILABLE",
-      "NOXA could not verify your profile setup. Your account has not been changed."
-    ]
-  },
-  {
-    "file": "app/post-details.tsx",
-    "strings": [
-      "Replying to"
     ]
   },
   {
@@ -291,14 +32,7 @@
   {
     "file": "app/quick-connect.tsx",
     "strings": [
-      "is now your friend.",
       "AB12-CD34-EF"
-    ]
-  },
-  {
-    "file": "app/search.tsx",
-    "strings": [
-      "HP ·"
     ]
   },
   {
@@ -318,22 +52,7 @@
   {
     "file": "app/sign-up.tsx",
     "strings": [
-      "By continuing, you confirm you are at least 16 and agree to the NOXA",
-      "you@example.com",
-      "At least 8 characters",
-      "At least 8 characters. Use a strong password.",
-      "Create account with email"
-    ]
-  },
-  {
-    "file": "app/social-list.tsx",
-    "strings": [
-      "Followers &amp; Following",
-      "VIEW",
-      "Search this list…",
-      "Clear social search",
-      "Loading real social graph…",
-      "Social list unavailable"
+      "you@example.com"
     ]
   },
   {
@@ -346,33 +65,9 @@
     ]
   },
   {
-    "file": "src/components/NoxaLogoMark.tsx",
-    "strings": [
-      "Noxa logo mark"
-    ]
-  },
-  {
-    "file": "src/components/auth/NoxaGoogleAuthButton.tsx",
-    "strings": [
-      "Opens Google account authentication"
-    ]
-  },
-  {
     "file": "src/components/brand/NoxaCompactLogo.tsx",
     "strings": [
       "NOXA"
-    ]
-  },
-  {
-    "file": "src/components/brand/NoxaLogoMark.tsx",
-    "strings": [
-      "Noxa logo mark"
-    ]
-  },
-  {
-    "file": "src/components/brand/NoxaLogoSvg.tsx",
-    "strings": [
-      "Noxa geometric N logo"
     ]
   },
   {
@@ -383,66 +78,6 @@
     ]
   },
   {
-    "file": "src/components/legal/LegalDocumentScreen.tsx",
-    "strings": [
-      "EFFECTIVE",
-      "Questions or requests?",
-      "NOXA · OPERATED BY",
-      "· GREECE"
-    ]
-  },
-  {
-    "file": "src/components/moderation/ReportModal.tsx",
-    "strings": [
-      "Close report",
-      "NOXA SAFETY",
-      "Report",
-      "Choose the reason that best describes the problem. Reports are private and are not\n              shown to the reported user.",
-      "DETAILS · OPTIONAL",
-      "Add context that will help us review the report…",
-      "SUBMIT REPORT"
-    ]
-  },
-  {
-    "file": "src/components/ui/NoxaConfirmationSheet.tsx",
-    "strings": [
-      "Cancel confirmation"
-    ]
-  },
-  {
-    "file": "src/features/city-picker/CityField.tsx",
-    "strings": [
-      "Clear city"
-    ]
-  },
-  {
-    "file": "src/features/city-picker/CityPicker.tsx",
-    "strings": [
-      "Use “",
-      "” as my city",
-      "Close city picker",
-      "Search or pick from popular cities.",
-      "Search cities",
-      "Search city"
-    ]
-  },
-  {
-    "file": "src/features/country-picker/CountryField.tsx",
-    "strings": [
-      "Clear country"
-    ]
-  },
-  {
-    "file": "src/features/country-picker/CountryPicker.tsx",
-    "strings": [
-      "Close country picker",
-      "Search or pick from popular countries.",
-      "Search countries",
-      "Search country or code",
-      "No countries match “"
-    ]
-  },
-  {
     "file": "src/features/crews-events/CanonicalCrewsScreen.tsx",
     "strings": [
       "Apex Collective",
@@ -450,72 +85,9 @@
     ]
   },
   {
-    "file": "src/features/crews-events/CanonicalEventDetailScreen.tsx",
-    "strings": [
-      "GOING",
-      "confirmed drivers"
-    ]
-  },
-  {
-    "file": "src/features/crews-events/CanonicalPrimitives.tsx",
-    "strings": [
-      "Crew owner"
-    ]
-  },
-  {
-    "file": "src/features/crews-events/EntityActionSheet.tsx",
-    "strings": [
-      "Close actions"
-    ]
-  },
-  {
-    "file": "src/features/garage/vehicle-picker/VehicleFinalizeFlow.tsx",
-    "strings": [
-      "Finish your vehicle",
-      "Choose a color. A photo is optional.",
-      "Your vehicle is public by default. Change its visibility later in Garage.",
-      "Add to Garage"
-    ]
-  },
-  {
-    "file": "src/features/garage/vehicle-picker/VehiclePicker.tsx",
-    "strings": [
-      "Search or choose a manufacturer.",
-      "Select your model.",
-      "Skip vehicle for now"
-    ]
-  },
-  {
-    "file": "src/features/garage/vehicle-picker/components/VehiclePhotoCard.tsx",
-    "strings": [
-      "COVER READY",
-      "Remove cover photo"
-    ]
-  },
-  {
-    "file": "src/features/group-drive/components/DriveTogetherSheet.tsx",
-    "strings": [
-      "Drive Together panel"
-    ]
-  },
-  {
     "file": "src/features/group-drive/components/GroupDriveParticipantStack.tsx",
     "strings": [
-      "YOU",
       "Group Drive participants"
-    ]
-  },
-  {
-    "file": "src/features/mapbox/MapboxEventLocationPicker.tsx",
-    "strings": [
-      "Mapbox token missing",
-      "Set EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN for the native map runtime."
-    ]
-  },
-  {
-    "file": "src/features/mapbox/MapboxEventPreview.tsx",
-    "strings": [
-      "Mapbox token missing"
     ]
   },
   {

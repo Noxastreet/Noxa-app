@@ -89,10 +89,10 @@ export default function GroupDriveDetailsEditorScreen() {
         title={editMode ? 'EDIT DETAILS' : driveSessionId ? 'EDIT DRIVE' : 'NEW GROUP DRIVE'}
         subtitle={crewId ? 'Crew context · invite-only' : 'Invite-only by design'}
       />
-      {!editMode ? <GroupDriveStep current={1} label="Drive details" /> : null}
+      {!editMode ? <GroupDriveStep current={1} label={t("Drive details")} /> : null}
       <View style={styles.intro}>
         <Text style={styles.title}>{editMode ? 'Update this drive.' : 'Name the shared intention.'}</Text>
-        <Text style={styles.body}>Keep it clear. The people you invite should know what this drive is for.</Text>
+        <Text style={styles.body}>{t("Keep it clear. The people you invite should know what this drive is for.")}</Text>
       </View>
       <View style={styles.form}>
         <NoxaInput
@@ -101,7 +101,7 @@ export default function GroupDriveDetailsEditorScreen() {
           label={t("Title")}
           maxLength={100}
           onChangeText={setTitle}
-          placeholder="Night coast drive"
+          placeholder={t("Night coast drive")}
           returnKeyType="next"
           value={title}
         />
@@ -112,7 +112,7 @@ export default function GroupDriveDetailsEditorScreen() {
           maxLength={1000}
           multiline
           onChangeText={setDescription}
-          placeholder="A short note for invited drivers"
+          placeholder={t("A short note for invited drivers")}
           style={styles.descriptionInput}
           textAlignVertical="top"
           value={description}

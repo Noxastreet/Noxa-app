@@ -136,18 +136,18 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
     <View style={styles.root}>
       <View style={styles.progressTrack}><View style={[styles.progressFill, { width: '100%' }]} /></View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <VehiclePickerStage eyebrow={t("GARAGE")} title="Finish your vehicle" subtitle="Choose a color. A photo is optional." onBack={isSaving ? undefined : onBackToPicker}>
+        <VehiclePickerStage eyebrow={t("GARAGE")} title={t("Finish your vehicle")} subtitle={t("Choose a color. A photo is optional.")} onBack={isSaving ? undefined : onBackToPicker}>
           <VehicleIdentityPreview generation={generation?.label} make={make?.name} model={model?.name} vehicleType={vehicleType} year={selection.year} />
           <View pointerEvents={isSaving ? 'none' : 'auto'} style={styles.colorGrid}>
             {vehicleColorOptions.map(option => <View key={option.id} style={styles.colorCell}><ColorCard color={option} selected={selectedColor?.id === option.id} onPress={() => { if (!isSaving) { setSelectedColor(option); setSaveError(null); } }} /></View>)}
           </View>
           <VehiclePhotoCard disabled={isSaving} onChoose={() => void choosePhoto()} onRemove={() => { if (!isSaving) setCoverAsset(null); }} photoUri={coverAsset?.uri ?? null} vehicleType={vehicleType} />
-          <Text style={styles.finalNoteText}>Your vehicle is public by default. Change its visibility later in Garage.</Text>
+          <Text style={styles.finalNoteText}>{t("Your vehicle is public by default. Change its visibility later in Garage.")}</Text>
           {saveError ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{saveError}</Text> : null}
         </VehiclePickerStage>
       </ScrollView>
       <View style={styles.quickFooter}>
-        <NoxaButton fullWidth title="Add to Garage" disabled={!selectedColor || isSaving} loading={isSaving} onPress={() => void saveVehicle()} />
+        <NoxaButton fullWidth title={t("Add to Garage")} disabled={!selectedColor || isSaving} loading={isSaving} onPress={() => void saveVehicle()} />
       </View>
     </View>
   );

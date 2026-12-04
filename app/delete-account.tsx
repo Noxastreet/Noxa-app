@@ -316,9 +316,7 @@ export default function DeleteAccountScreen() {
             </View>
 
             <Text style={styles.footerText}>
-              If deletion cannot be completed, contact noxastreetapp@gmail.com from your registered
-              email address.
-            </Text>
+              {t("If deletion cannot be completed, contact noxastreetapp@gmail.com from your registered\n              email address.")}</Text>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

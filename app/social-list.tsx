@@ -65,7 +65,7 @@ function Header() {
       </NoxaMotionPressable>
       <View style={styles.headerCopy}>
         <Text style={styles.headerTitle}>{t("SOCIAL")}</Text>
-        <Text style={styles.headerSubtitle}>Followers &amp; Following</Text>
+        <Text style={styles.headerSubtitle}>{t("Followers &amp; Following")}</Text>
       </View>
       <View style={styles.headerSpacer} />
     </View>
@@ -174,13 +174,14 @@ function SocialRow({ profile }: { profile: SocialProfile }) {
         <Text style={styles.city}>{profile.city || t("NOXA community")}</Text>
       </View>
       <View style={styles.viewPill}>
-        <Text style={styles.viewPillText}>VIEW</Text>
+        <Text style={styles.viewPillText}>{t("VIEW")}</Text>
       </View>
     </NoxaMotionPressable>
   );
 }
 
 export default function SocialListScreen() {
+  const { t } = useLanguage();
   const { userId, mode, tab } = useLocalSearchParams<{
     userId?: string | string[];
     mode?: string | string[];
@@ -400,7 +401,7 @@ export default function SocialListScreen() {
                 autoCorrect={false}
                 maxLength={60}
                 onChangeText={setSearchQuery}
-                placeholder="Search this list…"
+                placeholder={t("Search this list…")}
                 placeholderTextColor={colors.textQuiet}
                 selectionColor={colors.primary}
                 style={styles.searchInput}
@@ -408,7 +409,7 @@ export default function SocialListScreen() {
               />
               {searchQuery ? (
                 <NoxaMotionPressable
-                  accessibilityLabel="Clear social search"
+                  accessibilityLabel={t("Clear social search")}
                   accessibilityRole="button"
                   hitSlop={8}
                   onPress={() => setSearchQuery("")}
@@ -424,12 +425,11 @@ export default function SocialListScreen() {
             <View style={styles.loadingCard}>
               <ActivityIndicator color={colors.primary} />
               <Text style={styles.stateMessage}>
-                Loading real social graph…
-              </Text>
+                {t("Loading real social graph…")}</Text>
             </View>
           ) : errorMessage ? (
             <StateCard
-              title="Social list unavailable"
+              title={t("Social list unavailable")}
               message={errorMessage}
               onRetry={loadSocialList}
             />

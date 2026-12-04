@@ -100,7 +100,7 @@ function Header({ status }: { status: "setup" | ConvoyStatus }) {
         <Ionicons name="chevron-back" size={21} color={colors.text} />
       </NoxaMotionPressable>
       <View style={styles.headerCopy}>
-        <Text style={styles.headerTitle}>CREW CONVOY</Text>
+        <Text style={styles.headerTitle}>{t("CREW CONVOY")}</Text>
         <Text style={styles.headerSubtitle}>{labels[status]}</Text>
       </View>
       <View style={styles.progress}>
@@ -443,14 +443,14 @@ export default function ConvoySetupScreen() {
       {loading ? (
         <View style={styles.state}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={styles.stateText}>Loading crew convoy…</Text>
+          <Text style={styles.stateText}>{t("Loading crew convoy…")}</Text>
         </View>
       ) : !role ? (
         <View style={styles.state}>
           <View style={styles.stateIcon}>
             <Ionicons name="lock-closed" size={28} color={colors.primaryHover} />
           </View>
-          <Text style={styles.stateTitle}>CREW MEMBERS ONLY</Text>
+          <Text style={styles.stateTitle}>{t("CREW MEMBERS ONLY")}</Text>
           <Text style={styles.stateText}>{t("Join {crew} to open its private convoy lobby.", { crew: crew?.name ?? t("this crew") })}</Text>
           <NoxaButton title={t("BACK TO CREW")} onPress={() => router.back()} />
         </View>
@@ -461,7 +461,7 @@ export default function ConvoySetupScreen() {
               <Ionicons name="people" size={20} color={colors.primaryHover} />
             </View>
             <View style={styles.introCopy}>
-              <Text style={styles.introTitle}>PRIVATE CREW PLAN</Text>
+              <Text style={styles.introTitle}>{t("PRIVATE CREW PLAN")}</Text>
               <Text style={styles.introText}>
                 {t("Meeting details stay inside {crew}. NOXA does not publish routes, speeds, or rankings.", { crew: crew?.name ?? t("the crew") })}
               </Text>
@@ -470,12 +470,12 @@ export default function ConvoySetupScreen() {
 
           {canManage ? (
             <>
-              <Field label="CONVOY NAME" value={name} onChangeText={setName} placeholder="Sunday morning convoy" />
-              <Field label="MEETING POINT" value={meetingPoint} onChangeText={setMeetingPoint} placeholder="Legal public meeting location" />
-              <Field label="DESTINATION" value={destination} onChangeText={setDestination} placeholder="Final destination" />
+              <Field label={t("CONVOY NAME")} value={name} onChangeText={setName} placeholder={t("Sunday morning convoy")} />
+              <Field label={t("MEETING POINT")} value={meetingPoint} onChangeText={setMeetingPoint} placeholder={t("Legal public meeting location")} />
+              <Field label={t("DESTINATION")} value={destination} onChangeText={setDestination} placeholder={t("Final destination")} />
 
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>START</Text>
+                <Text style={styles.fieldLabel}>{t("START")}</Text>
                 <View style={styles.chips}>
                   {[0, 30, 60].map((minutes) => (
                     <NoxaMotionPressable accessibilityRole="radio" accessibilityState={{ checked: delayMinutes === minutes }}
@@ -496,12 +496,12 @@ export default function ConvoySetupScreen() {
 
               <View style={styles.fieldGroup}>
                 <View style={styles.counterHeader}>
-                  <Text style={styles.fieldLabel}>MAX SLOTS</Text>
+                  <Text style={styles.fieldLabel}>{t("MAX SLOTS")}</Text>
                   <Text style={styles.counterValue}>{maxSlots}</Text>
                 </View>
                 <View style={styles.counterTrack}>
                   <NoxaMotionPressable accessibilityRole="button"
-                    accessibilityLabel="Reduce convoy slots"
+                    accessibilityLabel={t("Reduce convoy slots")}
                     onPress={() => setMaxSlots((value) => Math.max(2, value - 1))}
                     style={styles.counterButton}
                   >
@@ -511,7 +511,7 @@ export default function ConvoySetupScreen() {
                     <View style={[styles.counterFill, { width: `${((maxSlots - 2) / 18) * 100}%` }]} />
                   </View>
                   <NoxaMotionPressable accessibilityRole="button"
-                    accessibilityLabel="Increase convoy slots"
+                    accessibilityLabel={t("Increase convoy slots")}
                     onPress={() => setMaxSlots((value) => Math.min(20, value + 1))}
                     style={styles.counterButton}
                   >
@@ -521,12 +521,12 @@ export default function ConvoySetupScreen() {
               </View>
 
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>SAFETY NOTE</Text>
+                <Text style={styles.fieldLabel}>{t("SAFETY NOTE")}</Text>
                 <TextInput
                   maxLength={500}
                   multiline
                   onChangeText={setSafetyNote}
-                  placeholder="Shared safety reminder"
+                  placeholder={t("Shared safety reminder")}
                   placeholderTextColor={colors.textQuiet}
                   selectionColor={colors.primary}
                   style={[styles.field, styles.noteField]}
@@ -539,14 +539,14 @@ export default function ConvoySetupScreen() {
                 fullWidth
                 loading={working}
                 onPress={() => void createConvoy()}
-                title="CREATE CONVOY · OPEN LOBBY"
+                title={t("CREATE CONVOY · OPEN LOBBY")}
               />
             </>
           ) : (
             <View style={styles.emptyCard}>
               <Ionicons name="hourglass-outline" size={28} color={colors.textQuiet} />
-              <Text style={styles.emptyTitle}>NO ACTIVE CONVOY</Text>
-              <Text style={styles.emptyText}>A crew owner or admin can open the next private lobby.</Text>
+              <Text style={styles.emptyTitle}>{t("NO ACTIVE CONVOY")}</Text>
+              <Text style={styles.emptyText}>{t("A crew owner or admin can open the next private lobby.")}</Text>
             </View>
           )}
         </ScrollView>
@@ -555,15 +555,15 @@ export default function ConvoySetupScreen() {
           <View style={styles.statusCard}>
             <View style={styles.waitingDot} />
             <View style={styles.statusCopy}>
-              <Text style={styles.statusTitle}>LOBBY OPEN</Text>
-              <Text style={styles.statusText}>{formatStart(convoy.starts_at)} · waiting for the crew</Text>
+              <Text style={styles.statusTitle}>{t("LOBBY OPEN")}</Text>
+              <Text style={styles.statusText}>{formatStart(convoy.starts_at)} {t("· waiting for the crew")}</Text>
             </View>
           </View>
           <View style={styles.routeCard}>
             <View style={styles.routePoint}>
               <View style={styles.routeDot} />
               <View style={styles.routeCopy}>
-                <Text style={styles.routeLabel}>MEETING POINT</Text>
+                <Text style={styles.routeLabel}>{t("MEETING POINT")}</Text>
                 <Text style={styles.routeValue}>{convoy.meeting_point}</Text>
               </View>
             </View>
@@ -571,14 +571,14 @@ export default function ConvoySetupScreen() {
             <View style={styles.routePoint}>
               <Ionicons name="flag" size={16} color={colors.primaryHover} />
               <View style={styles.routeCopy}>
-                <Text style={styles.routeLabel}>DESTINATION</Text>
+                <Text style={styles.routeLabel}>{t("DESTINATION")}</Text>
                 <Text style={styles.routeValue}>{convoy.destination}</Text>
               </View>
             </View>
           </View>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>LOBBY · {participants.length}/{convoy.max_slots}</Text>
-            <Text style={styles.readySummary}>{readyCount} READY</Text>
+            <Text style={styles.sectionTitle}>{t("LOBBY ·")}{participants.length}/{convoy.max_slots}</Text>
+            <Text style={styles.readySummary}>{readyCount} {t("READY")}</Text>
           </View>
           <View style={styles.participantList}>
             {participants.map((participant) => (
@@ -593,7 +593,7 @@ export default function ConvoySetupScreen() {
                 <View style={styles.readyStatus}>
                   <View style={[styles.readyDot, participant.ready && styles.readyDotActive]} />
                   <Text style={[styles.readyText, participant.ready && styles.readyTextActive]}>
-                    {participant.ready ? "READY" : "WAITING"}
+                    {participant.ready ? t("READY") : "WAITING"}
                   </Text>
                 </View>
               </View>
@@ -601,7 +601,7 @@ export default function ConvoySetupScreen() {
           </View>
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
           {!currentParticipant ? (
-            <NoxaButton fullWidth loading={working} onPress={() => void joinConvoy()} title="JOIN LOBBY" />
+            <NoxaButton fullWidth loading={working} onPress={() => void joinConvoy()} title={t("JOIN LOBBY")} />
           ) : (
             <View style={styles.actionRow}>
               <NoxaButton
@@ -612,7 +612,7 @@ export default function ConvoySetupScreen() {
                 variant={currentParticipant.ready ? "secondary" : "primary"}
               />
               {convoy.created_by !== currentUserId ? (
-                <NoxaButton onPress={() => void leaveConvoy()} title="LEAVE" variant="danger" />
+                <NoxaButton onPress={() => void leaveConvoy()} title={t("LEAVE")} variant="danger" />
               ) : null}
             </View>
           )}
@@ -623,11 +623,11 @@ export default function ConvoySetupScreen() {
                 fullWidth
                 loading={working}
                 onPress={() => void updateStatus("live")}
-                title="START CONVOY"
+                title={t("START CONVOY")}
               />
               <NoxaButton onPress={confirmCancel} title={t("CANCEL")} variant="danger" />
               {participants.length < 2 || readyCount < participants.length ? (
-                <Text style={styles.helperText}>At least two drivers must join and everyone must be ready.</Text>
+                <Text style={styles.helperText}>{t("At least two drivers must join and everyone must be ready.")}</Text>
               ) : null}
             </View>
           ) : null}
@@ -636,15 +636,15 @@ export default function ConvoySetupScreen() {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.liveHero}>
             <View style={styles.livePulse} />
-            <Text style={styles.liveEyebrow}>PRIVATE CONVOY IS LIVE</Text>
+            <Text style={styles.liveEyebrow}>{t("PRIVATE CONVOY IS LIVE")}</Text>
             <Text style={styles.liveTitle}>{convoy.name}</Text>
-            <Text style={styles.liveMeta}>{participants.length} vehicles · no public route sharing</Text>
+            <Text style={styles.liveMeta}>{participants.length} {t("vehicles · no public route sharing")}</Text>
           </View>
           <View style={styles.routeCard}>
             <View style={styles.routePoint}>
               <Ionicons name="location" size={16} color={colors.primaryHover} />
               <View style={styles.routeCopy}>
-                <Text style={styles.routeLabel}>STARTED FROM</Text>
+                <Text style={styles.routeLabel}>{t("STARTED FROM")}</Text>
                 <Text style={styles.routeValue}>{convoy.meeting_point}</Text>
               </View>
             </View>
@@ -652,7 +652,7 @@ export default function ConvoySetupScreen() {
             <View style={styles.routePoint}>
               <Ionicons name="flag" size={16} color={colors.primaryHover} />
               <View style={styles.routeCopy}>
-                <Text style={styles.routeLabel}>DESTINATION</Text>
+                <Text style={styles.routeLabel}>{t("DESTINATION")}</Text>
                 <Text style={styles.routeValue}>{convoy.destination}</Text>
               </View>
             </View>
@@ -660,7 +660,7 @@ export default function ConvoySetupScreen() {
           <View style={styles.safetyCard}>
             <Ionicons name="shield-checkmark" size={21} color={colors.success} />
             <View style={styles.safetyCopy}>
-              <Text style={styles.safetyTitle}>SAFETY FIRST</Text>
+              <Text style={styles.safetyTitle}>{t("SAFETY FIRST")}</Text>
               <Text style={styles.safetyText}>{convoy.safety_note || defaultSafetyNote}</Text>
             </View>
           </View>
@@ -686,12 +686,12 @@ export default function ConvoySetupScreen() {
                 fullWidth
                 loading={working}
                 onPress={() => void updateStatus("completed")}
-                title="COMPLETE CONVOY"
+                title={t("COMPLETE CONVOY")}
               />
               <NoxaButton onPress={confirmCancel} title={t("CANCEL")} variant="danger" />
             </View>
           ) : (
-            <Text style={styles.helperText}>The crew host will close the convoy after arrival.</Text>
+            <Text style={styles.helperText}>{t("The crew host will close the convoy after arrival.")}</Text>
           )}
         </ScrollView>
       ) : (
@@ -700,8 +700,8 @@ export default function ConvoySetupScreen() {
             <View style={styles.completeIcon}>
               <Ionicons name="checkmark" size={34} color={colors.text} />
             </View>
-            <Text style={styles.completeTitle}>CONVOY COMPLETE</Text>
-            <Text style={styles.completeText}>{convoy.destination} reached</Text>
+            <Text style={styles.completeTitle}>{t("CONVOY COMPLETE")}</Text>
+            <Text style={styles.completeText}>{convoy.destination} {t("reached")}</Text>
           </View>
           <View style={styles.statsGrid}>
             {[
@@ -731,7 +731,7 @@ export default function ConvoySetupScreen() {
             <NoxaButton
               fullWidth
               onPress={() => setShowSetup(true)}
-              title="PLAN ANOTHER CONVOY"
+              title={t("PLAN ANOTHER CONVOY")}
             />
           ) : (
             <NoxaButton fullWidth onPress={() => router.back()} title={t("BACK TO CREW")} />

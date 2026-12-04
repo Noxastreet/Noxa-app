@@ -131,7 +131,7 @@ export function CountryPicker({ onClose, onSelect, selectedCode, visible }: Coun
       <View style={styles.root}>
         <View style={styles.header}>
           <NoxaMotionPressable
-            accessibilityLabel="Close country picker"
+            accessibilityLabel={t("Close country picker")}
             accessibilityRole="button"
             hitSlop={8}
             onPress={closePicker}
@@ -140,18 +140,18 @@ export function CountryPicker({ onClose, onSelect, selectedCode, visible }: Coun
           </NoxaMotionPressable>
           <View style={styles.headerCopy}>
             <Text style={styles.title}>{t("Country")}</Text>
-            <Text style={styles.subtitle}>Search or pick from popular countries.</Text>
+            <Text style={styles.subtitle}>{t("Search or pick from popular countries.")}</Text>
           </View>
         </View>
 
         <View style={styles.searchWrap}>
           <Ionicons color={colors.textMuted} name="search" size={18} />
           <TextInput
-            accessibilityLabel="Search countries"
+            accessibilityLabel={t("Search countries")}
             autoCapitalize="none"
             autoCorrect={false}
             onChangeText={setQuery}
-            placeholder="Search country or code"
+            placeholder={t("Search country or code")}
             placeholderTextColor={colors.textQuiet}
             style={styles.searchInput}
             value={query}

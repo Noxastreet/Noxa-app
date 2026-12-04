@@ -47,7 +47,7 @@ export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUr
         {photoAvailable ? (
           <Animated.View entering={pickerMotion.contentEnter} style={styles.photoBadge}>
             <Ionicons name="checkmark" size={13} color={colors.text} />
-            <Text style={styles.photoBadgeText}>COVER READY</Text>
+            <Text style={styles.photoBadgeText}>{t("COVER READY")}</Text>
           </Animated.View>
         ) : null}
       </View>
@@ -65,7 +65,7 @@ export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUr
           <Animated.View entering={pickerMotion.contentEnter} exiting={pickerMotion.contentExit}>
             <NoxaMotionPressable
               accessibilityRole="button"
-              accessibilityLabel="Remove cover photo"
+              accessibilityLabel={t("Remove cover photo")}
               disabled={disabled}
               onPress={onRemove}
               style={[styles.removeAction, disabled && styles.disabled]}>

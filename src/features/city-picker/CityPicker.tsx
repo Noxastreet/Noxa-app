@@ -182,7 +182,7 @@ export function CityPicker({ countryCode, onClose, onSelect, selectedCity, visib
       <View style={styles.root}>
         <View style={styles.header}>
           <NoxaMotionPressable
-            accessibilityLabel="Close city picker"
+            accessibilityLabel={t("Close city picker")}
             accessibilityRole="button"
             hitSlop={8}
             onPress={closePicker}
@@ -191,19 +191,19 @@ export function CityPicker({ countryCode, onClose, onSelect, selectedCity, visib
           </NoxaMotionPressable>
           <View style={styles.headerCopy}>
             <Text style={styles.title}>{country ? `Cities in ${country.name}` : t("City")}</Text>
-            <Text style={styles.subtitle}>Search or pick from popular cities.</Text>
+            <Text style={styles.subtitle}>{t("Search or pick from popular cities.")}</Text>
           </View>
         </View>
 
         <View style={styles.searchWrap}>
           <Ionicons color={colors.textMuted} name="search" size={18} />
           <TextInput
-            accessibilityLabel="Search cities"
+            accessibilityLabel={t("Search cities")}
             autoCapitalize="words"
             autoCorrect={false}
             maxLength={80}
             onChangeText={setQuery}
-            placeholder="Search city"
+            placeholder={t("Search city")}
             placeholderTextColor={colors.textQuiet}
             style={styles.searchInput}
             value={query}

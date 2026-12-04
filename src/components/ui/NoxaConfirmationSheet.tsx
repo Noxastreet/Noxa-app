@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -53,6 +54,7 @@ export function NoxaConfirmationSheet({
   onCancel,
   onConfirm,
 }: Props) {
+  const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -208,7 +210,7 @@ export function NoxaConfirmationSheet({
         <Pressable
           accessible={false}
           importantForAccessibility="no-hide-descendants"
-          accessibilityLabel="Cancel confirmation"
+          accessibilityLabel={t("Cancel confirmation")}
           accessibilityRole="button"
           disabled={busy}
           onPress={requestCancel}

@@ -119,7 +119,7 @@ export default function ActiveDriveControlsScreen() {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
         <GroupDriveHeader title={t("ACTIVE DRIVE")} />
-        <NoxaLoadingState label="Loading drive controls…" />
+        <NoxaLoadingState label={t("Loading drive controls…")} />
       </Screen>
     );
   }
@@ -130,7 +130,7 @@ export default function ActiveDriveControlsScreen() {
         <GroupDriveHeader title={t("ACTIVE DRIVE")} />
         <NoxaEmptyState
           icon="alert-circle-outline"
-          title="Controls unavailable"
+          title={t("Controls unavailable")}
           body={error ?? 'This Active Drive is unavailable.'}
         />
         <NoxaButton fullWidth onPress={() => void load()} title={t("Retry")} variant="secondary" />
@@ -157,8 +157,7 @@ export default function ActiveDriveControlsScreen() {
         </View>
         <Text style={styles.title}>{drive.title}</Text>
         <Text style={styles.body}>
-          Opening the map does not start location sharing. Sharing remains a separate, explicit action on this device.
-        </Text>
+          {t("Opening the map does not start location sharing. Sharing remains a separate, explicit action on this device.")}</Text>
       </View>
 
       <View style={styles.actions}>
@@ -170,7 +169,7 @@ export default function ActiveDriveControlsScreen() {
         <NoxaButton
           fullWidth
           variant="secondary"
-          title="Group Drive location"
+          title={t("Group Drive location")}
           onPress={() => router.push({ pathname: '/group-drives/[id]/location-sharing', params: { id: drive.id } })}
         />
       </View>
@@ -178,10 +177,9 @@ export default function ActiveDriveControlsScreen() {
       <View style={styles.privacyCard}>
         <Ionicons name="shield-checkmark-outline" size={21} color={colors.textMuted} />
         <View style={styles.privacyCopy}>
-          <Text style={styles.privacyTitle}>Location lifecycle</Text>
+          <Text style={styles.privacyTitle}>{t("Location lifecycle")}</Text>
           <Text style={styles.privacyBody}>
-            Local Group Drive publishing stops immediately after a confirmed Stop, Leave or End action. Server cleanup is shown separately until confirmed. Personal Live Drive is separate.
-          </Text>
+            {t("Local Group Drive publishing stops immediately after a confirmed Stop, Leave or End action. Server cleanup is shown separately until confirmed. Personal Live Drive is separate.")}</Text>
         </View>
       </View>
 
@@ -190,11 +188,11 @@ export default function ActiveDriveControlsScreen() {
       <View style={styles.dangerZone}>
         <Text style={styles.dangerLabel}>{isHost ? t("HOST CONTROL") : 'LEAVE DRIVE'}</Text>
         {isHost ? (
-          <NoxaButton fullWidth loading={working} onPress={confirmEnd} title="End Group Drive" variant="danger" />
+          <NoxaButton fullWidth loading={working} onPress={confirmEnd} title={t("End Group Drive")} variant="danger" />
         ) : canLeave ? (
-          <NoxaButton fullWidth loading={working} onPress={confirmLeave} title="Leave Group Drive" variant="danger" />
+          <NoxaButton fullWidth loading={working} onPress={confirmLeave} title={t("Leave Group Drive")} variant="danger" />
         ) : (
-          <Text style={styles.unavailable}>Your participant access is no longer active.</Text>
+          <Text style={styles.unavailable}>{t("Your participant access is no longer active.")}</Text>
         )}
       </View>
     </Screen>

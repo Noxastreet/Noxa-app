@@ -278,7 +278,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
             direction={direction}
             eyebrow={selection.vehicleType === 'car' ? t("CAR") : t("MOTORCYCLE")}
             onBack={goBack}
-            subtitle="Search or choose a manufacturer."
+            subtitle={t("Search or choose a manufacturer.")}
             title={t("Choose make")}>
             <SearchField onChangeText={setQuery} placeholder={t("Search make")} value={query} />
 
@@ -327,7 +327,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
             direction={direction}
             eyebrow={make?.name ?? t("MODEL")}
             onBack={goBack}
-            subtitle="Select your model."
+            subtitle={t("Select your model.")}
             title={t("Choose model")}>
             <VehicleIdentityPreview make={make?.name} vehicleType={selection.vehicleType} />
             <SearchField onChangeText={setQuery} placeholder={t("Search model")} value={query} />
@@ -407,7 +407,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
           </VehiclePickerStage>
         ) : null}
       </ScrollView>
-      {onSkip ? <View style={styles.skipFooter}><NoxaButton fullWidth variant="secondary" title="Skip vehicle for now" onPress={onSkip} /></View> : null}
+      {onSkip ? <View style={styles.skipFooter}><NoxaButton fullWidth variant="secondary" title={t("Skip vehicle for now")} onPress={onSkip} /></View> : null}
     </View>
   );
 }

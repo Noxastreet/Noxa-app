@@ -302,7 +302,7 @@ function VehicleRow({ vehicle }: { vehicle: VehicleResult }) {
           {vehicleName(vehicle)}
         </Text>
         <Text numberOfLines={1} style={styles.resultSubtitle}>
-          {vehicle.horsepower} HP · {vehicle.color}
+          {vehicle.horsepower} {t("HP ·")}{vehicle.color}
         </Text>
       </View>
       <Text style={styles.resultType}>{t("VEHICLE")}</Text>

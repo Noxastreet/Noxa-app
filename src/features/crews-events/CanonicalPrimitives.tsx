@@ -221,7 +221,7 @@ export function CanonicalPrimaryButton({
 
   if (disabled && label === "OWNER") {
     return (
-      <View accessibilityLabel="Crew owner" style={styles.ownerStatus}>
+      <View accessibilityLabel={t("Crew owner")} style={styles.ownerStatus}>
         <NoxaCutBackground
           borderColor={colors.border}
           cut={geometry.cut.sm}

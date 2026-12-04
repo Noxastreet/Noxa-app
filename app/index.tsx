@@ -89,10 +89,9 @@ export default function IndexRoute() {
   if (destination === 'retry') {
     return (
       <View style={styles.recovery}>
-        <Text style={styles.recoveryTitle}>ACCOUNT CHECK UNAVAILABLE</Text>
+        <Text style={styles.recoveryTitle}>{t("ACCOUNT CHECK UNAVAILABLE")}</Text>
         <Text style={styles.recoveryBody}>
-          NOXA could not verify your profile setup. Your account has not been changed.
-        </Text>
+          {t("NOXA could not verify your profile setup. Your account has not been changed.")}</Text>
         <NoxaMotionPressable
           accessibilityRole="button"
           onPress={() => {

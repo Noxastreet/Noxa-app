@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
@@ -41,6 +42,7 @@ export function DriveTogetherSheet({
   onHidden,
   children,
 }: Props) {
+  const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
   const heights = useMemo(() => {
@@ -202,7 +204,7 @@ export function DriveTogetherSheet({
       ]}>
       <NoxaSurface corners="top" cut={geometry.cut.lg} level="sheet" style={styles.shell}>
       <View
-        accessibilityLabel="Drive Together panel"
+        accessibilityLabel={t("Drive Together panel")}
         accessibilityRole="adjustable"
         style={styles.handleArea}
         {...panResponder.panHandlers}>

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
@@ -16,6 +17,7 @@ type CityFieldProps = {
 };
 
 export function CityField({ countryCode, disabled = false, label = 'City · optional', onChange, value }: CityFieldProps) {
+  const { t } = useLanguage();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const hasCountry = Boolean(countryCode);
   const trimmedValue = value.trim();
@@ -40,7 +42,7 @@ export function CityField({ countryCode, disabled = false, label = 'City · opti
         </Text>
         {trimmedValue ? (
           <NoxaMotionPressable
-            accessibilityLabel="Clear city"
+            accessibilityLabel={t("Clear city")}
             accessibilityRole="button"
             disabled={!isInteractive}
             hitSlop={8}

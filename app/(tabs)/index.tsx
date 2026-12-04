@@ -721,21 +721,21 @@ function DrivingTripMetrics({
       <View style={styles.routeFocusMetricRow}>
         <View style={styles.drivingMetric}>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatDuration(seconds)}</Text>
-          <Text style={styles.drivingMetricLabel}>Remaining</Text>
+          <Text style={styles.drivingMetricLabel}>{t("Remaining")}</Text>
         </View>
         <View style={styles.drivingMetric}>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{meters === null ? "—" : formatDistance(meters)}</Text>
-          <Text style={styles.drivingMetricLabel}>Distance</Text>
+          <Text style={styles.drivingMetricLabel}>{t("Distance")}</Text>
         </View>
         <View style={styles.drivingMetric}>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatArrivalTime(seconds, locale)}</Text>
-          <Text style={styles.drivingMetricLabel}>ETA</Text>
+          <Text style={styles.drivingMetricLabel}>{t("ETA")}</Text>
         </View>
       </View>
       {participantCount !== undefined ? (
         <View style={styles.drivingGroupStatus}>
           <Ionicons name="people-outline" size={16} color={colors.textMuted} />
-          <Text style={styles.drivingGroupText}>{participantCount} drivers · Drive Together</Text>
+          <Text style={styles.drivingGroupText}>{participantCount} {t("drivers · Drive Together")}</Text>
         </View>
       ) : null}
     </NoxaSurface>

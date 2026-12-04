@@ -167,7 +167,7 @@ export function MapboxEventLocationPicker({ confirmLabel = "Confirm Location", h
   }, [retrievingId]);
 
   if (!MAPBOX_ACCESS_TOKEN) {
-    return <View style={styles.screen}><MapboxStateView title="Mapbox token missing" message="Set EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN for the native map runtime." /><PickerHeader title={headerTitle} top={insets.top + spacing.md} onCancel={onCancel} /></View>;
+    return <View style={styles.screen}><MapboxStateView title={t("Mapbox token missing")} message={t("Set EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN for the native map runtime.")} /><PickerHeader title={headerTitle} top={insets.top + spacing.md} onCancel={onCancel} /></View>;
   }
 
   const confirmDisabled = !selected || isLocating || hasError || !isLoaded || retrievingId !== null;

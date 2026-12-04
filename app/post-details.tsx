@@ -750,7 +750,7 @@ export default function PostDetailsScreen() {
           <View style={styles.composerShell}>
             {replyTarget ? (
               <View style={styles.replyingRow}>
-                <Text style={styles.replyingText}>Replying to {profileName(replyTarget)}</Text>
+                <Text style={styles.replyingText}>{t("Replying to")}{profileName(replyTarget)}</Text>
                 <NoxaMotionPressable accessibilityRole="button" style={styles.replyCancel} accessibilityLabel={t("Cancel reply")} onPress={() => setReplyTarget(null)}>
                   <Ionicons name="close-circle" size={18} color={colors.textMuted} />
                 </NoxaMotionPressable>
