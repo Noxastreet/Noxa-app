@@ -1,0 +1,42 @@
+name: NOXA integration conflict audit
+on:
+  push:
+    branches:
+      - integration/noxa-localization-premium-20261205
+    paths:
+      - .github/workflows/localization-integration-audit.yml
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Audit exact localization and premium baselines without changing either
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "NOXA integration audit"
+          git config user.email "noxa-audit@users.noreply.github.com"
+          git cat-file -e 1d0d462243126f74d28ef27ff1fafd43d9858ae5^{commit}
+          git cat-file -e ba9625ce6119317bd3604e1daba1d178fb2e412e^{commit}
+          git checkout --detach ba9625ce6119317bd3604e1daba1d178fb2e412e
+          if git merge --no-commit --no-ff 1d0d462243126f74d28ef27ff1fafd43d9858ae5; then
+            echo "Both baselines merge cleanly"
+          else
+            echo "Files requiring explicit reconciliation:"
+            git diff --name-only --diff-filter=U
+            echo "Conflict marker counts:"
+            git diff --name-only --diff-filter=U -z | while IFS= read -r -d '' file; do
+              if [ -f "$file" ]; then
+                printf '%s: ' "$file"
+                grep -c '^<<<<<<< ' "$file" || true
+              fi
+            done
+          fi
+          git merge --abort || true
+          echo "Audit only: no build, push, submission or deployment"
