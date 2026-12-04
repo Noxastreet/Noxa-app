@@ -1,6 +1,7 @@
 name: NOXA localization candidate — gated TestFlight
 
 # One explicitly requested TestFlight candidate. No production deploy or App Review.
+# Retry 2: isolated UI test harness now supplies the default language module.
 on:
   push:
     branches:
