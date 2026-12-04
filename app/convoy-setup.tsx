@@ -451,7 +451,7 @@ export default function ConvoySetupScreen() {
             <Ionicons name="lock-closed" size={28} color={colors.primaryHover} />
           </View>
           <Text style={styles.stateTitle}>CREW MEMBERS ONLY</Text>
-          <Text style={styles.stateText}>Join {crew?.name ?? "this crew"} to open its private convoy lobby.</Text>
+          <Text style={styles.stateText}>{t("Join {crew} to open its private convoy lobby.", { crew: crew?.name ?? t("this crew") })}</Text>
           <NoxaButton title={t("BACK TO CREW")} onPress={() => router.back()} />
         </View>
       ) : setupVisible ? (
@@ -463,7 +463,7 @@ export default function ConvoySetupScreen() {
             <View style={styles.introCopy}>
               <Text style={styles.introTitle}>PRIVATE CREW PLAN</Text>
               <Text style={styles.introText}>
-                Meeting details stay inside {crew?.name ?? "the crew"}. NOXA does not publish routes, speeds, or rankings.
+                {t("Meeting details stay inside {crew}. NOXA does not publish routes, speeds, or rankings.", { crew: crew?.name ?? t("the crew") })}
               </Text>
             </View>
           </View>
