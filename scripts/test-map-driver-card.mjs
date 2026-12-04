@@ -63,6 +63,7 @@ function harness({ relevant = true, result = () => ({ data: null, error: null })
   vm.runInNewContext(code, {
     exports,
     require(name) {
+      if (name === '@/src/i18n/language') return { useLanguage: () => ({ t: (key, values) => key.replace(/\{(\w+)\}/g, (match, name) => values?.[name] ?? match), language: 'en', locale: 'en-GB' }), getLanguage: () => 'en' };
       if (name === 'react') return react;
       if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
       if (name === 'react-native') return { ActivityIndicator: 'Loading', View: 'View', Text: 'Text', StyleSheet: { create: (s) => s }, PanResponder: { create: (config) => { gesture = config; return { panHandlers: {} }; } } };
