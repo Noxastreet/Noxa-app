@@ -5220,6 +5220,38 @@ export const translations = {
   "If deletion cannot be completed, contact noxastreetapp@gmail.com from your registered\n              email address.": {
     "ru": "Если не удаётся удалить аккаунт, напишите на noxastreetapp@gmail.com с зарегистрированного адреса электронной почты.",
     "el": "Αν δεν ολοκληρωθεί η διαγραφή, επικοινωνήστε στο noxastreetapp@gmail.com από την καταχωρισμένη διεύθυνση email σας."
+  },
+  "Confirm with {provider} before permanently deleting this account.": {
+    "ru": "Подтвердите личность через {provider} перед окончательным удалением аккаунта.",
+    "el": "Επιβεβαιώστε την ταυτότητά σας μέσω {provider} πριν διαγράψετε οριστικά τον λογαριασμό."
+  },
+  "Use “{city}” as my city": {
+    "ru": "Выбрать «{city}» своим городом",
+    "el": "Χρήση της πόλης «{city}»"
+  },
+  "No countries match “{query}”.": {
+    "ru": "Не найдено стран по запросу «{query}».",
+    "el": "Δεν βρέθηκαν χώρες για «{query}»."
+  },
+  "{name} is now your friend.": {
+    "ru": "{name} теперь в списке ваших друзей.",
+    "el": "Ο χρήστης {name} είναι πλέον φίλος σας."
+  },
+  "Join {crew} to open its private convoy lobby.": {
+    "ru": "Вступите в команду «{crew}», чтобы открыть её закрытое лобби конвоя.",
+    "el": "Γίνετε μέλος της ομάδας «{crew}» για να ανοίξετε το ιδιωτικό λόμπι κονβόι."
+  },
+  "Meeting details stay inside {crew}. NOXA does not publish routes, speeds, or rankings.": {
+    "ru": "Детали встречи доступны только в команде «{crew}». NOXA не публикует маршруты, скорость или рейтинги.",
+    "el": "Οι λεπτομέρειες συνάντησης παραμένουν εντός της ομάδας «{crew}». Το NOXA δεν δημοσιεύει διαδρομές, ταχύτητες ή κατατάξεις."
+  },
+  "this crew": {
+    "ru": "эта команда",
+    "el": "αυτή η ομάδα"
+  },
+  "the crew": {
+    "ru": "команда",
+    "el": "η ομάδα"
   }
 } as const;
 export type TranslationKey = keyof typeof translations;
