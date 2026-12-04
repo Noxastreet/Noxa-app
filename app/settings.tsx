@@ -228,7 +228,7 @@ export default function SettingsScreen() {
             <SettingsRow
               icon="language-outline"
               isLast
-              label={t('Language')}
+              label={t('Languages')}
               value={selectedLanguage.name}
               onPress={() => router.push('/languages' as Href)}
             />
