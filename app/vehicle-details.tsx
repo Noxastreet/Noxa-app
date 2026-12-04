@@ -202,8 +202,8 @@ function Information({ rows }: { rows: VehicleInfoRow[] }) {
       <Text style={styles.sectionEyebrow}>{t("DETAILS")}</Text>
       <View style={styles.infoList}>
         {rows.map((row, index) => (
-          <View key={t(row.label)} style={[styles.infoRow, index < rows.length - 1 && styles.infoRowBorder]}>
-            <Text style={styles.infoLabel}>{row.label}</Text>
+          <View key={row.label} style={[styles.infoRow, index < rows.length - 1 && styles.infoRowBorder]}>
+            <Text style={styles.infoLabel}>{t(row.label)}</Text>
             <Text style={styles.infoValue}>{row.value}</Text>
           </View>
         ))}
@@ -258,7 +258,7 @@ export default function VehicleDetailsScreen() {
     }
 
     return [
-      { label: 'Type', value: vehicle.vehicle_type === 'motorcycle' ? 'Motorcycle' : 'Car' },
+      { label: 'Type', value: vehicle.vehicle_type === 'motorcycle' ? t('Motorcycle') : t('Car') },
       { label: 'Year', value: vehicle.year },
       { label: 'Power', value: vehicle.horsepower === null ? null : `${vehicle.horsepower} HP` },
       { label: '0–100 km/h', value: vehicle.zero_to_hundred === null ? null : `${vehicle.zero_to_hundred} s` },
@@ -266,7 +266,7 @@ export default function VehicleDetailsScreen() {
       { label: 'Transmission', value: vehicle.transmission },
       { label: 'Drivetrain', value: vehicle.drivetrain },
       { label: 'Tuning', value: vehicle.tuning_stage },
-      { label: 'Visibility', value: typeof vehicle.is_public === 'boolean' ? (vehicle.is_public ? 'Public' : 'Private') : null },
+      { label: 'Visibility', value: typeof vehicle.is_public === 'boolean' ? (vehicle.is_public ? t('Public') : t('Private')) : null },
     ].filter((row) => isPresent(row.value));
   }, [vehicle]);
 
