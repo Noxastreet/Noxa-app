@@ -88,18 +88,19 @@ function VehicleFallbackIcon({ vehicleType }: { vehicleType: GarageVehicle['vehi
 }
 
 function VehicleArtwork({ vehicle }: { vehicle: GarageVehicle }) {
+  const { t } = useLanguage();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const content = (
     <>
       <View style={styles.heroShade} />
       <View style={styles.vehicleBadges}>
-        {vehicle.is_primary ? <NoxaBadge label="PRIMARY" variant="primary" /> : null}
-        <NoxaBadge label={vehicle.is_public ? 'PUBLIC' : 'PRIVATE'} variant="default" />
+        {vehicle.is_primary ? <NoxaBadge label={t("PRIMARY")} variant="primary" /> : null}
+        <NoxaBadge label={vehicle.is_public ? t("PUBLIC") : t("PRIVATE")} variant="default" />
       </View>
       <View style={styles.heroContent}>
         <Text numberOfLines={1} style={styles.brand}>{vehicle.brand}</Text>
         <Text numberOfLines={1} style={styles.model}>
-          {[vehicle.model, vehicle.year].filter(Boolean).join(' · ') || 'Vehicle'}
+          {[vehicle.model, vehicle.year].filter(Boolean).join(' · ') || t("Vehicle")}
         </Text>
       </View>
     </>
@@ -138,6 +139,7 @@ function VehicleCard({
   busy: boolean;
   onMakePrimary: (vehicle: GarageVehicle) => void;
 }) {
+  const { t } = useLanguage();
   const meta = vehicleMeta(vehicle);
   const modelName = [vehicle.brand, vehicle.model].filter(Boolean).join(' ');
 
@@ -157,9 +159,9 @@ function VehicleCard({
           <VehicleArtwork vehicle={vehicle} />
           <View style={styles.identityFooter}>
             <View style={styles.identityCopy}>
-              <Text style={styles.vehicleType}>{vehicle.vehicle_type === 'motorcycle' ? 'MOTORCYCLE' : 'CAR'}</Text>
+              <Text style={styles.vehicleType}>{vehicle.vehicle_type === 'motorcycle' ? t("MOTORCYCLE") : t("CAR")}</Text>
               <Text numberOfLines={1} style={styles.metaText}>
-                {meta.length > 0 ? meta.join('  ·  ') : 'Add build details anytime'}
+                {meta.length > 0 ? meta.join('  ·  ') : t("Add build details anytime")}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} />
@@ -173,13 +175,13 @@ function VehicleCard({
             onPress={() => onMakePrimary(vehicle)}
             size="sm"
             style={styles.primaryAction}
-            title="Make primary"
+            title={t("Make primary")}
             variant="secondary"
           />
         ) : (
           <View style={styles.primaryLockedRow}>
             <Ionicons name="star" size={15} color={colors.primaryHover} />
-            <Text style={styles.primaryLockedText}>PRIMARY VEHICLE</Text>
+            <Text style={styles.primaryLockedText}>{t("PRIMARY VEHICLE")}</Text>
           </View>
         )}
       </NoxaSurface>
@@ -188,11 +190,12 @@ function VehicleCard({
 }
 
 function GarageState({ error, isLoading, onRetry }: { error: boolean; isLoading: boolean; onRetry: () => void }) {
+  const { t } = useLanguage();
   if (isLoading) {
     return (
       <NoxaSurface style={styles.collectionState}>
         <ActivityIndicator color={colors.primary} />
-        <Text style={styles.stateText}>Loading your garage…</Text>
+        <Text style={styles.stateText}>{t("Loading your garage…")}</Text>
       </NoxaSurface>
     );
   }
@@ -201,9 +204,9 @@ function GarageState({ error, isLoading, onRetry }: { error: boolean; isLoading:
     return (
       <NoxaSurface style={styles.collectionState}>
         <View style={styles.stateIcon}><Ionicons name="cloud-offline-outline" size={28} color={colors.primary} /></View>
-        <Text style={styles.stateTitle}>Garage unavailable</Text>
-        <Text style={styles.stateText}>Your vehicles could not be loaded.</Text>
-        <NoxaButton onPress={onRetry} size="md" title="TRY AGAIN" />
+        <Text style={styles.stateTitle}>{t("Garage unavailable")}</Text>
+        <Text style={styles.stateText}>{t("Your vehicles could not be loaded.")}</Text>
+        <NoxaButton onPress={onRetry} size="md" title={t("TRY AGAIN")} />
       </NoxaSurface>
     );
   }
@@ -211,14 +214,15 @@ function GarageState({ error, isLoading, onRetry }: { error: boolean; isLoading:
   return (
     <NoxaSurface style={styles.collectionState}>
       <View style={styles.stateIcon}><Ionicons name="car-sport-outline" size={30} color={colors.primary} /></View>
-      <Text style={styles.stateTitle}>Your garage is empty</Text>
-      <Text style={styles.stateText}>Add a car or motorcycle and start building your NOXA identity.</Text>
-      <NoxaButton onPress={() => router.push('/vehicle-picker')} size="md" title="ADD FIRST VEHICLE" />
+      <Text style={styles.stateTitle}>{t("Your garage is empty")}</Text>
+      <Text style={styles.stateText}>{t("Add a car or motorcycle and start building your NOXA identity.")}</Text>
+      <NoxaButton onPress={() => router.push('/vehicle-picker')} size="md" title={t("ADD FIRST VEHICLE")} />
     </NoxaSurface>
   );
 }
 
 export default function GarageScreen() {
+  const { t } = useLanguage();
   const { gutter } = useResponsive();
   const [vehicles, setVehicles] = useState<GarageVehicle[]>([]);
   const [isLoadingVehicles, setIsLoadingVehicles] = useState(true);
@@ -316,20 +320,20 @@ export default function GarageScreen() {
         <NoxaRootHeader
           actions={
             <NoxaButton
-              accessibilityLabel="Add Vehicle"
+              accessibilityLabel={t("Add Vehicle")}
               leadingIcon={<Ionicons name="add" size={16} color={colors.text} />}
               onPress={() => router.push('/vehicle-picker')}
               size="sm"
-              title="ADD"
+              title={t("ADD")}
               variant="secondary"
             />
           }
           subtitle={
             isLoadingVehicles
-              ? 'Loading vehicles…'
-              : `${vehicles.length} ${vehicles.length === 1 ? 'vehicle' : 'vehicles'}`
+              ? t("Loading vehicles…")
+              : t("{count} vehicles", { count: String(vehicles.length) })
           }
-          title="GARAGE"
+          title={t("GARAGE")}
         />
 
         {isLoadingVehicles || hasVehicleError || vehicles.length === 0 ? (
@@ -351,12 +355,12 @@ export default function GarageScreen() {
 
         {!isLoadingVehicles && !hasVehicleError && vehicles.length > 0 ? (
           <NoxaButton
-            accessibilityLabel="Add another vehicle"
+            accessibilityLabel={t("Add another vehicle")}
             fullWidth
             leadingIcon={<Ionicons name="add" size={16} color={colors.textMuted} />}
             onPress={() => router.push('/vehicle-picker')}
             size="md"
-            title="Add another vehicle"
+            title={t("Add another vehicle")}
             variant="secondary"
           />
         ) : null}

@@ -48,6 +48,7 @@ function safeExtension(asset: ImagePicker.ImagePickerAsset, contentType: string)
 }
 
 export default function PostEditorScreen() {
+  const { t } = useLanguage();
   const navigation = useNavigation();
   const publishingRef = useRef(false);
   const allowNavigationRef = useRef(false);
@@ -204,8 +205,8 @@ export default function PostEditorScreen() {
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </NoxaMotionPressable>
           <View style={styles.headerCopy}>
-            <Text style={styles.headerTitle}>NEW POST</Text>
-            <Text style={styles.headerSubtitle}>Share your NOXA moment</Text>
+            <Text style={styles.headerTitle}>{t("NEW POST")}</Text>
+            <Text style={styles.headerSubtitle}>{t("Share your NOXA moment")}</Text>
           </View>
           <View style={styles.headerSpacer} />
         </View>
@@ -227,32 +228,32 @@ export default function PostEditorScreen() {
                 <View style={styles.imageIcon}>
                   <Ionicons name="images-outline" size={31} color={colors.primaryHover} />
                 </View>
-                <Text style={styles.imageTitle}>CHOOSE A PHOTO</Text>
-                <Text style={styles.imageCaption}>Square crop · up to 10 MB</Text>
+                <Text style={styles.imageTitle}>{t("CHOOSE A PHOTO")}</Text>
+                <Text style={styles.imageCaption}>{t("Square crop · up to 10 MB")}</Text>
               </View>
             )}
             {imageAsset ? (
               <View style={styles.changeBadge}>
                 <Ionicons name="camera-outline" size={15} color={colors.text} />
-                <Text style={styles.changeText}>CHANGE</Text>
+                <Text style={styles.changeText}>{t("CHANGE")}</Text>
               </View>
             ) : null}
           </NoxaMotionPressable>
 
           <View style={styles.sectionCard}>
-            <Text style={styles.eyebrow}>POST DETAILS</Text>
+            <Text style={styles.eyebrow}>{t("POST DETAILS")}</Text>
             <NoxaInput
-              label="Caption"
+              label={t("Caption")}
               maxLength={2200}
               multiline
               onChangeText={setCaption}
-              placeholder="Tell the story behind this moment…"
+              placeholder={t("Tell the story behind this moment…")}
               style={styles.captionInput}
               value={caption}
             />
             <Text style={styles.counter}>{caption.length} / 2200</Text>
             <NoxaInput
-              label="Location"
+              label={t("Location")}
               maxLength={160}
               onChangeText={setLocationName}
               placeholder="Thessaloniki, Greece"
@@ -274,7 +275,7 @@ export default function PostEditorScreen() {
             fullWidth
             loading={publishing}
             onPress={() => void publishPost()}
-            title="PUBLISH POST"
+            title={t("PUBLISH POST")}
           />
         </View>
       </KeyboardAvoidingView>

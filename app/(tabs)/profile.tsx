@@ -78,13 +78,14 @@ function formatUsername(username: string | null) {
 }
 
 function TopBar() {
+  const { t } = useLanguage();
   return (
     <NoxaRootHeader
       actions={
         <>
           <NoxaIconButton
-            accessibilityHint="Show or scan a one-time code to add a driver"
-            accessibilityLabel="Quick Connect"
+            accessibilityHint={t("Show or scan a one-time code to add a driver")}
+            accessibilityLabel={t("Quick Connect")}
             icon="qr-code-outline"
             onPress={() =>
               router.push({
@@ -96,7 +97,7 @@ function TopBar() {
             variant="surface"
           />
           <NoxaIconButton
-            accessibilityLabel="Profile settings"
+            accessibilityLabel={t("Profile settings")}
             icon="settings-outline"
             onPress={() => router.push('/settings')}
             size={44}
@@ -104,7 +105,7 @@ function TopBar() {
           />
         </>
       }
-      title="PROFILE"
+      title={t("PROFILE")}
     />
   );
 }
@@ -120,9 +121,10 @@ function Identity({
   errorMessage: string | null;
   onRetry: () => void;
 }) {
-  const displayName = profile?.display_name ?? 'NOXA Driver';
-  const username = formatUsername(profile?.username ?? null);
-  const bio = profile?.bio?.trim() || 'Tell the community about yourself.';
+  const { t } = useLanguage();
+  const displayName = profile?.display_name ?? t("NOXA Driver");
+  const username = profile?.username ? formatUsername(profile.username) : t("Add username");
+  const bio = profile?.bio?.trim() || t("Tell the community about yourself.");
   const location = formatProfileLocation(profile?.country_code, profile?.city);
 
   return (
@@ -133,7 +135,7 @@ function Identity({
         </View>
         <View style={styles.identityNames}>
           <Text numberOfLines={1} style={styles.name}>{displayName}</Text>
-          <Text numberOfLines={1} style={styles.username}>{isLoading ? 'Loading profile…' : username}</Text>
+          <Text numberOfLines={1} style={styles.username}>{isLoading ? t("Loading profile…") : username}</Text>
           {location ? (
             <View style={styles.locationRow}>
               {location.flag ? (
@@ -152,21 +154,21 @@ function Identity({
       <Text style={styles.bio}>{bio}</Text>
 
       <NoxaButton
-        accessibilityLabel="Edit Profile"
+        accessibilityLabel={t("Edit Profile")}
         fullWidth
         onPress={() => router.push('/edit-profile')}
         size="md"
-        title="EDIT PROFILE"
+        title={t("EDIT PROFILE")}
         variant="secondary"
       />
 
       {errorMessage ? (
         <View style={styles.inlineErrorRow}>
-          <Text style={styles.inlineError}>{errorMessage}</Text>
+          <Text style={styles.inlineError}>{t(errorMessage)}</Text>
           <NoxaButton
             onPress={onRetry}
             size="sm"
-            title="RETRY"
+            title={t("RETRY")}
             variant="secondary"
           />
         </View>
@@ -176,6 +178,7 @@ function Identity({
 }
 
 function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | null; vehiclesCount: number }) {
+  const { t } = useLanguage();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
 
   if (!vehicle) {
@@ -190,8 +193,8 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
             <Ionicons name="add" size={21} color={colors.primaryHover} />
           </View>
           <View style={styles.emptyGarageCopy}>
-            <Text style={styles.emptyGarageTitle}>Add your first vehicle</Text>
-            <Text style={styles.emptyGarageText}>Make your automotive identity visible in NOXA.</Text>
+            <Text style={styles.emptyGarageTitle}>{t("Add your first vehicle")}</Text>
+            <Text style={styles.emptyGarageText}>{t("Make your automotive identity visible in NOXA.")}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} />
         </NoxaMotionPressable>
@@ -211,13 +214,13 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
       <View style={styles.vehicleTopRow}>
         <View style={styles.vehicleTypeBadge}>
           <VehicleTypeIcon vehicleType={vehicle.vehicle_type} size={14} color={colors.primaryHover} />
-          <Text style={styles.vehicleTypeText}>{vehicle.vehicle_type === 'motorcycle' ? 'MOTORCYCLE' : 'CAR'}</Text>
+          <Text style={styles.vehicleTypeText}>{vehicle.vehicle_type === 'motorcycle' ? t("MOTORCYCLE") : t("CAR")}</Text>
         </View>
-        <Text style={styles.vehicleCount}>{vehicle.is_primary ? 'PRIMARY' : vehiclesCount === 1 ? '1 VEHICLE' : `${vehiclesCount} VEHICLES`}</Text>
+        <Text style={styles.vehicleCount}>{vehicle.is_primary ? t("PRIMARY") : vehiclesCount === 1 ? t("1 VEHICLE") : t("{count} VEHICLES", { count: String(vehiclesCount) })}</Text>
       </View>
       <View style={styles.vehicleCopy}>
         <Text numberOfLines={1} style={styles.vehicleTitle}>{vehicle.brand}</Text>
-        <Text numberOfLines={1} style={styles.vehicleModel}>{vehicle.model || 'Vehicle'}</Text>
+        <Text numberOfLines={1} style={styles.vehicleModel}>{vehicle.model || t("Vehicle")}</Text>
         {details ? <Text numberOfLines={1} style={styles.vehicleMeta}>{details}</Text> : null}
       </View>
     </>
@@ -257,7 +260,7 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
           <View style={[styles.vehicleArtwork, styles.vehicleFallback]}>
             <View style={styles.vehicleFallbackVisual}>
               <VehicleTypeIcon vehicleType={vehicle.vehicle_type} size={34} color={colors.textMuted} />
-              <Text style={styles.vehicleFallbackLabel}>NO PHOTO</Text>
+              <Text style={styles.vehicleFallbackLabel}>{t("NO PHOTO")}</Text>
             </View>
             {content}
           </View>
@@ -276,9 +279,10 @@ function SocialContext({
   followersCount: number;
   followingCount: number;
 }) {
+  const { t } = useLanguage();
   return (
     <NoxaDetailReveal style={styles.section}>
-      <Text style={styles.sectionEyebrow}>COMMUNITY</Text>
+      <Text style={styles.sectionEyebrow}>{t("COMMUNITY")}</Text>
       <View style={styles.socialRow}>
         <NoxaMotionPressable
           accessibilityRole="button"
@@ -303,12 +307,13 @@ function SocialContext({
 }
 
 function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: boolean }) {
+  const { t } = useLanguage();
   return (
     <NoxaDetailReveal style={styles.section}>
       <View style={styles.sectionHeaderRow}>
         <View>
-          <Text style={styles.sectionEyebrow}>MOMENTS</Text>
-          <Text style={styles.sectionCaption}>{posts.length === 1 ? '1 shared moment' : `${posts.length} shared moments`}</Text>
+          <Text style={styles.sectionEyebrow}>{t("MOMENTS")}</Text>
+          <Text style={styles.sectionCaption}>{t("{count} shared moments", { count: String(posts.length) })}</Text>
         </View>
         <NoxaMotionPressable accessibilityLabel="Create post" accessibilityRole="button" onPress={() => router.push('/post-editor')}>
           <Ionicons name="add" size={20} color={colors.textMuted} />
@@ -316,13 +321,13 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
       </View>
 
       {isLoading ? (
-        <Text style={styles.mutedText}>Loading moments…</Text>
+        <Text style={styles.mutedText}>{t("Loading moments…")}</Text>
       ) : posts.length ? (
         <View style={styles.postGrid}>
           {posts.slice(0, 6).map((post) => (
             <NoxaMotionPressable
               key={post.id}
-              accessibilityLabel="Open post"
+              accessibilityLabel={t("Open post")}
               accessibilityRole="button"
               onPress={() => router.push({ pathname: '/post-details', params: { id: post.id } })}
               style={styles.postTile}>
@@ -333,7 +338,7 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
       ) : (
         <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/post-editor')} style={styles.momentEmpty}>
           <Ionicons name="camera-outline" size={20} color={colors.textMuted} />
-          <Text style={styles.mutedText}>Share a photo when you want to.</Text>
+          <Text style={styles.mutedText}>{t("Share a photo when you want to.")}</Text>
           <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
         </NoxaMotionPressable>
       )}
@@ -342,18 +347,19 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
 }
 
 function AccountActions({ isSigningOut, onSignOut }: { isSigningOut: boolean; onSignOut: () => void }) {
+  const { t } = useLanguage();
   return (
     <NoxaDetailReveal style={styles.section}>
-      <Text style={styles.sectionEyebrow}>ACCOUNT</Text>
+      <Text style={styles.sectionEyebrow}>{t("ACCOUNT")}</Text>
       <View style={styles.contextList}>
-        <NoxaListRow icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
-        <NoxaListRow icon="notifications-outline" label="Notifications" onPress={() => router.push('/notifications')} />
+        <NoxaListRow icon="settings-outline" label={t("Settings")} onPress={() => router.push('/settings')} />
+        <NoxaListRow icon="notifications-outline" label={t("Notifications")} onPress={() => router.push('/notifications')} />
         <NoxaListRow
           destructive
           disabled={isSigningOut}
           icon="log-out-outline"
           isLast
-          label={isSigningOut ? 'Logging out…' : 'Log Out'}
+          label={isSigningOut ? t("Logging out…") : t("Log Out")}
           onPress={onSignOut}
         />
       </View>
@@ -362,6 +368,7 @@ function AccountActions({ isSigningOut, onSignOut }: { isSigningOut: boolean; on
 }
 
 export default function ProfileScreen() {
+  const { t } = useLanguage();
   const { gutter } = useResponsive();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [profileData, setProfileData] = useState<CurrentUserProfile | null>(null);
@@ -495,8 +502,8 @@ export default function ProfileScreen() {
     } catch {
       setIsSigningOut(false);
       Alert.alert(
-        'Logout paused',
-        'NOXA could not clear your current Group Drive location. Check your connection and try again.',
+        t("Logout paused"),
+        t("NOXA could not clear your current Group Drive location. Check your connection and try again."),
       );
       return;
     }
@@ -505,7 +512,7 @@ export default function ProfileScreen() {
     setIsSigningOut(false);
 
     if (error) {
-      Alert.alert('Logout failed', "We couldn't log you out. Please try again.");
+      Alert.alert(t("Logout failed"), t("We couldn't log you out. Please try again."));
       return;
     }
 
@@ -515,9 +522,9 @@ export default function ProfileScreen() {
   const confirmSignOut = () => {
     if (isSigningOut) return;
 
-    Alert.alert('Log out of NOXA?', 'You will need to sign in again on this device.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log Out', style: 'destructive', onPress: signOut },
+    Alert.alert(t("Log out of NOXA?"), t("You will need to sign in again on this device."), [
+      { text: t("Cancel"), style: 'cancel' },
+      { text: t("Log Out"), style: 'destructive', onPress: signOut },
     ]);
   };
 

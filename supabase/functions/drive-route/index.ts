@@ -107,6 +107,7 @@ function normalizeGeometry(coordinates: unknown) {
 async function requestMapbox(
   points: RoutePoint[],
   accessToken: string,
+  language: 'en' | 'ru' | 'el',
 ): Promise<{ route: DriveRouteResult | null; status: number | null }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
@@ -122,6 +123,7 @@ async function requestMapbox(
       geometries: 'geojson',
       overview: 'full',
       steps: 'true',
+      language,
       access_token: accessToken,
     }).toString();
 
@@ -334,6 +336,8 @@ Deno.serve(async (request) => {
     return json({ error: 'Invalid JSON body.' }, 400);
   }
 
+  const requestedLanguage = (body as { language?: unknown } | null)?.language;
+  const language = requestedLanguage === 'ru' || requestedLanguage === 'el' ? requestedLanguage : 'en';
   const points = (body as { points?: unknown } | null)?.points;
   if (
     !Array.isArray(points) ||
@@ -347,7 +351,7 @@ Deno.serve(async (request) => {
   const statuses: number[] = [];
 
   if (mapboxAccessToken) {
-    const mapbox = await requestMapbox(points, mapboxAccessToken);
+    const mapbox = await requestMapbox(points, mapboxAccessToken, language);
     if (mapbox.route) return json(mapbox.route);
     if (mapbox.status) statuses.push(mapbox.status);
   }

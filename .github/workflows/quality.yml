@@ -33,6 +33,12 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit
 
+      - name: Language menu and launch contract
+        run: node ./scripts/verify-language-launch.mjs
+
+      - name: Localization catalog
+        run: node ./scripts/verify-localization.mjs
+
       - name: Lint
         run: npm run lint
 

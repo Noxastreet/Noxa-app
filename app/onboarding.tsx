@@ -16,6 +16,7 @@ import { colors } from '@/src/theme';
 type OnboardingStage = 'identity' | 'city' | 'permissions' | 'vehicle';
 
 export default function OnboardingScreen() {
+  const { t } = useLanguage();
   const { replay } = useLocalSearchParams<{ replay?: string }>();
   const isReplay = replay === '1';
   const isFinishingRef = useRef(false);
@@ -61,7 +62,7 @@ export default function OnboardingScreen() {
       setFinishState('retry');
       Alert.alert('Could not finish setup', 'NOXA could not save onboarding completion. Check your connection and try again.');
     }
-  }, [isReplay, userId]);
+  }, [isReplay, t, userId]);
 
   const openCitySetup = useCallback(() => setStage('city'), []);
   const openPermissionSetup = useCallback(() => setStage('permissions'), []);

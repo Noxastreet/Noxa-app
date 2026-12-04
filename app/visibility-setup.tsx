@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -35,6 +36,7 @@ import { colors, radius, spacing, typography } from '@/src/theme';
 type PendingChoice = 'global' | 'ghost' | null;
 
 export default function VisibilitySetupScreen() {
+  const { t } = useLanguage();
   const [userId, setUserId] = useState<string | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [pendingChoice, setPendingChoice] = useState<PendingChoice>(null);
@@ -154,7 +156,7 @@ export default function VisibilitySetupScreen() {
       <View style={styles.screen}>
         <View style={styles.header}>
           <NoxaCompactLogo size="sm" />
-          <Text style={styles.headerLabel}>VISIBILITY SETUP</Text>
+          <Text style={styles.headerLabel}>{t("VISIBILITY SETUP")}</Text>
         </View>
 
         <ScrollView
@@ -166,14 +168,13 @@ export default function VisibilitySetupScreen() {
 
           <View style={styles.copy}>
             <Text maxFontSizeMultiplier={1.4} style={styles.kicker}>
-              LIVE MAP
+              {t("LIVE MAP")}
             </Text>
             <Text maxFontSizeMultiplier={1.5} style={styles.title}>
-              Be part of the live map
+              {t("Be part of the live map")}
             </Text>
             <Text maxFontSizeMultiplier={1.6} style={styles.body}>
-              Let nearby drivers discover you while Live Drive is active. If you
-              minimize NOXA, your selected visibility keeps updating in the background.
+              {t("Let nearby drivers discover you while Live Drive is active. If you minimize NOXA, your selected visibility keeps updating in the background.")}
             </Text>
           </View>
 
@@ -183,8 +184,8 @@ export default function VisibilitySetupScreen() {
                 <Ionicons name="time-outline" size={18} color={colors.primaryHover} />
               </View>
               <View style={styles.detailCopy}>
-                <Text style={styles.detailTitle}>Temporary by default</Text>
-                <Text style={styles.detailBody}>Sharing continues while NOXA is minimized, ends when you choose Ghost, and never lasts more than 4 hours.</Text>
+                <Text style={styles.detailTitle}>{t("Temporary by default")}</Text>
+                <Text style={styles.detailBody}>{t("Sharing continues while NOXA is minimized, ends when you choose Ghost, and never lasts more than 4 hours.")}</Text>
               </View>
             </View>
             <View style={styles.divider} />
@@ -193,8 +194,8 @@ export default function VisibilitySetupScreen() {
                 <Ionicons name="eye-off-outline" size={18} color={colors.primaryHover} />
               </View>
               <View style={styles.detailCopy}>
-                <Text style={styles.detailTitle}>Ghost is always available</Text>
-                <Text style={styles.detailBody}>Switch off sharing whenever you choose.</Text>
+                <Text style={styles.detailTitle}>{t("Ghost is always available")}</Text>
+                <Text style={styles.detailBody}>{t("Switch off sharing whenever you choose.")}</Text>
               </View>
             </View>
             <View style={styles.divider} />
@@ -203,8 +204,8 @@ export default function VisibilitySetupScreen() {
                 <Ionicons name="shield-checkmark-outline" size={18} color={colors.primaryHover} />
               </View>
               <View style={styles.detailCopy}>
-                <Text style={styles.detailTitle}>Nothing starts automatically</Text>
-                <Text style={styles.detailBody}>NOXA asks for foreground and background location access only after you choose Public.</Text>
+                <Text style={styles.detailTitle}>{t("Nothing starts automatically")}</Text>
+                <Text style={styles.detailBody}>{t("NOXA asks for foreground and background location access only after you choose Public.")}</Text>
               </View>
             </View>
           </View>
@@ -212,7 +213,7 @@ export default function VisibilitySetupScreen() {
           {errorMessage ? (
             <View accessibilityLiveRegion="polite" style={styles.errorNotice}>
               <Ionicons name="alert-circle-outline" size={18} color={colors.primaryHover} />
-              <Text style={styles.errorText}>{errorMessage}</Text>
+              <Text style={styles.errorText}>{t(errorMessage)}</Text>
             </View>
           ) : null}
         </ScrollView>
@@ -223,25 +224,24 @@ export default function VisibilitySetupScreen() {
             fullWidth
             loading={pendingChoice === 'global'}
             onPress={goGlobal}
-            title="Go Public"
+            title={t("Go Public")}
           />
           <NoxaButton
             disabled={!userId || pendingChoice !== null}
             fullWidth
             loading={pendingChoice === 'ghost'}
             onPress={continueInGhost}
-            title="Continue in Ghost"
+            title={t("Continue in Ghost")}
             variant="secondary"
           />
           <Text maxFontSizeMultiplier={1.5} style={styles.footerNote}>
-            You can change visibility from the Map at any time.
+            {t("You can change visibility from the Map at any time.")}
           </Text>
         </View>
 
         <LiveDrivePermissionRecoverySheet
           message={
-            permissionRecoveryMessage
-            ?? 'Live Drive needs additional iPhone location access.'
+            t(permissionRecoveryMessage ?? 'Live Drive needs additional iPhone location access.')
           }
           onCancel={() => setPermissionRecoveryMessage(null)}
           visible={permissionRecoveryMessage !== null}

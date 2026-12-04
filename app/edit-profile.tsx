@@ -148,10 +148,11 @@ function mapSaveError(error: { code?: string; message?: string } | unknown) {
 }
 
 function FieldError({ children, message }: { children: ReactNode; message?: string }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.fieldWrap}>
       {children}
-      {message ? <Text style={styles.errorText}>{message}</Text> : null}
+      {message ? <Text style={styles.errorText}>{t(message)}</Text> : null}
     </View>
   );
 }
@@ -167,6 +168,7 @@ function Section({ eyebrow, title, children }: { eyebrow: string; title: string;
 }
 
 export default function EditProfileScreen() {
+  const { t } = useLanguage();
   const navigation = useNavigation();
   const submittingRef = useRef(false);
   const allowNavigationRef = useRef(false);
@@ -402,8 +404,8 @@ export default function EditProfileScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.keyboardAvoiding}>
         <View style={styles.shell}>
           <NoxaHeader
-            title="EDIT PROFILE"
-            subtitle="Identity only · privacy stays in Settings"
+            title={t("EDIT PROFILE")}
+            subtitle={t("Identity only · privacy stays in Settings")}
             left={
               <NoxaMotionPressable
                 accessibilityLabel="Back to profile"
@@ -417,16 +419,16 @@ export default function EditProfileScreen() {
           />
 
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
+            {errors.form ? <Text style={styles.formError}>{t(errors.form)}</Text> : null}
 
             {isLoading ? (
               <View style={styles.loadingRow}>
                 <ActivityIndicator color={colors.primary} />
-                <Text style={styles.helperText}>Loading your profile…</Text>
+                <Text style={styles.helperText}>{t("Loading your profile…")}</Text>
               </View>
             ) : null}
 
-            <Section eyebrow="01 / PHOTO" title="Profile photo">
+            <Section eyebrow={t("01 / PHOTO")} title={t("Profile photo")}>
               <View style={styles.photoRow}>
                 <View style={styles.avatarPreview}>
                   {previewUri ? (
@@ -436,12 +438,12 @@ export default function EditProfileScreen() {
                   )}
                 </View>
                 <View style={styles.photoCopy}>
-                  <Text numberOfLines={1} style={styles.previewName}>{form.displayName || "NOXA Driver"}</Text>
+                  <Text numberOfLines={1} style={styles.previewName}>{form.displayName || t("NOXA Driver")}</Text>
                   <Text numberOfLines={1} style={styles.previewMeta}>
-                    {form.username ? `@${normalizeUsername(form.username)}` : "Add a username"}
+                    {form.username ? `@${normalizeUsername(form.username)}` : t("Add a username")}
                     {form.city.trim() ? ` · ${form.city.trim()}` : ""}
                   </Text>
-                  <Text style={styles.photoHint}>Square image · up to 5 MB</Text>
+                  <Text style={styles.photoHint}>{t("Square image · up to 5 MB")}</Text>
                 </View>
               </View>
               <View style={styles.avatarActions}>
@@ -467,9 +469,9 @@ export default function EditProfileScreen() {
               {errors.avatar ? <Text style={styles.errorText}>{errors.avatar}</Text> : null}
             </Section>
 
-            <Section eyebrow="02 / IDENTITY" title="How drivers know you">
+            <Section eyebrow={t("02 / IDENTITY")} title={t("How drivers know you")}>
               <FieldError message={errors.displayName}>
-                <NoxaInput autoCapitalize="words" editable={!isLoading && !isSubmitting} label="Display name" maxLength={40} onChangeText={(value) => setField("displayName", value)} placeholder="Your display name" value={form.displayName} />
+                <NoxaInput autoCapitalize="words" editable={!isLoading && !isSubmitting} label={t("Display name")} maxLength={40} onChangeText={(value) => setField("displayName", value)} placeholder={t("Your display name")} value={form.displayName} />
                 <Text style={styles.counter}>{form.displayName.length}/40</Text>
               </FieldError>
 
@@ -478,23 +480,23 @@ export default function EditProfileScreen() {
                   <Ionicons name="lock-closed-outline" size={17} color={colors.textMuted} />
                 </View>
                 <View style={styles.lockedUsernameCopy}>
-                  <Text style={styles.lockedUsernameLabel}>USERNAME</Text>
+                  <Text style={styles.lockedUsernameLabel}>{t("USERNAME")}</Text>
                   <Text numberOfLines={1} style={styles.lockedUsernameValue}>
-                    {form.username ? `@${normalizeUsername(form.username)}` : 'Set during onboarding'}
+                    {form.username ? `@${normalizeUsername(form.username)}` : t("Set during onboarding")}
                   </Text>
-                  <Text style={styles.lockedUsernameHint}>Locked after initial account setup.</Text>
+                  <Text style={styles.lockedUsernameHint}>{t("Locked after initial account setup.")}</Text>
                 </View>
               </View>
 
               <FieldError message={errors.countryCode}>
-                <CountryField disabled={isLoading || isSubmitting} label="Country" onChange={setCountryCode} value={form.countryCode} />
+                <CountryField disabled={isLoading || isSubmitting} label={t("Country")} onChange={setCountryCode} value={form.countryCode} />
               </FieldError>
 
               <FieldError message={errors.city}>
                 <CityField
                   countryCode={form.countryCode}
                   disabled={isLoading || isSubmitting}
-                  label="City"
+                  label={t("City")}
                   onChange={(value) => setField("city", value)}
                   value={form.city}
                 />
@@ -502,15 +504,15 @@ export default function EditProfileScreen() {
               </FieldError>
             </Section>
 
-            <Section eyebrow="03 / ABOUT" title="Short introduction">
+            <Section eyebrow={t("03 / ABOUT")} title={t("Short introduction")}>
               <FieldError message={errors.bio}>
                 <NoxaInput
                   editable={!isLoading && !isSubmitting}
-                  label="Bio"
+                  label={t("Bio")}
                   maxLength={300}
                   multiline
                   onChangeText={(value) => setField("bio", value)}
-                  placeholder="Tell drivers about you, your garage or your automotive life."
+                  placeholder={t("Tell drivers about you, your garage or your automotive life.")}
                   style={styles.bioInput}
                   textAlignVertical="top"
                   value={form.bio}
@@ -527,8 +529,8 @@ export default function EditProfileScreen() {
                 style={[styles.settingsRow, isSubmitting && styles.disabledAction]}>
                 <View style={styles.settingsIcon}><Ionicons name="shield-checkmark-outline" size={20} color={colors.text} /></View>
                 <View style={styles.settingsCopy}>
-                  <Text style={styles.settingsTitle}>Open Settings</Text>
-                  <Text style={styles.settingsText}>Manage visibility, privacy and account controls separately.</Text>
+                  <Text style={styles.settingsTitle}>{t("Open Settings")}</Text>
+                  <Text style={styles.settingsText}>{t("Manage visibility, privacy and account controls separately.")}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
               </NoxaMotionPressable>
@@ -536,7 +538,7 @@ export default function EditProfileScreen() {
           </ScrollView>
 
           <View style={styles.saveBar}>
-            <NoxaButton disabled={isLoading || isSubmitting} fullWidth loading={isSubmitting} onPress={saveProfile} title="Save Changes" />
+            <NoxaButton disabled={isLoading || isSubmitting} fullWidth loading={isSubmitting} onPress={saveProfile} title={t("Save Changes")} />
           </View>
         </View>
       </KeyboardAvoidingView>

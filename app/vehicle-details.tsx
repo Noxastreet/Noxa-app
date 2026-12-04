@@ -114,10 +114,11 @@ function HeaderAction({ icon, label, onPress }: { icon: keyof typeof Ionicons.gl
 }
 
 function Header({ onMenu, showMenu }: { onMenu: () => void; showMenu: boolean }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.header}>
-      <HeaderAction icon="chevron-back" label="Go back" onPress={() => router.back()} />
-      {showMenu ? <HeaderAction icon="ellipsis-horizontal" label="Vehicle actions" onPress={onMenu} /> : <View style={styles.headerSpacer} />}
+      <HeaderAction icon="chevron-back" label={t("Go back")} onPress={() => router.back()} />
+      {showMenu ? <HeaderAction icon="ellipsis-horizontal" label={t("Vehicle actions")} onPress={onMenu} /> : <View style={styles.headerSpacer} />}
     </View>
   );
 }
@@ -164,6 +165,7 @@ function VehicleHero({ vehicle }: { vehicle: VehicleDetails }) {
 }
 
 function OwnerCard({ owner }: { owner: VehicleOwner }) {
+  const { t } = useLanguage();
   const ownerName = owner.display_name || owner.username;
   const ownerHandle = owner.username ? (owner.username.startsWith('@') ? owner.username : `@${owner.username}`) : null;
   const ownerMeta = [ownerHandle, owner.city].filter(isPresent).join(' • ');
@@ -175,12 +177,12 @@ function OwnerCard({ owner }: { owner: VehicleOwner }) {
   return (
     <NoxaMotionPressable
       accessibilityRole="button"
-      accessibilityLabel="View owner profile"
+      accessibilityLabel={t("View owner profile")}
       onPress={() => router.push({ pathname: '/driver-profile/[id]', params: { id: owner.id } })}
       style={[styles.ownerCard]}>
       <NoxaAvatar imageUrl={owner.avatar_url} initials={formatOwnerInitials(owner)} size={48} />
       <View style={styles.ownerCopy}>
-        <Text style={styles.eyebrow}>OWNER</Text>
+        <Text style={styles.eyebrow}>{t("OWNER")}</Text>
         {ownerName ? <Text style={styles.ownerName}>{ownerName}</Text> : null}
         {ownerMeta ? <Text style={styles.ownerMeta}>{ownerMeta}</Text> : null}
       </View>
@@ -190,17 +192,18 @@ function OwnerCard({ owner }: { owner: VehicleOwner }) {
 }
 
 function Information({ rows }: { rows: VehicleInfoRow[] }) {
+  const { t } = useLanguage();
   if (rows.length === 0) {
     return null;
   }
 
   return (
     <View style={styles.sectionBlock}>
-      <Text style={styles.sectionEyebrow}>DETAILS</Text>
+      <Text style={styles.sectionEyebrow}>{t("DETAILS")}</Text>
       <View style={styles.infoList}>
         {rows.map((row, index) => (
           <View key={row.label} style={[styles.infoRow, index < rows.length - 1 && styles.infoRowBorder]}>
-            <Text style={styles.infoLabel}>{row.label}</Text>
+            <Text style={styles.infoLabel}>{t(row.label)}</Text>
             <Text style={styles.infoValue}>{row.value}</Text>
           </View>
         ))}
@@ -210,32 +213,35 @@ function Information({ rows }: { rows: VehicleInfoRow[] }) {
 }
 
 function About({ description }: { description: string | null }) {
+  const { t } = useLanguage();
   if (!isPresent(description)) {
     return null;
   }
 
   return (
     <View style={styles.sectionBlock}>
-      <Text style={styles.sectionEyebrow}>ABOUT THIS BUILD</Text>
+      <Text style={styles.sectionEyebrow}>{t("ABOUT THIS BUILD")}</Text>
       <Text style={styles.bodyText}>{description}</Text>
     </View>
   );
 }
 
 function StateCard({ title, message, onRetry, loading }: { title: string; message?: string; onRetry?: () => void; loading?: boolean }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.stateCard}>
       {loading ? <ActivityIndicator color={colors.primary} /> : <View style={styles.stateIcon}><Ionicons name="car-sport-outline" size={28} color={colors.primary} /></View>}
       <Text style={styles.stateTitle}>{title}</Text>
       {message ? <Text style={styles.stateText}>{message}</Text> : null}
       {onRetry ? (
-        <NoxaButton title="Retry" variant="secondary" size="md" onPress={onRetry} />
+        <NoxaButton title={t("Retry")} variant="secondary" size="md" onPress={onRetry} />
       ) : null}
     </View>
   );
 }
 
 export default function VehicleDetailsScreen() {
+  const { t } = useLanguage();
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const vehicleId = getParamId(id);
   const [vehicle, setVehicle] = useState<VehicleDetails | null>(null);
@@ -252,7 +258,7 @@ export default function VehicleDetailsScreen() {
     }
 
     return [
-      { label: 'Type', value: vehicle.vehicle_type === 'motorcycle' ? 'Motorcycle' : 'Car' },
+      { label: 'Type', value: vehicle.vehicle_type === 'motorcycle' ? t('Motorcycle') : t('Car') },
       { label: 'Year', value: vehicle.year },
       { label: 'Power', value: vehicle.horsepower === null ? null : `${vehicle.horsepower} HP` },
       { label: '0–100 km/h', value: vehicle.zero_to_hundred === null ? null : `${vehicle.zero_to_hundred} s` },
@@ -260,9 +266,9 @@ export default function VehicleDetailsScreen() {
       { label: 'Transmission', value: vehicle.transmission },
       { label: 'Drivetrain', value: vehicle.drivetrain },
       { label: 'Tuning', value: vehicle.tuning_stage },
-      { label: 'Visibility', value: typeof vehicle.is_public === 'boolean' ? (vehicle.is_public ? 'Public' : 'Private') : null },
+      { label: 'Visibility', value: typeof vehicle.is_public === 'boolean' ? (vehicle.is_public ? t('Public') : t('Private')) : null },
     ].filter((row) => isPresent(row.value));
-  }, [vehicle]);
+  }, [vehicle, t]);
 
   const loadVehicle = useCallback(async () => {
     if (!vehicleId || !isUuid(vehicleId)) {
@@ -320,13 +326,13 @@ export default function VehicleDetailsScreen() {
 
     if (authError || !currentUser) {
       setIsDeleting(false);
-      Alert.alert('Unable to delete vehicle', 'You must be signed in to delete this vehicle.');
+      Alert.alert(t("Unable to delete vehicle"), t("You must be signed in to delete this vehicle."));
       return;
     }
 
     if (currentUser.id !== vehicle.owner_id) {
       setIsDeleting(false);
-      Alert.alert('Unable to delete vehicle', 'You can only delete vehicles you own.');
+      Alert.alert(t("Unable to delete vehicle"), t("You can only delete vehicles you own."));
       return;
     }
 
@@ -339,13 +345,13 @@ export default function VehicleDetailsScreen() {
 
     if (deleteError) {
       setIsDeleting(false);
-      Alert.alert('Unable to delete vehicle', deleteError.message);
+      Alert.alert(t("Unable to delete vehicle"), deleteError.message);
       return;
     }
 
     if (!data || data.length === 0) {
       setIsDeleting(false);
-      Alert.alert('Unable to delete vehicle', 'No vehicle was deleted. Please try again.');
+      Alert.alert(t("Unable to delete vehicle"), t("No vehicle was deleted. Please try again."));
       return;
     }
 
@@ -366,9 +372,9 @@ export default function VehicleDetailsScreen() {
       return;
     }
 
-    Alert.alert('Delete vehicle?', 'This vehicle will be permanently removed from your garage.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void deleteVehicle() },
+    Alert.alert(t("Delete vehicle?"), t("This vehicle will be permanently removed from your garage."), [
+      { text: t('Cancel'), style: 'cancel' },
+      { text: t('Delete'), style: 'destructive', onPress: () => void deleteVehicle() },
     ]);
   }, [deleteVehicle, isDeleting]);
 
@@ -382,13 +388,13 @@ export default function VehicleDetailsScreen() {
     return [
       {
         key: 'edit',
-        label: 'Edit vehicle',
+        label: t('Edit vehicle'),
         icon: 'create-outline',
         onPress: () => router.push({ pathname: '/vehicle-editor', params: { id: vehicle.id } }),
       },
       {
         key: 'delete',
-        label: isDeleting ? 'Deleting…' : 'Delete vehicle',
+        label: isDeleting ? t('Deleting…') : t('Delete vehicle'),
         icon: 'trash-outline',
         destructive: true,
         disabled: isDeleting,
@@ -401,8 +407,8 @@ export default function VehicleDetailsScreen() {
     <NoxaScreen padded={false}>
       <Header onMenu={() => setActionsVisible(true)} showMenu={ownsVehicle} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        {isLoading ? <StateCard loading title="Loading vehicle..." /> : null}
-        {!isLoading && error ? <StateCard title={error} onRetry={loadVehicle} /> : null}
+        {isLoading ? <StateCard loading title={t("Loading vehicle...")} /> : null}
+        {!isLoading && error ? <StateCard title={t(error)} onRetry={loadVehicle} /> : null}
         {!isLoading && !error && vehicle ? (
           <NoxaDetailReveal style={styles.loadedContent}>
             <VehicleHero vehicle={vehicle} />

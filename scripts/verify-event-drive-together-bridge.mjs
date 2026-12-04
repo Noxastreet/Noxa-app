@@ -16,7 +16,7 @@ const layer = read('src/features/group-drive/DriveTogetherMapLayer.tsx');
 const api = read('src/features/group-drive/api.ts');
 
 assert(
-  /title="Add driver"/.test(home)
+  /title=(?:"Add driver"|\{t\(["']Add driver["']\)\})/.test(home)
     && /onAddDriver=\{\(\) => startDriveTogetherForEvent\(selectedEvent\)\}/.test(home),
   'A ready Event route must expose Add driver and hand the selected Event into Drive Together.',
 );
@@ -57,7 +57,7 @@ assert(
 );
 
 assert(
-  /title="Drive Together to this event\?"/.test(layer)
+  /title=(?:"Drive Together to this event\?"|\{t\(["']Drive Together to this event\?["']\)\})/.test(layer)
     && /proposeQuickDriveDestination\(roomId, next\)/.test(layer)
     && /const clearRoom = useCallback[\s\S]{0,420}setPendingExternalDestination\(null\)/.test(layer),
   'Existing Drive Together rooms must confirm/reuse the room and clear external Event intent when room state is cleared.',

@@ -23,6 +23,7 @@ type SignUpErrors = {
 const emailPattern = /^\S+@\S+\.\S+$/;
 
 export default function SignUpScreen() {
+  const { t } = useLanguage();
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
 
   return (
@@ -30,8 +31,8 @@ export default function SignUpScreen() {
       footer={
         <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/sign-in')} style={styles.switchButton}>
           <Text style={styles.switchText}>
-            {pendingEmail ? 'Already confirmed or registered? ' : 'Already have an account? '}
-            <Text style={styles.switchLink}>Sign In</Text>
+            {pendingEmail ? t("Already confirmed or registered? ") : t("Already have an account? ")}
+            <Text style={styles.switchLink}>{t("Sign In")}</Text>
           </Text>
         </NoxaMotionPressable>
       }
@@ -49,7 +50,7 @@ export default function SignUpScreen() {
           ? `If this is a new NOXA account, check ${pendingEmail} for a confirmation email.`
           : 'Create your account with Apple, Google or email.'
       }
-      title={pendingEmail ? 'Check your inbox.' : 'Join NOXA.'}>
+      title={pendingEmail ? t("Check your inbox.") : t("Join NOXA.")}>
       {pendingEmail ? (
         <EmailConfirmationPending email={pendingEmail} />
       ) : (
@@ -60,6 +61,7 @@ export default function SignUpScreen() {
 }
 
 function EmailConfirmationPending({ email }: { email: string }) {
+  const { t } = useLanguage();
   const [secondsRemaining, setSecondsRemaining] = useState(AUTH_EMAIL_RESEND_COOLDOWN_SECONDS);
   const [isResending, setIsResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
@@ -92,8 +94,8 @@ function EmailConfirmationPending({ email }: { email: string }) {
       if (error) {
         setResendMessage(
           error.message.toLowerCase().includes('rate')
-            ? 'Please wait before requesting another confirmation email.'
-            : 'Unable to request another confirmation email. Please try again.',
+            ? t("Please wait before requesting another confirmation email.")
+            : t("Unable to request another confirmation email. Please try again."),
         );
         return;
       }
@@ -111,18 +113,17 @@ function EmailConfirmationPending({ email }: { email: string }) {
 
   const resendTitle =
     secondsRemaining > 0
-      ? `Resend in ${secondsRemaining}s`
-      : 'Resend confirmation email';
+      ? t("Resend in {seconds}s", { seconds: String(secondsRemaining) })
+      : t("Resend confirmation email");
 
   return (
     <View style={styles.confirmationState}>
       <View style={styles.confirmationIcon}>
         <Ionicons color={colors.success} name="mail-outline" size={34} />
       </View>
-      <Text style={styles.confirmationTitle}>Confirm on this phone</Text>
+      <Text style={styles.confirmationTitle}>{t("Confirm on this phone")}</Text>
       <Text style={styles.confirmationText}>
-        For a new account, tap “Confirm email address” in the newest NOXA email. The link will return
-        you to NOXA and open your account automatically.
+        {t("For a new account, tap “Confirm email address” in the newest NOXA email. The link will return you to NOXA and open your account automatically.")}
       </Text>
       <View style={styles.confirmationAction}>
         <NoxaButton
@@ -134,7 +135,7 @@ function EmailConfirmationPending({ email }: { email: string }) {
           variant="secondary"
         />
       </View>
-      {resendMessage ? <Text style={styles.confirmationMessage}>{resendMessage}</Text> : null}
+      {resendMessage ? <Text style={styles.confirmationMessage}>{t(resendMessage)}</Text> : null}
     </View>
   );
 }
@@ -207,7 +208,7 @@ function SignUpForm({
 
       onConfirmationRequired(normalizedEmail);
     } catch {
-      setErrors({ submit: 'Unable to create your account. Please try again.' });
+      setErrors({ submit: t("Unable to create your account. Please try again.") });
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
@@ -222,14 +223,14 @@ function SignUpForm({
           accessibilityRole="link"
           onPress={() => router.push('/terms-of-service')}
           style={styles.agreementLink}>
-          Terms of Service
+          {t("Terms of Service")}
         </Text>{' '}
-        and{' '}
+        {t("and")}{' '}
         <Text
           accessibilityRole="link"
           onPress={() => router.push('/privacy-policy')}
           style={styles.agreementLink}>
-          Privacy Policy
+          {t("Privacy Policy")}
         </Text>
         .
       </Text>

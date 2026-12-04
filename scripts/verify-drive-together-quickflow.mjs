@@ -311,14 +311,14 @@ assert(
 
 assert(
   /DriveTogetherMapLayer/.test(map)
-    && /accessibilityLabel="Drive Together"/.test(map)
+    && /accessibilityLabel=(?:"Drive Together"|\{t\(["']Drive Together["']\)\})/.test(map)
     && /setDriveTogetherOpen\(true\)/.test(map)
     && /for \(const driver of driveTogetherDrivers\) merged\.set\(driver\.user_id, driver\)/.test(map)
     && /routeDestination=\{driveTogetherNavigation\?\.destination/.test(map),
   'Home/Map must own the Drive Together entry, participant markers, route, and destination pin.',
 );
 assert(
-  !/accessibilityLabel="Group Drives"[\s\S]{0,300}router\.push\("\/group-drives"\)/.test(map),
+  !/accessibilityLabel=(?:"Group Drives"|\{t\(["']Group Drives["']\)\})[\s\S]{0,300}router\.push\("\/group-drives"\)/.test(map),
   'Home/Map must not send the primary Drive Together action into the legacy wizard.',
 );
 assert(

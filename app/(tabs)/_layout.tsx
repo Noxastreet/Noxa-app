@@ -23,6 +23,7 @@ type TabDestination =
   | null;
 
 export default function TabLayout() {
+  const { t } = useLanguage();
   const [destination, setDestination] = useState<TabDestination>(null);
   const reduceMotion = useReducedMotion();
 
@@ -127,36 +128,36 @@ export default function TabLayout() {
         <Tabs.Screen
           name="index"
           options={{
-            title: 'Map',
-            tabBarAccessibilityLabel: 'Map',
+            title: t('Map'),
+            tabBarAccessibilityLabel: t('Map'),
           }}
         />
         <Tabs.Screen
           name="crews"
           options={{
-            title: 'Crew',
-            tabBarAccessibilityLabel: 'Crew',
+            title: t('Crew'),
+            tabBarAccessibilityLabel: t('Crew'),
           }}
         />
         <Tabs.Screen
           name="events"
           options={{
-            title: 'Events',
-            tabBarAccessibilityLabel: 'Events',
+            title: t('Events'),
+            tabBarAccessibilityLabel: t('Events'),
           }}
         />
         <Tabs.Screen
           name="garage"
           options={{
-            title: 'Garage',
-            tabBarAccessibilityLabel: 'Garage',
+            title: t('Garage'),
+            tabBarAccessibilityLabel: t('Garage'),
           }}
         />
         <Tabs.Screen
           name="profile"
           options={{
-            title: 'Profile',
-            tabBarAccessibilityLabel: 'Profile',
+            title: t('Profile'),
+            tabBarAccessibilityLabel: t('Profile'),
           }}
         />
       </Tabs>

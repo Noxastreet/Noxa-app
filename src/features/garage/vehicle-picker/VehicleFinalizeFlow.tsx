@@ -162,8 +162,8 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
             direction={direction}
             eyebrow="YOUR VEHICLE"
             onBack={goBack}
-            subtitle="Choose the closest color. You can refine it later in Garage."
-            title="Choose color">
+            subtitle={t("Choose the closest color. You can refine it later in Garage.")}
+            title={t("Choose color")}>
             <VehicleIdentityPreview
               generation={generation?.label}
               make={make?.name}
@@ -201,8 +201,8 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
             direction={direction}
             eyebrow={selectedColor?.name.toUpperCase() ?? 'PHOTO'}
             onBack={goBack}
-            subtitle="Make the vehicle recognizable in Garage. A photo is optional."
-            title="Add a photo">
+            subtitle={t("Make the vehicle recognizable in Garage. A photo is optional.")}
+            title={t("Add a photo")}>
             <VehicleIdentityPreview
               generation={generation?.label}
               make={make?.name}
@@ -232,8 +232,8 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
             direction={direction}
             eyebrow="READY FOR GARAGE"
             onBack={goBack}
-            subtitle="You can add power, tuning and other build details later."
-            title="Add to garage">
+            subtitle={t("You can add power, tuning and other build details later.")}
+            title={t("Add to garage")}>
             <View style={styles.finalCard}>
               <View style={styles.finalArtwork}>
                 {coverAsset ? (
@@ -253,7 +253,7 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
               </View>
               <View style={styles.finalNote}>
                 <Ionicons name="information-circle-outline" size={17} color={colors.textMuted} />
-                <Text style={styles.finalNoteText}>Saved as Public by default. Visibility can be changed later.</Text>
+                <Text style={styles.finalNoteText}>{t("Saved as Public by default. Visibility can be changed later.")}</Text>
               </View>
             </View>
 

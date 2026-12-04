@@ -62,6 +62,7 @@ function matchesQuery(label: string, query: string) {
 }
 
 function SearchField({ onChangeText, placeholder, value }: { onChangeText: (value: string) => void; placeholder: string; value: string }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.searchWrap}>
       <Ionicons name="search" size={18} color={colors.textMuted} />
@@ -86,6 +87,7 @@ function SearchField({ onChangeText, placeholder, value }: { onChangeText: (valu
 }
 
 function ManualEntryAction({ onPress }: { onPress: () => void }) {
+  const { t } = useLanguage();
   return (
     <NoxaMotionPressable accessibilityRole="button" onPress={onPress} style={[styles.manualAction]}>
       <Ionicons name="create-outline" size={17} color={colors.textMuted} />
@@ -259,8 +261,8 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
             direction={direction}
             eyebrow="NOXA GARAGE"
             onBack={goBack}
-            subtitle="Start with the machine that represents you."
-            title="What do you drive?">
+            subtitle={t("Start with the machine that represents you.")}
+            title={t("What do you drive?")}>
             <View style={styles.stack}>
               {getVehicleTypePickerItems().map((item) => (
                 <VehicleTypeCard key={item.motionKey} item={item} onPress={() => selectType(item.vehicleType)} />
@@ -280,7 +282,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
 
             {hasMakeQuery ? (
               <View style={styles.sectionBlock}>
-                <Text style={styles.sectionLabel}>SEARCH RESULTS</Text>
+                <Text style={styles.sectionLabel}>{t("SEARCH RESULTS")}</Text>
                 <View style={styles.stack}>
                   {filteredMakes.map((item) => (
                     <MakeCard key={item.motionKey} item={item} onPress={() => selectMake(item.makeId)} />
@@ -290,7 +292,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
             ) : (
               <>
                 <View style={styles.sectionBlock}>
-                  <Text style={styles.sectionLabel}>POPULAR</Text>
+                  <Text style={styles.sectionLabel}>{t("POPULAR")}</Text>
                   <View style={styles.popularGrid}>
                     {popularMakes.map((item) => (
                       <View key={`${item.motionKey}:popular-cell`} style={styles.popularCell}>
@@ -302,7 +304,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
 
                 {otherMakes.length > 0 ? (
                   <View style={styles.sectionBlock}>
-                    <Text style={styles.sectionLabel}>MORE MAKES</Text>
+                    <Text style={styles.sectionLabel}>{t("MORE MAKES")}</Text>
                     <View style={styles.stack}>
                       {otherMakes.map((item) => (
                         <MakeCard key={item.motionKey} item={item} onPress={() => selectMake(item.makeId)} />
@@ -313,7 +315,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
               </>
             )}
 
-            {filteredMakes.length === 0 ? <Text style={styles.emptyText}>No matching makes.</Text> : null}
+            {filteredMakes.length === 0 ? <Text style={styles.emptyText}>{t("No matching makes.")}</Text> : null}
             {onManualEntry ? <ManualEntryAction onPress={() => onManualEntry(selection.vehicleType)} /> : null}
           </VehiclePickerStage>
         ) : null}
@@ -326,13 +328,13 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
             subtitle="Select your model."
             title="Choose model">
             <VehicleIdentityPreview make={make?.name} vehicleType={selection.vehicleType} />
-            <SearchField onChangeText={setQuery} placeholder="Search model" value={query} />
+            <SearchField onChangeText={setQuery} placeholder={t("Search model")} value={query} />
             <View style={styles.stack}>
               {filteredModels.map((item) => (
                 <ModelCard key={item.motionKey} item={item} onPress={() => selectModel(item.modelId)} />
               ))}
             </View>
-            {filteredModels.length === 0 ? <Text style={styles.emptyText}>No matching models.</Text> : null}
+            {filteredModels.length === 0 ? <Text style={styles.emptyText}>{t("No matching models.")}</Text> : null}
             {onManualEntry ? <ManualEntryAction onPress={() => onManualEntry(selection.vehicleType)} /> : null}
           </VehiclePickerStage>
         ) : null}
@@ -342,8 +344,8 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
             direction={direction}
             eyebrow={model?.name ?? 'GENERATION'}
             onBack={goBack}
-            subtitle="Pick the generation that matches your vehicle."
-            title="Choose generation">
+            subtitle={t("Pick the generation that matches your vehicle.")}
+            title={t("Choose generation")}>
             <VehicleIdentityPreview make={make?.name} model={model?.name} vehicleType={selection.vehicleType} />
             <View style={styles.stack}>
               {generationItems.map((item) => (
@@ -358,8 +360,8 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
             direction={direction}
             eyebrow={generation?.label ?? model?.name ?? 'YEAR'}
             onBack={goBack}
-            subtitle="Choose the production year."
-            title="Choose year">
+            subtitle={t("Choose the production year.")}
+            title={t("Choose year")}>
             <VehicleIdentityPreview
               generation={generation?.label}
               make={make?.name}
@@ -381,14 +383,14 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
             direction={direction}
             eyebrow="YOUR VEHICLE"
             onBack={goBack}
-            subtitle="Confirm the identity before adding details."
-            title="Looks right?">
+            subtitle={t("Confirm the identity before adding details.")}
+            title={t("Looks right?")}>
             <View style={styles.confirmCard}>
               <View style={styles.confirmTopline}>
                 <View style={styles.confirmIcon}>
                   <VehicleTypeIcon vehicleType={selection.vehicleType} size={24} color={colors.primaryHover} />
                 </View>
-                <Text style={styles.confirmEyebrow}>{selection.vehicleType === 'motorcycle' ? 'MOTORCYCLE' : 'CAR'}</Text>
+                <Text style={styles.confirmEyebrow}>{selection.vehicleType === 'motorcycle' ? t("MOTORCYCLE") : t("CAR")}</Text>
               </View>
               <Text style={styles.confirmTitle}>{[make?.name, model?.name].filter(Boolean).join(' ')}</Text>
               <Text style={styles.confirmMeta}>{[generation?.label, selection.year].filter(Boolean).join(' · ')}</Text>

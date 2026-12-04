@@ -73,8 +73,8 @@ assert(
 );
 
 assert(
-  !/accessibilityLabel="Quick Connect"/.test(crews)
-    && /accessibilityLabel="Quick Connect"/.test(profile)
+  !/accessibilityLabel=(?:"Quick Connect"|\{t\(["']Quick Connect["']\)\})/.test(crews)
+    && /accessibilityLabel=(?:"Quick Connect"|\{t\(["']Quick Connect["']\)\})/.test(profile)
     && /pathname: '\/quick-connect'/.test(profile),
   'Quick Connect must be a global social action, not Crew-specific chrome.',
 );

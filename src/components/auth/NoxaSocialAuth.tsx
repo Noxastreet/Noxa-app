@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -94,7 +95,7 @@ export function NoxaSocialAuth({ disabled = false, onBusyChange, placement = 'la
       {placement === 'first' ? divider : null}
       {errorMessage ? (
         <Text accessibilityLiveRegion="polite" style={styles.error}>
-          {errorMessage}
+          {t(errorMessage)}
         </Text>
       ) : null}
     </View>
