@@ -2923,7 +2923,7 @@ export default function LiveMapScreen() {
             .filter(Boolean)
             .join(" • "),
         })),
-    [events],
+    [events, locale],
   );
   const openDriverCard = useCallback((driverId: string) => {
     if (mapObjectSelectionLocked) return;
