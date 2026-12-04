@@ -252,10 +252,10 @@ function distanceBetweenMeters(a: LatLng, b: LatLng) {
   return 2 * earthRadius * Math.asin(Math.sqrt(haversine));
 }
 
-function formatEventTime(value: string) {
+function formatEventTime(value: string, locale: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Time TBA";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(locale, {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -373,10 +373,10 @@ function formatDuration(seconds: number) {
   return `${hours} hr ${String(minutes).padStart(2, "0")} min`;
 }
 
-function formatArrivalTime(seconds: number) {
+function formatArrivalTime(seconds: number, locale: string) {
   if (!Number.isFinite(seconds)) return "—";
   const arrival = new Date(Date.now() + Math.max(0, seconds) * 1000);
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
   }).format(arrival);
@@ -460,7 +460,7 @@ function EventCard({
   onClose: () => void;
   onRoute: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const canRoute = hasValidCoordinates(event);
   return (
     <Animated.View
@@ -478,7 +478,7 @@ function EventCard({
             {event.title}
           </Text>
           <Text style={styles.cardSubtitle}>
-            {formatEventTime(event.starts_at)}
+            {formatEventTime(event.starts_at, locale)}
           </Text>
           <Text style={styles.cardLocation} numberOfLines={1}>
             {event.location_name ?? t("Exact location selected")}
@@ -698,7 +698,7 @@ function RouteFocusOverlay({
   onRecenter: () => void;
   onExit: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const instruction = arrived
     ? t("You have arrived")
     : nextManeuver?.maneuver.instruction || t("Continue to {name}", { name: event.title });
@@ -759,7 +759,7 @@ function RouteFocusOverlay({
             <Text style={styles.routeFocusArrival}>
               {remainingDurationSeconds === null
                 ? ""
-                : t("ETA {time}", { time: formatArrivalTime(remainingDurationSeconds) })}
+                : t("ETA {time}", { time: formatArrivalTime(remainingDurationSeconds, locale) })}
             </Text>
           </View>
         </NoxaSurface>
@@ -3469,7 +3469,7 @@ export default function LiveMapScreen() {
             : t("Change audience")
         }
         eyebrow={t("PRECISE LOCATION")}
-        footnote={`This does not extend your Live Drive. Sharing keeps the current end time${liveDriveRemaining ? ` (${t("{time} left", { time: liveDriveRemaining })})` : ""} and stops earlier if you select Ghost or sign out.`}
+        footnote={t("This does not extend your Live Drive. Sharing keeps the current end time{remaining} and stops earlier if you select Ghost or sign out.", { remaining: liveDriveRemaining ? ` (${t("{time} left", { time: liveDriveRemaining })})` : "" })}
         icon="eye-outline"
         onCancel={() => setPendingAudienceChange(null)}
         onConfirm={() => {
