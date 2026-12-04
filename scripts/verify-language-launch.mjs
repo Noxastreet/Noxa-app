@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = path => fs.readFileSync(path, 'utf8');
+const settings = read('app/settings.tsx');
+const screen = read('app/languages.tsx');
+const layout = read('app/_layout.tsx');
+const dictionary = read('src/i18n/language.ts');
+assert.ok(settings.includes("router.push('/languages'"), 'Settings must open a dedicated language screen');
+assert.ok(!settings.includes('languages.map('), 'Do not expand all language choices in Settings');
+assert.ok(layout.includes('name="languages"'), 'Language screen must use native stack navigation');
+assert.ok(screen.includes('languages.map(') && screen.includes('option.flag') && screen.includes('accessibilityRole="radio"') && screen.includes('accessibilityState={{ checked: selected }}'), 'All language choices need visible flags and an accessible selected state');
+assert.ok(screen.includes('setLanguage(option.code)'), 'Language choice must persist via the shared preference');
+for (const flag of ['🇬🇧','🇷🇺','🇬🇷']) assert.ok(dictionary.includes(flag), 'Missing language flag ' + flag);
+const config = JSON.parse(read('app.json')).expo;
+const splash = config.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen')[1];
+assert.ok(!splash.image && !splash.ios.image && !splash.ios.dark.image && !config.splash.image, 'iOS native launch screen must not display the duplicate static logo');
+assert.equal(splash.ios.backgroundColor, '#0A0A0A');
+assert.equal(splash.ios.dark.backgroundColor, '#0A0A0A');
+assert.ok(splash.android.image, 'Android launch compatibility must remain intact');
+const animation = read('src/screens/NoxaSplashScreen.tsx');
+assert.ok(!animation.includes('SPLASH_DURATION') && animation.includes('SPLASH_FALLBACK_MS = 1000') && animation.includes('useReducedMotion()'), 'Approved fast animated splash must remain');
+assert.ok(read('App.tsx').includes("isSplashComplete ? '#080A0F' : '#0A0A0A'"), 'Native and animated splash backgrounds must match');
+console.log('Dedicated language settings and approved splash contract passed.');
