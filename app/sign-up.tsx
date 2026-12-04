@@ -220,7 +220,7 @@ function SignUpForm({
   return (
     <View style={styles.form}>
       <Text style={styles.agreement}>
-        By continuing, you confirm you are at least 16 and agree to the NOXA{' '}
+        {t("By continuing, you confirm you are at least 16 and agree to the NOXA")}{' '}
         <Text
           accessibilityRole="link"
           onPress={() => router.push('/terms-of-service')}
