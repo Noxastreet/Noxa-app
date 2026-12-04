@@ -95,8 +95,8 @@ function getOwnerName(row: CrewRow) {
   return relation?.display_name || relation?.username || "NOXA driver";
 }
 
-function formatDrive(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
+function formatDrive(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
     weekday: "short",
     hour: "numeric",
     minute: "2-digit",
@@ -171,7 +171,7 @@ function HeroCrew({
   busy: boolean;
   onAction: (crew: Crew) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const label = actionLabel(crew);
   const canAction = !["OWNER", "INVITE ONLY"].includes(label);
   const artworkUri = crew.cover_image_url || event?.cover_image_url || null;
@@ -220,7 +220,7 @@ function HeroCrew({
 
           {event ? (
             <Text numberOfLines={1} style={styles.heroSignal}>
-              {t("NEXT:")} {event.title.toUpperCase()} · {formatDrive(event.starts_at)}
+              {t("NEXT:")} {event.title.toUpperCase()} · {formatDrive(event.starts_at, locale)}
             </Text>
           ) : null}
 
@@ -237,7 +237,7 @@ function HeroCrew({
                 compact
                 disabled={!canAction || busy}
                 loading={busy}
-                label={label}
+                label={t(label)}
                 variant={crew.isCurrentUserMember ? "surface" : "accent"}
                 onPress={() => onAction(crew)}
               />
@@ -291,10 +291,10 @@ function CompactCrewCard({ crew, event }: { crew: Crew; event?: CrewEvent }) {
 }
 
 function UpcomingDrive({ event, crew }: { event: CrewEvent; crew?: Crew }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const date = new Date(event.starts_at);
-  const day = new Intl.DateTimeFormat(undefined, { day: "2-digit" }).format(date);
-  const month = new Intl.DateTimeFormat(undefined, { month: "short" })
+  const day = new Intl.DateTimeFormat(locale, { day: "2-digit" }).format(date);
+  const month = new Intl.DateTimeFormat(locale, { month: "short" })
     .format(date)
     .replace(".", "")
     .toUpperCase();
@@ -317,7 +317,7 @@ function UpcomingDrive({ event, crew }: { event: CrewEvent; crew?: Crew }) {
           {event.title.toUpperCase()}
         </Text>
         <Text numberOfLines={1} style={styles.driveMeta}>
-          {formatDrive(event.starts_at)} · {event.location_name}
+          {formatDrive(event.starts_at, locale)} · {event.location_name}
         </Text>
         <Text numberOfLines={1} style={styles.driveSignal}>
           {crew ? t("Hosted by {name}", { name: crew.name }) : t("Crew members are invited")}
@@ -765,7 +765,7 @@ export default function CanonicalCrewsScreen() {
       await load(false);
       setBusyCrewId(null);
     },
-    [busyCrewId, load, userId],
+    [busyCrewId, load, t, userId],
   );
 
   const createCrew = useCallback(
