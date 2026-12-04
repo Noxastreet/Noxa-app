@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -13,6 +14,7 @@ const WELCOME_HERO_IMAGE =
   'https://images.unsplash.com/photo-1775935925972-8a2bbed63ce4?w=800&h=1200&fit=crop&auto=format';
 
 export default function WelcomeScreen() {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const responsive = useResponsive();
 
@@ -31,7 +33,7 @@ export default function WelcomeScreen() {
   return (
     <View style={styles.screen}>
       <Image
-        accessibilityLabel="Performance car at night"
+        accessibilityLabel={t("Performance car at night")}
         cachePolicy="memory-disk"
         contentFit="cover"
         source={{ uri: WELCOME_HERO_IMAGE }}
@@ -85,7 +87,7 @@ export default function WelcomeScreen() {
         />
 
         <View style={styles.bottomContent}>
-          <Text style={styles.eyebrow}>Premium Automotive Community</Text>
+          <Text style={styles.eyebrow}>{t("Premium Automotive Community")}</Text>
           <Text
             accessibilityRole="header"
             maxFontSizeMultiplier={1.5}
@@ -96,24 +98,24 @@ export default function WelcomeScreen() {
                 lineHeight: headlineSize * 0.96,
               },
             ]}>
-            YOUR WORLD.{'\n'}
-            <Text style={styles.headlineAccent}>ON THE ROAD.</Text>
+            {t("YOUR WORLD.")}{'\n'}
+            <Text style={styles.headlineAccent}>{t("ON THE ROAD.")}</Text>
           </Text>
           <Text
             style={[
               styles.description,
               { maxWidth: descriptionMaxWidth },
             ]}>
-            Connect with passionate drivers. Discover exclusive events. Join crews that match your drive.
+            {t("Connect with passionate drivers. Discover exclusive events. Join crews that match your drive.")}
           </Text>
 
           <View style={styles.actions}>
-            <NoxaButton fullWidth onPress={() => router.push('/sign-up')} title="Create Account" />
-            <NoxaButton fullWidth onPress={() => router.push('/sign-in')} title="Sign In" variant="overlay" />
+            <NoxaButton fullWidth onPress={() => router.push('/sign-up')} title={t("Create Account")} />
+            <NoxaButton fullWidth onPress={() => router.push('/sign-in')} title={t("Sign In")} variant="overlay" />
           </View>
 
           <Text style={styles.legal}>
-            By continuing you agree to our Terms of Service{'\n'}and Privacy Policy
+            {t("By continuing you agree to our Terms of Service and Privacy Policy")}
           </Text>
         </View>
       </ScrollView>
