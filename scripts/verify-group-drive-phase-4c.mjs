@@ -107,7 +107,7 @@ if (!failures.length) {
   if (!/routeDestination/.test(sharedMap)
     || !/isDestinationPicking/.test(sharedMap)
     || !/onMapPress/.test(sharedMap)
-    || !/accessibilityLabel="Drive Together destination"/.test(sharedMap)) {
+    || !/accessibilityLabel=\{t\("Drive Together destination"\)\}/.test(sharedMap)) {
     failures.push('shared Home/Map must expose only the reviewed Drive Together destination pin and same-map picking hooks');
   }
 }
