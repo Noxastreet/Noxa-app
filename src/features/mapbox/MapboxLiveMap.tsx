@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import Mapbox, {
   Camera,
   CircleLayer,
@@ -197,6 +198,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
     },
     ref,
   ) => {
+    const { t } = useLanguage();
     const cameraRef = useRef<ElementRef<typeof Camera> | null>(null);
     const [isLoaded, setIsLoaded] = useState(false);
     const [hasError, setHasError] = useState(false);
@@ -483,9 +485,9 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
     if (!MAPBOX_ACCESS_TOKEN) {
       return (
         <View style={styles.stateView}>
-          <Text style={styles.stateTitle}>Mapbox token missing</Text>
+          <Text style={styles.stateTitle}>{t("Mapbox token missing")}</Text>
           <Text style={styles.stateBody}>
-            Set EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN for the native map runtime.
+            {t("Set EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN for the native map runtime.")}
           </Text>
         </View>
       );
@@ -750,7 +752,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
               coordinate={toPosition(routeDestination)}
             >
               <View
-                accessibilityLabel="Drive Together destination"
+                accessibilityLabel={t("Drive Together destination")}
                 collapsable={false}
                 style={styles.destinationMarker}
               >
@@ -802,9 +804,9 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
         {hasError ? (
           <View pointerEvents="box-none" style={styles.errorOverlay}>
             <View style={styles.errorCard}>
-              <Text style={styles.stateTitle}>Map unavailable</Text>
+              <Text style={styles.stateTitle}>{t("Map unavailable")}</Text>
               <Text style={styles.stateBody}>
-                Check the Mapbox token and native build configuration.
+                {t("Check the Mapbox token and native build configuration.")}
               </Text>
             </View>
           </View>
