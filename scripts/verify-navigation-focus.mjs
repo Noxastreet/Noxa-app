@@ -54,7 +54,7 @@ assert(
   /function RouteFocusOverlay/.test(home)
     && /routeFocusTop/.test(home)
     && /routeFocusBottom/.test(home)
-    && /drivingMetricLabel}>ETA<\/Text>/.test(home)
+    && /drivingMetricLabel}>\{t\("ETA"\)\}<\/Text>/.test(home)
     && /Resume route following/.test(home),
   'Navigation Focus Mode must move guidance and trip metrics to compact map-edge overlays.',
 );
@@ -87,7 +87,7 @@ assert(
   'Solo and shared guidance must reuse one Home Map and one shared guidance/metrics UI.',
 );
 assert(
-  /title=\{following \? "Following" : "Start navigation"\}/.test(home)
+  /title=\{following \? t\("Following"\) : "Start navigation"\}/.test(home)
     && /\[hideRootTabs, navigation\]/.test(home)
     && /if \(enteringDrive\)[\s\S]{0,450}else \{[\s\S]{0,240}return;/.test(home),
   'An explicit route start activates guidance; live progress must not reset tab or route state.',
