@@ -1,4 +1,16 @@
 // Pure policy: speech must never drive the camera, GPS, or location sharing.
+export type VoiceLanguage = 'en' | 'ru' | 'el';
+export const voiceLocale = (language: VoiceLanguage) =>
+  language === 'ru' ? 'ru-RU' : language === 'el' ? 'el-GR' : 'en-US';
+
+// A deployed provider may still return English. Never pronounce English
+// directions using a Greek/Russian voice or invent a translated street name.
+export function instructionLanguage(instruction: string): VoiceLanguage {
+  if (/[\u0400-\u052f]/u.test(instruction)) return 'ru';
+  if (/[\u0370-\u03ff\u1f00-\u1fff]/u.test(instruction)) return 'el';
+  return 'en';
+}
+
 export type VoiceManeuver = {
   instruction: string;
   distanceMeters: number;
@@ -16,6 +28,7 @@ export type VoicePrompt = {
   key: string;
   text: string;
   stage: 'prepare' | 'now' | 'arrival';
+  language: VoiceLanguage;
 };
 
 export type VoiceHistory = {
@@ -32,6 +45,7 @@ export function selectVoicePrompt(
   previous: VoiceHistory,
   guidance: VoiceGuidance,
   enabled: boolean,
+  language: VoiceLanguage = 'en',
 ): { history: VoiceHistory; prompt: VoicePrompt | null } {
   if (!guidance.sessionKey) return { history: emptyVoiceHistory(), prompt: null };
   let history = previous.sessionKey === guidance.sessionKey
@@ -42,7 +56,7 @@ export function selectVoicePrompt(
     history = { ...history, arrivalAnnounced: true };
     return {
       history,
-      prompt: enabled ? { key: guidance.sessionKey + ':arrival', text: 'You have arrived.', stage: 'arrival' } : null,
+      prompt: enabled ? { key: guidance.sessionKey + ':arrival', text: language === 'ru' ? 'Вы прибыли.' : language === 'el' ? 'Φτάσατε στον προορισμό σας.' : 'You have arrived.', stage: 'arrival', language } : null,
     };
   }
   const maneuver = guidance.maneuver;
@@ -57,7 +71,10 @@ export function selectVoicePrompt(
   // Record stages even while muted. Unmuting does not replay old guidance.
   history = { ...history, announcedStages: { ...history.announcedStages, [maneuver.key]: stage } };
   const instruction = maneuver.instruction.trim();
-  const text = stage === 'now' ? instruction
-    : 'In ' + Math.max(50, Math.round(maneuver.distanceMeters / 25) * 25) + ' meters, ' + instruction;
-  return { history, prompt: enabled ? { key: guidance.sessionKey + ':' + maneuver.key + ':' + stage, text, stage } : null };
+  const spokenLanguage = instructionLanguage(instruction);
+  const meters = Math.max(50, Math.round(maneuver.distanceMeters / 25) * 25);
+  const prefix = spokenLanguage === 'ru' ? 'Через ' + meters + ' метров, '
+    : spokenLanguage === 'el' ? 'Σε ' + meters + ' μέτρα, ' : 'In ' + meters + ' meters, ';
+  const text = stage === 'now' ? instruction : prefix + instruction;
+  return { history, prompt: enabled ? { key: guidance.sessionKey + ':' + maneuver.key + ':' + stage, text, stage, language: spokenLanguage } : null };
 }
