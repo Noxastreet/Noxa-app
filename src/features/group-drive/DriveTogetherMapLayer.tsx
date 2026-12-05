@@ -413,6 +413,7 @@ export function DriveTogetherMapLayer({
   }, [friendsLoading]);
 
   const clearRoom = useCallback(() => {
+    peerMotionRef.current = { roomId: null, motions: new Map() };
     previousDestinationVersionRef.current = null;
     autoFollowDestinationVersionRef.current = null;
     compactActiveRoomRef.current = null;
@@ -768,6 +769,7 @@ export function DriveTogetherMapLayer({
     onDriversChange(samplePeerMarkers(motions, now));
     if (!hasPeerMarkerMotion(motions, now)) return;
     const timer = setInterval(() => {
+      if (peerMotionRef.current.motions !== motions) { clearInterval(timer); return; }
       const frameTime = Date.now();
       onDriversChange(samplePeerMarkers(motions, frameTime));
       if (!hasPeerMarkerMotion(motions, frameTime)) clearInterval(timer);
