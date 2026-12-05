@@ -37,6 +37,7 @@ function validCenter(value: unknown): value is [number, number] {
 export async function searchMapboxPlaces(
   query: string,
   proximity?: LatLng | null,
+  options?: { signal?: AbortSignal; language?: 'en' | 'ru' | 'el' },
 ): Promise<MapboxPlaceResult[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
@@ -50,14 +51,14 @@ export async function searchMapboxPlaces(
     access_token: MAPBOX_ACCESS_TOKEN,
     autocomplete: 'true',
     limit: '6',
-    language: 'en',
+    language: options?.language ?? 'en',
     types: 'poi,address,place,locality,neighborhood',
   });
   if (proximity) {
     params.set('proximity', `${proximity.longitude},${proximity.latitude}`);
   }
 
-  const response = await fetch(`${endpoint}?${params.toString()}`);
+  const response = await fetch(`${endpoint}?${params.toString()}`, { signal: options?.signal });
   if (!response.ok) throw new Error('Place search is temporarily unavailable.');
   const body = (await response.json()) as MapboxSearchResponse;
 

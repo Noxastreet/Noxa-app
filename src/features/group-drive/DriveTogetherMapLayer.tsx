@@ -20,6 +20,7 @@ import Animated, {
   SlideInRight,
   SlideOutLeft,
   SlideOutRight,
+  useReducedMotion,
 } from 'react-native-reanimated';
 
 import {
@@ -66,6 +67,7 @@ import {
   type QuickDriveRoomState,
   type DriveTogetherSheetSnap,
 } from '@/src/features/group-drive';
+import { hasPeerMarkerMotion, reconcilePeerMarkers, samplePeerMarkers, PEER_MARKER_TICK_MS, type PeerMarkerMotion } from '@/src/features/group-drive/runtime/peerMarkerMotion';
 import { QUICK_DRIVE_REROUTE_METERS } from '@/src/features/group-drive/runtime/quickNavigation';
 import { driveTogetherRouteChangedMessage } from '@/src/features/group-drive/driveTogetherCopy';
 import {
@@ -318,7 +320,11 @@ export function DriveTogetherMapLayer({
   onBeginMapPick,
   onEndMapPick,
 }: Props) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const reduceMotion = useReducedMotion();
+  const peerMotionRef = useRef<{ roomId: string | null; motions: Map<string, PeerMarkerMotion> }>({ roomId: null, motions: new Map() });
+  const searchLocationRef = useRef(currentLocation);
+  useEffect(() => { searchLocationRef.current = currentLocation; }, [currentLocation]);
   const [friends, setFriends] = useState<DriveProfile[]>([]);
   const [friendsLoaded, setFriendsLoaded] = useState(false);
   const [friendsLoading, setFriendsLoading] = useState(false);
@@ -407,6 +413,7 @@ export function DriveTogetherMapLayer({
   }, [friendsLoading]);
 
   const clearRoom = useCallback(() => {
+    peerMotionRef.current = { roomId: null, motions: new Map() };
     previousDestinationVersionRef.current = null;
     autoFollowDestinationVersionRef.current = null;
     compactActiveRoomRef.current = null;
@@ -729,7 +736,7 @@ export function DriveTogetherMapLayer({
   }, [clearRoom, details?.currentUserId, onDriversChange, roomActive, roomId]);
 
   const driveDrivers = useMemo<MapboxDriver[]>(() => {
-    if (!details || !snapshot) return [];
+    if (!roomId || !roomActive || !details || !snapshot) return [];
     const profiles = new Map(
       details.participants.map((participant) => [
         participant.userId,
@@ -737,7 +744,7 @@ export function DriveTogetherMapLayer({
       ]),
     );
     return groupDriveLocations(snapshot.locations)
-      .filter((location) => location.userId !== details.currentUserId)
+      .filter((location) => location.driveSessionId === roomId && location.userId !== details.currentUserId && snapshot.participants.some(participant => participant.userId === location.userId && participant.status === 'active'))
       .map((location) => {
         const profile = profiles.get(location.userId);
         return {
@@ -752,11 +759,23 @@ export function DriveTogetherMapLayer({
             || Date.now() - Date.parse(location.updatedAt) > LOCATION_STALE_MS,
         };
       });
-  }, [details, snapshot]);
+  }, [details, snapshot, roomId, roomActive]);
 
   useEffect(() => {
-    onDriversChange(driveDrivers);
-  }, [driveDrivers, onDriversChange]);
+    const now = Date.now();
+    const previous = peerMotionRef.current;
+    const motions = reconcilePeerMarkers(previous.roomId === roomId ? previous.motions : new Map(), driveDrivers, now, reduceMotion);
+    peerMotionRef.current = { roomId, motions };
+    onDriversChange(samplePeerMarkers(motions, now));
+    if (!hasPeerMarkerMotion(motions, now)) return;
+    const timer = setInterval(() => {
+      if (peerMotionRef.current.motions !== motions) { clearInterval(timer); return; }
+      const frameTime = Date.now();
+      onDriversChange(samplePeerMarkers(motions, frameTime));
+      if (!hasPeerMarkerMotion(motions, frameTime)) clearInterval(timer);
+    }, PEER_MARKER_TICK_MS);
+    return () => clearInterval(timer);
+  }, [driveDrivers, roomId, reduceMotion, onDriversChange]);
 
   // Navigation stays local even in Ghost mode. Never steer from delayed
   // published participant coordinates or use them as a substitute for GPS.
@@ -935,9 +954,10 @@ export function DriveTogetherMapLayer({
     }
 
     let disposed = false;
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       setSearchingPlaces(true);
-      void searchMapboxPlaces(query, currentLocation)
+      void searchMapboxPlaces(query, searchLocationRef.current, { signal: controller.signal, language })
         .then((results) => {
           if (!disposed) setSearchResults(results);
         })
@@ -958,8 +978,9 @@ export function DriveTogetherMapLayer({
     return () => {
       disposed = true;
       clearTimeout(timer);
+      controller.abort();
     };
-  }, [composerMode, currentLocation, searchQuery]);
+  }, [composerMode, language, searchQuery]);
 
   const participantMetrics = useMemo(() => {
     if (!details || !roomActive || !destination) return [];

@@ -76,6 +76,7 @@ export function useQuickDriveNavigation({
   const routeGenerationRef = useRef(0);
   const lastRouteAttemptAtRef = useRef(0);
   const rerouteStateRef = useRef<QuickRerouteState>(emptyQuickRerouteState());
+  const progressInFlightRef = useRef(false);
   const lastPublishedAtRef = useRef(0);
   const lastPublishedDistanceRef = useRef<number | null>(null);
   const lastPublishedArrivedRef = useRef(false);
@@ -102,6 +103,8 @@ export function useQuickDriveNavigation({
   ) => {
     const target = destinationRef.current;
     if (!active || !publishProgressEnabled || !driveSessionId || !target || !locationRef.current || !isReliableNavigationFix(currentLocation)) return;
+    // At most one request at a time; the next fresh GPS tick supplies the latest fix.
+    if (progressInFlightRef.current) return;
     const generation = routeGenerationRef.current;
 
     const now = Date.now();
@@ -123,6 +126,7 @@ export function useQuickDriveNavigation({
       return;
     }
 
+    progressInFlightRef.current = true;
     lastPublishedAtRef.current = now;
     lastPublishedDistanceRef.current = currentProjection.remainingDistanceMeters;
     lastPublishedArrivedRef.current = currentProjection.arrived;
@@ -147,6 +151,8 @@ export function useQuickDriveNavigation({
       if (/destination changed/i.test(message)) {
         resetRoute();
       }
+    } finally {
+      progressInFlightRef.current = false;
     }
   }, [
     active,
