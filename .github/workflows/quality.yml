@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - fix/build107-navigation-stability
 
 permissions:
   contents: read
@@ -32,6 +33,9 @@ jobs:
 
       - name: Type-check
         run: npx tsc --noEmit
+
+      - name: Navigation stability — bounded peer motion and speech
+        run: node ./scripts/test-navigation-stability.mjs
 
       - name: Language menu and launch contract
         run: node ./scripts/verify-language-launch.mjs
