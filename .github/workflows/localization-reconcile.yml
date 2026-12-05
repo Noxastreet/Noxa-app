@@ -24,7 +24,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      # Pass 3: remaining visible copy, dynamic phrases and full quality suite.
+      # Pass 4: localized regression assertions, native map fallbacks and full quality gate.
       - name: Reconcile known UI strings and audit untranslated copy
         run: node scripts/reconcile-localization-ui.mjs
       - name: Regression check for reported event editor omissions
