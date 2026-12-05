@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from "@expo/vector-icons";
 import {
   type ComponentType,
@@ -44,6 +45,7 @@ export const MapboxLiveMapCompat = memo(forwardRef<
   LiveMapHandle,
   MapboxLiveMapProps
 >((props, ref) => {
+  const { t } = useLanguage();
   const realMapRef = useRef<LiveMapHandle | null>(null);
   const [RealMapboxLiveMap, setRealMapboxLiveMap] =
     useState<RealMapboxLiveMap | null>(null);
@@ -95,8 +97,8 @@ export const MapboxLiveMapCompat = memo(forwardRef<
   if (runtime === "expo-go") {
     return (
       <MapboxFallback
-        body="Expo Go does not include the native Mapbox module. Open NOXA in a development or production build to use the map."
-        title="Mapbox unavailable in Expo Go"
+        body={t("Expo Go does not include the native Mapbox module. Open NOXA in a development or production build to use the map.")}
+        title={t("Mapbox unavailable in Expo Go")}
       />
     );
   }
@@ -104,8 +106,8 @@ export const MapboxLiveMapCompat = memo(forwardRef<
   if (runtime === "web") {
     return (
       <MapboxFallback
-        body="The native NOXA map is available in the iOS and Android app."
-        title="Map unavailable on web"
+        body={t("The native NOXA map is available in the iOS and Android app.")}
+        title={t("Map unavailable on web")}
       />
     );
   }
@@ -113,8 +115,8 @@ export const MapboxLiveMapCompat = memo(forwardRef<
   if (loadFailed) {
     return (
       <MapboxFallback
-        body="The native Mapbox module could not be initialized in this build. Restart NOXA and try again."
-        title="Map failed to load"
+        body={t("The native Mapbox module could not be initialized in this build. Restart NOXA and try again.")}
+        title={t("Map failed to load")}
       />
     );
   }
