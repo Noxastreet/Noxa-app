@@ -1,14 +1,16 @@
+import { useLanguage } from '@/src/i18n/language';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Speech from 'expo-speech';
 import Storage from 'expo-sqlite/kv-store';
-import { emptyVoiceHistory, selectVoicePrompt, type VoiceGuidance } from './navigationVoice';
+import { emptyVoiceHistory, selectVoicePrompt, voiceLocale, type VoiceGuidance } from './navigationVoice';
 
 const PREFERENCE_KEY = 'noxa.navigation.voice.enabled.v1';
 const nativeSupported = Platform.OS === 'ios' || Platform.OS === 'android';
 
 // One owner for solo and group navigation. No GPS, network, or sharing side effects.
 export function useNavigationVoice(guidance: VoiceGuidance) {
+  const { language } = useLanguage();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const preference = useRef<boolean | null>(null);
   const history = useRef(emptyVoiceHistory());
@@ -67,13 +69,13 @@ export function useNavigationVoice(guidance: VoiceGuidance) {
   useEffect(() => {
     if (!nativeSupported || enabled === null) return;
     const context = guidance.sessionKey && guidance.available
-      ? guidance.sessionKey + ':' + (guidance.arrived ? 'arrival' : guidance.maneuver?.key ?? 'none')
+      ? guidance.sessionKey + ':' + language + ':' + (guidance.arrived ? 'arrival' : guidance.maneuver?.key ?? 'none')
       : null;
     if (context !== currentContext.current) {
       currentContext.current = context;
       void stop();
     }
-    const result = selectVoicePrompt(history.current, guidance, preference.current === true);
+    const result = selectVoicePrompt(history.current, guidance, preference.current === true, language);
     history.current = result.history;
     if (!result.prompt || !context || preference.current !== true) return;
     const prompt = result.prompt;
@@ -85,14 +87,14 @@ export function useNavigationVoice(guidance: VoiceGuidance) {
       if (ticket !== generation.current || preference.current !== true || currentContext.current !== context) return;
       try {
         Speech.speak(prompt.text, {
-          language: 'en-US', rate: 0.95, useApplicationAudioSession: false,
+          language: voiceLocale(prompt.language), rate: 0.95, useApplicationAudioSession: false,
           onError: () => undefined,
         });
       } catch {
         // Audio is optional; map guidance remains available.
       }
     });
-  }, [enabled, guidance, stop]);
+  }, [enabled, guidance, language, stop]);
 
   return { enabled: enabled === true, ready: nativeSupported && enabled !== null, toggle };
 }
