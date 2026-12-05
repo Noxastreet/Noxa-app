@@ -1,0 +1,28 @@
+name: NOXA isolated map load simulation
+on:
+  push:
+    branches:
+      - test/noxa-200-driver-load
+    paths:
+      - .github/workflows/map-load-simulation.yml
+permissions:
+  contents: read
+jobs:
+  offline-load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Simulate 50, 200, 500 and 1000 drivers without a network or backend
+        run: node scripts/test-map-load-200.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noxa-offline-map-load-report
+          path: noxa-load-report.json
+          retention-days: 30
