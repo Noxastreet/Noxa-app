@@ -45,6 +45,7 @@ for (const [path, name] of [
       exports,
       require(module) {
         if (module === 'react') return react;
+        if (module === '@/src/i18n/language') return { useLanguage: () => ({ t: (key, values) => key.replace(/\{(\w+)\}/g, (match, name) => values?.[name] ?? match), language: 'en', locale: 'en-GB' }) };
         if (module === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
         if (module === 'react-native') return {
           Animated: animation, Easing: { cubic: () => {}, inOut: fn => fn }, StyleSheet: { create: (styles) => styles }, PanResponder: { create: () => ({ panHandlers: {} }) },
