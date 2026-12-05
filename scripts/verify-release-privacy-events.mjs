@@ -120,7 +120,7 @@ assert(
 assert(
   /async function requestCurrentPermission\(\)/.test(onboardingPermissions)
     && /onPress=\{step\.request && !result \? \(\) => void requestCurrentPermission\(\) : next\}/.test(onboardingPermissions)
-    && /title="Not now"/.test(onboardingPermissions)
+    && /title=\{t\("Not now"\)\}/.test(onboardingPermissions)
     && /Location\.requestForegroundPermissionsAsync\(\)/.test(onboardingPermissions)
     && /Notifications\.requestPermissionsAsync\(\)/.test(onboardingPermissions),
   'Foreground GPS and notifications must be requested one at a time by a user action, with a skip option.',
