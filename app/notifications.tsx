@@ -1,3 +1,5 @@
+import { useLanguage, translate, type Language } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -5,7 +7,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -85,14 +86,15 @@ const activityVisuals: Record<
 };
 
 function BackButton() {
+  const { t } = useLanguage();
   return (
-    <Pressable
-      accessibilityLabel="Go back"
+    <NoxaMotionPressable
+      accessibilityLabel={t("Go back")}
       accessibilityRole="button"
       onPress={() => router.back()}
-      style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}>
+      style={[styles.headerAction]}>
       <Ionicons name="chevron-back" size={22} color={colors.text} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -112,26 +114,26 @@ function getInitials(value: string) {
   );
 }
 
-function formatRelativeTime(value: string) {
+function formatRelativeTime(value: string, language: Language, locale: string) {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return '';
 
   const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (seconds < 60) return 'Just now';
+  if (seconds < 60) return translate('Just now', language);
 
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return translate('{count}m ago', language, { count: String(minutes) });
 
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return translate('{count}h ago', language, { count: String(hours) });
 
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return translate('{count}d ago', language, { count: String(days) });
 
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(value));
+  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(new Date(value));
 }
 
-function formatEventDate(value: string) {
+function formatEventDate(value: string, locale: string) {
   return new Intl.DateTimeFormat(undefined, {
     weekday: 'short',
     month: 'short',
@@ -173,51 +175,52 @@ function ActivityRow({
   onOpen: (item: ActivityItem) => void;
   onRespond: (item: ActivityItem, accept: boolean) => void;
 }) {
+  const { t, language, locale } = useLanguage();
   const isBusy = (item.kind === 'crew' || item.kind === 'drive')
     && busyInvitationId === item.sourceId;
   const meta = item.kind === 'event' && item.startsAt
-    ? formatEventDate(item.startsAt)
-    : formatRelativeTime(item.timestamp);
+    ? formatEventDate(item.startsAt, locale)
+    : formatRelativeTime(item.timestamp, language, locale);
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${item.title}. ${item.subtitle}`}
       accessibilityRole="button"
       onPress={() => onOpen(item)}
-      style={({ pressed }) => [styles.activityRow, pressed && styles.rowPressed]}>
+      style={[styles.activityRow]}>
       <ActivityArtwork item={item} />
       <View style={styles.activityCopy}>
         <Text numberOfLines={1} style={styles.activityTitle}>{item.title}</Text>
-        <Text numberOfLines={2} style={styles.activitySubtitle}>{item.subtitle}</Text>
+        <Text numberOfLines={2} style={styles.activitySubtitle}>{item.kind === 'event' ? item.subtitle : t(item.subtitle)}</Text>
         {meta ? <Text style={styles.activityMeta}>{meta}</Text> : null}
 
         {item.kind === 'crew' || item.kind === 'drive' ? (
           <View style={styles.invitationActions}>
-            <Pressable
+            <NoxaMotionPressable
               accessibilityRole="button"
               disabled={isBusy}
               onPress={(event) => {
                 event.stopPropagation();
                 onRespond(item, true);
               }}
-              style={({ pressed }) => [styles.acceptButton, pressed && styles.pressed, isBusy && styles.disabled]}>
-              <Text style={styles.acceptText}>{isBusy ? 'Working…' : 'Accept'}</Text>
-            </Pressable>
-            <Pressable
+              style={[styles.acceptButton, isBusy && styles.disabled]}>
+              <Text style={styles.acceptText}>{isBusy ? t("Working…") : t("Accept")}</Text>
+            </NoxaMotionPressable>
+            <NoxaMotionPressable
               accessibilityRole="button"
               disabled={isBusy}
               onPress={(event) => {
                 event.stopPropagation();
                 onRespond(item, false);
               }}
-              style={({ pressed }) => [styles.declineButton, pressed && styles.pressed, isBusy && styles.disabled]}>
-              <Text style={styles.declineText}>Decline</Text>
-            </Pressable>
+              style={[styles.declineButton, isBusy && styles.disabled]}>
+              <Text style={styles.declineText}>{t("Decline")}</Text>
+            </NoxaMotionPressable>
           </View>
         ) : null}
       </View>
       <Ionicons name="chevron-forward" size={16} color={colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -265,6 +268,7 @@ function InboxSection({
 }
 
 export default function NotificationsScreen() {
+  const { t } = useLanguage();
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -510,7 +514,7 @@ export default function NotificationsScreen() {
       const message = responseError instanceof Error
         ? responseError.message
         : 'Please try again.';
-      Alert.alert('Invitation not updated', message);
+      Alert.alert(t('Invitation not updated'), t(message));
     } finally {
       setBusyInvitationId(null);
     }
@@ -522,22 +526,22 @@ export default function NotificationsScreen() {
         <NoxaHeader
           left={<BackButton />}
           right={
-            <Pressable
-              accessibilityLabel="Refresh activity"
+            <NoxaMotionPressable
+              accessibilityLabel={t("Refresh activity")}
               accessibilityRole="button"
               onPress={() => void loadActivities(true)}
-              style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}>
+              style={[styles.headerAction]}>
               <Ionicons name="refresh" size={18} color={colors.textMuted} />
-            </Pressable>
+            </NoxaMotionPressable>
           }
-          title="NOTIFICATIONS"
-          subtitle="Real activity from your NOXA world"
+          title={t("NOTIFICATIONS")}
+          subtitle={t("Real activity from your NOXA world")}
         />
 
         {isLoading ? (
           <View style={styles.centerState}>
             <ActivityIndicator color={colors.primary} />
-            <Text style={styles.stateText}>Loading activity…</Text>
+            <Text style={styles.stateText}>{t("Loading activity…")}</Text>
           </View>
         ) : (
           <ScrollView
@@ -554,53 +558,53 @@ export default function NotificationsScreen() {
               <View style={styles.emptyStack}>
                 <NoxaEmptyState
                   icon="lock-closed-outline"
-                  title="Sign in to see activity"
-                  body="Followers, Crew invitations and upcoming Events will appear here."
+                  title={t("Sign in to see activity")}
+                  body={t("Followers, Crew invitations and upcoming Events will appear here.")}
                 />
-                <Pressable
+                <NoxaMotionPressable
                   accessibilityRole="button"
                   onPress={() => router.push('/sign-in')}
-                  style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]}>
-                  <Text style={styles.primaryActionText}>SIGN IN</Text>
-                </Pressable>
+                  style={[styles.primaryAction]}>
+                  <Text style={styles.primaryActionText}>{t("SIGN IN")}</Text>
+                </NoxaMotionPressable>
               </View>
             ) : errorMessage ? (
               <View style={styles.emptyStack}>
-                <NoxaEmptyState icon="cloud-offline-outline" title="Notifications unavailable" body={errorMessage} />
-                <Pressable
+                <NoxaEmptyState icon="cloud-offline-outline" title={t("Notifications unavailable")} body={errorMessage} />
+                <NoxaMotionPressable
                   accessibilityRole="button"
                   onPress={() => void loadActivities()}
-                  style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]}>
-                  <Text style={styles.primaryActionText}>TRY AGAIN</Text>
-                </Pressable>
+                  style={[styles.primaryAction]}>
+                  <Text style={styles.primaryActionText}>{t("TRY AGAIN")}</Text>
+                </NoxaMotionPressable>
               </View>
             ) : activities.length === 0 ? (
               <NoxaEmptyState
                 icon="checkmark-circle-outline"
-                title="You’re all caught up"
-                body="Group Drive and Crew invitations, upcoming Events and community activity will show here automatically."
+                title={t("You’re all caught up")}
+                body={t("Group Drive and Crew invitations, upcoming Events and community activity will show here automatically.")}
               />
             ) : (
               <>
                 <InboxSection
-                  eyebrow="ACTION REQUIRED"
-                  title="Needs attention"
+                  eyebrow={t("ACTION REQUIRED")}
+                  title={t("Needs attention")}
                   items={needsAttention}
                   busyInvitationId={busyInvitationId}
                   onOpen={openActivity}
                   onRespond={(item, accept) => void respondToInvitation(item, accept)}
                 />
                 <InboxSection
-                  eyebrow="YOU’RE GOING"
-                  title="Upcoming"
+                  eyebrow={t("YOU’RE GOING")}
+                  title={t("Upcoming")}
                   items={upcoming}
                   busyInvitationId={busyInvitationId}
                   onOpen={openActivity}
                   onRespond={(item, accept) => void respondToInvitation(item, accept)}
                 />
                 <InboxSection
-                  eyebrow="SOCIAL"
-                  title="Community"
+                  eyebrow={t("SOCIAL")}
+                  title={t("Community")}
                   items={community}
                   busyInvitationId={busyInvitationId}
                   onOpen={openActivity}

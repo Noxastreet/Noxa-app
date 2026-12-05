@@ -1,0 +1,116 @@
+name: NOXA provisional localization integration
+on:
+  push:
+    branches:
+      - integration/noxa-localization-premium-20261205
+    paths:
+      - .github/workflows/localization-integration-stage.yml
+permissions:
+  contents: write
+concurrency:
+  group: noxa-provisional-integration
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Confirm exact baselines and create isolated merge candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/integration/noxa-localization-premium-20261205
+          git config user.name "NOXA integration"
+          git config user.email "noxa-integration@users.noreply.github.com"
+          git merge-base --is-ancestor ba9625ce6119317bd3604e1daba1d178fb2e412e HEAD
+          git cat-file -e 1d0d462243126f74d28ef27ff1fafd43d9858ae5^{commit}
+          # This is intentionally a PROVISIONAL snapshot. Conflicting hunks
+          # keep the premium behavior until their localized copy is reconciled.
+          git merge --no-commit --no-ff -X ours 1d0d462243126f74d28ef27ff1fafd43d9858ae5
+          git status --short
+          test -z "$(git diff --name-only --diff-filter=U)"
+          # Reconcile the Settings screen explicitly: retain all translated
+          # content and adopt the approved premium row feedback and text styles.
+          python3 - <<'PY'
+          import subprocess
+          from pathlib import Path
+          local = subprocess.check_output(['git', 'show', '1d0d462243126f74d28ef27ff1fafd43d9858ae5:app/settings.tsx'], text=True)
+          premium = subprocess.check_output(['git', 'show', 'ba9625ce6119317bd3604e1daba1d178fb2e412e:app/settings.tsx'], text=True)
+          styles = premium[premium.index('const styles = StyleSheet.create('):]
+          screen = local[:local.index('const styles = StyleSheet.create(')]
+          screen = "import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';\n" + screen
+          screen = screen.replace('  Pressable,\n', '').replace('<Pressable', '<NoxaMotionPressable').replace('</Pressable>', '</NoxaMotionPressable>')
+          for before, after in [
+              ('style={({ pressed }) => [styles.profileRow, pressed && profile && styles.pressed]}', 'style={styles.profileRow}'),
+              ('style={({ pressed }) => [styles.errorRow, pressed && styles.pressed]}', 'style={styles.errorRow}'),
+              ('style={({ pressed }) => [styles.deleteAccountButton, pressed && styles.pressed]}', 'style={styles.deleteAccountButton}'),
+          ]:
+              if before not in screen: raise RuntimeError('Settings patch marker missing: ' + before)
+              screen = screen.replace(before, after)
+          assert "router.push('/languages'" in screen and 'languages.map(' not in screen
+          assert 'styles.pressed' not in screen
+          Path('app/settings.tsx').write_text(screen + styles)
+          # The dedicated route needs the premium stack options, not a stale
+          # option identifier from the previous source tree.
+          p = Path('app/_layout.tsx')
+          s = p.read_text()
+          if 'name="languages"' not in s:
+              s = s.replace('<Stack.Screen name="settings" />', '<Stack.Screen name="settings" />\n          <Stack.Screen name="languages" options={detailScreenOptions} />')
+          assert 'name="languages"' in s
+          p.write_text(s)
+          PY
+          git add app/settings.tsx app/_layout.tsx
+          node scripts/verify-language-launch.mjs
+          git diff --cached --check
+          git commit -m "Provisional merge of premium and localization; reconcile language settings; not release-ready"
+          git push origin HEAD:refs/heads/integration/noxa-localization-premium-20261205
+          echo "PROVISIONAL_INTEGRATION_SHA=$(git rev-parse HEAD)"
+          echo "No build or TestFlight submission authorized from this intermediate snapshot."
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install merged dependencies
+        run: npm ci
+      - name: Audit localized copy retained across both baselines
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          import ts from 'typescript';
+          const ref='1d0d462243126f74d28ef27ff1fafd43d9858ae5';
+          const previous=execFileSync('git',['ls-tree','-r','--name-only',ref],{encoding:'utf8'}).split('\n').filter(p=>/\.tsx?$/.test(p)&&/^(app|src|components)\//.test(p));
+          const keys=(file,content)=>{
+            const ast=ts.createSourceFile(file,content,ts.ScriptTarget.Latest,true);
+            const out=new Map();
+            function visit(n){
+              if(ts.isCallExpression(n)&&ts.isIdentifier(n.expression)&&n.expression.text==='t'&&n.arguments.length&&ts.isStringLiteral(n.arguments[0])){
+                const k=n.arguments[0].text;out.set(k,(out.get(k)||0)+1);
+              }
+              ts.forEachChild(n,visit);
+            }
+            visit(ast);return out;
+          };
+          let total=0;
+          for(const p of previous){
+            if(!fs.existsSync(p))continue;
+            const old=execFileSync('git',['show',ref+':'+p],{encoding:'utf8'});
+            if(!old.includes('@/src/i18n/language'))continue;
+            const before=keys(p,old),after=keys(p,fs.readFileSync(p,'utf8'));
+            const lost=[...before].filter(([k,n])=>(after.get(k)||0)<n).map(([k,n])=>[k,n-(after.get(k)||0)]);
+            if(lost.length){const count=lost.reduce((a,b)=>a+b[1],0);total+=count;console.log(JSON.stringify({file:p,missingReferences:count,keys:lost}));}
+          }
+          console.log('Translation references requiring manual review:',total);
+          JS
+      - name: Type-check provisional merge
+        run: npx tsc --noEmit
+      - name: Localization contract
+        if: ${{ !cancelled() }}
+        run: node scripts/verify-localization.mjs
+      - name: Confirm language settings and launch
+        if: ${{ !cancelled() }}
+        run: node scripts/verify-language-launch.mjs

@@ -1,7 +1,9 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { NoxaAvatar, NoxaEmptyState, NoxaLoadingState } from '@/src/components/ui';
@@ -28,6 +30,7 @@ function participantName(participant: DriveParticipant) {
 }
 
 export default function ActiveDriveParticipantsScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const [drive, setDrive] = useState<GroupDriveDetails | null>(null);
@@ -112,8 +115,8 @@ export default function ActiveDriveParticipantsScreen() {
   if (loading) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="PARTICIPANTS" />
-        <NoxaLoadingState label="Loading participants…" />
+        <GroupDriveHeader title={t("PARTICIPANTS")} />
+        <NoxaLoadingState label={t("Loading participants…")} />
       </Screen>
     );
   }
@@ -121,10 +124,10 @@ export default function ActiveDriveParticipantsScreen() {
   if (!drive) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="PARTICIPANTS" />
+        <GroupDriveHeader title={t("PARTICIPANTS")} />
         <NoxaEmptyState
           icon="people-outline"
-          title="Participants unavailable"
+          title={t("Participants unavailable")}
           body={error ?? 'This Active Drive is unavailable.'}
         />
       </Screen>
@@ -134,21 +137,20 @@ export default function ActiveDriveParticipantsScreen() {
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
       <GroupDriveHeader
-        title="PARTICIPANTS"
+        title={t("PARTICIPANTS")}
         subtitle={`${participants.length} active ${participants.length === 1 ? 'participant' : 'participants'}`}
       />
 
       <View style={styles.intro}>
         <Text style={styles.title}>{drive.title}</Text>
         <Text style={styles.body}>
-          Everyone listed here has active Group Drive access. Location sharing remains optional on each device.
-        </Text>
+          {t("Everyone listed here has active Group Drive access. Location sharing remains optional on each device.")}</Text>
       </View>
 
       {participants.length === 0 ? (
         <NoxaEmptyState
           icon="people-outline"
-          title="No active participants"
+          title={t("No active participants")}
           body="There are no active participants to show."
         />
       ) : (
@@ -180,23 +182,22 @@ export default function ActiveDriveParticipantsScreen() {
                   </Text>
                 </View>
                 {isParticipantHost ? (
-                  <View accessibilityLabel="Group Drive host" style={styles.hostBadge}>
+                  <View accessibilityLabel={t("Group Drive host")} style={styles.hostBadge}>
                     <Ionicons name="key-outline" size={15} color={colors.textMuted} />
                   </View>
                 ) : canRemove ? (
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityLabel={`Remove ${name} from Group Drive`}
                     accessibilityRole="button"
                     disabled={Boolean(removingUserId)}
                     onPress={() => confirmRemove(participant)}
-                    style={({ pressed }) => [
+                    style={[
                       styles.removeButton,
-                      pressed && styles.pressed,
                       removingUserId && !isRemoving && styles.disabled,
                     ]}
                   >
-                    <Text style={styles.removeText}>{isRemoving ? 'Removing…' : 'Remove'}</Text>
-                  </Pressable>
+                    <Text style={styles.removeText}>{isRemoving ? 'Removing…' : t("Remove")}</Text>
+                  </NoxaMotionPressable>
                 ) : null}
               </View>
             );
@@ -208,8 +209,7 @@ export default function ActiveDriveParticipantsScreen() {
         <View style={styles.hostNote}>
           <Ionicons name="shield-checkmark-outline" size={19} color={colors.textMuted} />
           <Text style={styles.hostNoteText}>
-            Host removal revokes Group Drive access and clears that participant’s exact Group Drive location on the server.
-          </Text>
+            {t("Host removal revokes Group Drive access and clears that participant’s exact Group Drive location on the server.")}</Text>
         </View>
       ) : null}
 

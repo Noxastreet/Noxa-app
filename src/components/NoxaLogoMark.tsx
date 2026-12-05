@@ -1,11 +1,13 @@
+import { useLanguage } from '@/src/i18n/language';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/src/theme/colors';
 import { radius } from '@/src/theme/radius';
 
 export function NoxaLogoMark() {
+  const { t } = useLanguage();
   return (
-    <View accessibilityLabel="Noxa logo mark" style={styles.shell}>
+    <View accessibilityLabel={t("Noxa logo mark")} style={styles.shell}>
       <View style={styles.innerGlow} />
       <Text style={styles.mark}>N</Text>
       <View style={styles.redCut} />

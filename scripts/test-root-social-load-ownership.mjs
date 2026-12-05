@@ -41,6 +41,7 @@ function subject(path, privateName) {
     exports, console,
     require(module) {
       if (module === 'react') return react;
+    if (module === '@/src/i18n/language') return { useLanguage: () => ({ t: (key, values) => key.replace(/\{(\w+)\}/g, (match, name) => values?.[name] ?? match), language: 'en', locale: 'en-GB' }), getLanguage: () => 'en' };
       if (module === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (module === 'react-native') return { View: 'View', Text: 'Text', StyleSheet: { create: (s) => s }, Platform: { OS: 'ios' } };
       if (module === 'expo-router') return { useFocusEffect: (fn) => { focus = fn; }, router: { push() {} } };

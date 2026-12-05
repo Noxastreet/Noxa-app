@@ -1,7 +1,9 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { NoxaAuthField, NoxaAuthScreen, NoxaSocialAuth } from '@/src/components/auth';
 import { NoxaButton } from '@/src/components/ui';
@@ -14,28 +16,28 @@ import { resetToAuthenticatedApp } from '@/src/navigation/authNavigation';
 import { geometry, colors, radius, spacing, typography } from '@/src/theme';
 
 type SignUpErrors = {
-  displayName?: string;
   email?: string;
   password?: string;
-  confirmPassword?: string;
   submit?: string;
 };
 
 const emailPattern = /^\S+@\S+\.\S+$/;
 
 export default function SignUpScreen() {
+  const { t } = useLanguage();
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
 
   return (
     <NoxaAuthScreen
       footer={
-        <Pressable accessibilityRole="button" onPress={() => router.push('/sign-in')} style={styles.switchButton}>
+        <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/sign-in')} style={styles.switchButton}>
           <Text style={styles.switchText}>
-            {pendingEmail ? 'Already confirmed or registered? ' : 'Already have an account? '}
-            <Text style={styles.switchLink}>Sign In</Text>
+            {pendingEmail ? t("Already confirmed or registered? ") : t("Already have an account? ")}
+            <Text style={styles.switchLink}>{t("Sign In")}</Text>
           </Text>
-        </Pressable>
+        </NoxaMotionPressable>
       }
+      compact
       onBack={() => {
         if (pendingEmail) {
           setPendingEmail(null);
@@ -47,9 +49,9 @@ export default function SignUpScreen() {
       subtitle={
         pendingEmail
           ? `If this is a new NOXA account, check ${pendingEmail} for a confirmation email.`
-          : 'Start your automotive journey today.'
+          : 'Create your account with Apple, Google or email.'
       }
-      title={pendingEmail ? 'Check your inbox.' : 'Join NOXA.'}>
+      title={pendingEmail ? t("Check your inbox.") : t("Join NOXA.")}>
       {pendingEmail ? (
         <EmailConfirmationPending email={pendingEmail} />
       ) : (
@@ -60,6 +62,7 @@ export default function SignUpScreen() {
 }
 
 function EmailConfirmationPending({ email }: { email: string }) {
+  const { t } = useLanguage();
   const [secondsRemaining, setSecondsRemaining] = useState(AUTH_EMAIL_RESEND_COOLDOWN_SECONDS);
   const [isResending, setIsResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
@@ -92,8 +95,8 @@ function EmailConfirmationPending({ email }: { email: string }) {
       if (error) {
         setResendMessage(
           error.message.toLowerCase().includes('rate')
-            ? 'Please wait before requesting another confirmation email.'
-            : 'Unable to request another confirmation email. Please try again.',
+            ? t("Please wait before requesting another confirmation email.")
+            : t("Unable to request another confirmation email. Please try again."),
         );
         return;
       }
@@ -111,18 +114,17 @@ function EmailConfirmationPending({ email }: { email: string }) {
 
   const resendTitle =
     secondsRemaining > 0
-      ? `Resend in ${secondsRemaining}s`
-      : 'Resend confirmation email';
+      ? t("Resend in {seconds}s", { seconds: String(secondsRemaining) })
+      : t("Resend confirmation email");
 
   return (
     <View style={styles.confirmationState}>
       <View style={styles.confirmationIcon}>
         <Ionicons color={colors.success} name="mail-outline" size={34} />
       </View>
-      <Text style={styles.confirmationTitle}>Confirm on this phone</Text>
+      <Text style={styles.confirmationTitle}>{t("Confirm on this phone")}</Text>
       <Text style={styles.confirmationText}>
-        For a new account, tap “Confirm email address” in the newest NOXA email. The link will return
-        you to NOXA and open your account automatically.
+        {t("For a new account, tap “Confirm email address” in the newest NOXA email. The link will return you to NOXA and open your account automatically.")}
       </Text>
       <View style={styles.confirmationAction}>
         <NoxaButton
@@ -134,7 +136,7 @@ function EmailConfirmationPending({ email }: { email: string }) {
           variant="secondary"
         />
       </View>
-      {resendMessage ? <Text style={styles.confirmationMessage}>{resendMessage}</Text> : null}
+      {resendMessage ? <Text style={styles.confirmationMessage}>{t(resendMessage)}</Text> : null}
     </View>
   );
 }
@@ -144,20 +146,19 @@ function SignUpForm({
 }: {
   onConfirmationRequired: (email: string) => void;
 }) {
-  const [displayName, setDisplayName] = useState('');
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<SignUpErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [socialBusy, setSocialBusy] = useState(false);
+  const submitting = useRef(false);
+  const busy = isSubmitting || socialBusy;
 
   const validate = () => {
     const nextErrors: SignUpErrors = {};
 
-    if (!displayName.trim()) {
-      nextErrors.displayName = 'Display name is required.';
-    }
     if (!email.trim()) {
       nextErrors.email = 'Email is required.';
     } else if (!emailPattern.test(email.trim())) {
@@ -168,18 +169,13 @@ function SignUpForm({
     } else if (password.length < 8) {
       nextErrors.password = 'Password must be at least 8 characters.';
     }
-    if (!confirmPassword) {
-      nextErrors.confirmPassword = 'Confirm your password.';
-    } else if (confirmPassword !== password) {
-      nextErrors.confirmPassword = 'Passwords must match.';
-    }
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
 
   const handleCreateAccount = async () => {
-    if (isSubmitting) {
+    if (submitting.current || socialBusy) {
       return;
     }
 
@@ -187,6 +183,7 @@ function SignUpForm({
       return;
     }
 
+    submitting.current = true;
     setIsSubmitting(true);
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -196,14 +193,13 @@ function SignUpForm({
         password,
         options: {
           emailRedirectTo: AUTH_CALLBACK_REDIRECT_URI,
-          data: {
-            display_name: displayName.trim(),
-          },
+          data: { display_name: 'Driver' },
         },
       });
 
       if (error) {
-        setErrors({ submit: error.message });
+        const code = error.code;
+        setErrors({ submit: code === 'weak_password' ? 'Choose a stronger password.' : code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' ? 'Please wait before trying again.' : 'Unable to create account. Check your details or sign in if you already have an account.' });
         return;
       }
 
@@ -212,37 +208,44 @@ function SignUpForm({
         return;
       }
 
-      if (data.user) {
-        onConfirmationRequired(normalizedEmail);
-      }
+      onConfirmationRequired(normalizedEmail);
     } catch {
-      setErrors({ submit: 'Unable to create your account. Please try again.' });
+      setErrors({ submit: t("Unable to create your account. Please try again.") });
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
     <View style={styles.form}>
-      <NoxaAuthField
-        editable={!isSubmitting}
-        error={errors.displayName}
-        label="Full Name"
-        onChangeText={setDisplayName}
-        placeholder="Matteo Romano"
-        returnKeyType="next"
-        textContentType="name"
-        value={displayName}
-      />
+      <Text style={styles.agreement}>
+        {t("By continuing, you confirm you are at least 16 and agree to the NOXA")}{' '}
+        <Text
+          accessibilityRole="link"
+          onPress={() => router.push('/terms-of-service')}
+          style={styles.agreementLink}>
+          {t("Terms of Service")}
+        </Text>{' '}
+        {t("and")}{' '}
+        <Text
+          accessibilityRole="link"
+          onPress={() => router.push('/privacy-policy')}
+          style={styles.agreementLink}>
+          {t("Privacy Policy")}
+        </Text>
+        .
+      </Text>
+      <NoxaSocialAuth disabled={isSubmitting} onBusyChange={setSocialBusy} placement="first" />
       <NoxaAuthField
         autoCapitalize="none"
         autoComplete="email"
-        editable={!isSubmitting}
+        editable={!busy}
         error={errors.email}
         inputMode="email"
         keyboardType="email-address"
-        label="Email"
-        onChangeText={setEmail}
+        label={t("Email")}
+        onChangeText={value => { setEmail(value); setErrors(current => ({ ...current, email: undefined, submit: undefined })); }}
         placeholder="you@example.com"
         returnKeyType="next"
         textContentType="emailAddress"
@@ -251,63 +254,33 @@ function SignUpForm({
       <NoxaAuthField
         autoCapitalize="none"
         autoComplete="new-password"
-        editable={!isSubmitting}
+        editable={!busy}
         error={errors.password}
-        label="Password"
-        onChangeText={setPassword}
-        onTogglePassword={() => setShowPassword((current) => !current)}
-        passwordVisible={showPassword}
-        placeholder="••••••••"
-        returnKeyType="next"
-        secureTextEntry={!showPassword}
-        textContentType="newPassword"
-        value={password}
-      />
-      <NoxaAuthField
-        autoCapitalize="none"
-        autoComplete="new-password"
-        editable={!isSubmitting}
-        error={errors.confirmPassword}
-        label="Confirm Password"
-        onChangeText={setConfirmPassword}
+        label={t("Password")}
+        accessibilityHint={t("At least 8 characters")}
+        onChangeText={value => { setPassword(value); setErrors(current => ({ ...current, password: undefined, submit: undefined })); }}
         onTogglePassword={() => setShowPassword((current) => !current)}
         passwordVisible={showPassword}
         placeholder="••••••••"
         returnKeyType="done"
+        onSubmitEditing={() => void handleCreateAccount()}
         secureTextEntry={!showPassword}
         textContentType="newPassword"
-        value={confirmPassword}
+        value={password}
       />
 
-      <Text style={styles.agreement}>
-        By creating an account, you confirm you are at least 16 and agree to the NOXA{' '}
-        <Text
-          accessibilityRole="link"
-          onPress={() => router.push('/terms-of-service')}
-          style={styles.agreementLink}>
-          Terms of Service
-        </Text>{' '}
-        and{' '}
-        <Text
-          accessibilityRole="link"
-          onPress={() => router.push('/privacy-policy')}
-          style={styles.agreementLink}>
-          Privacy Policy
-        </Text>
-        .
-      </Text>
+      <Text style={styles.passwordHint}>{t("At least 8 characters. Use a strong password.")}</Text>
       {errors.submit ? <Text style={styles.error}>{errors.submit}</Text> : null}
 
       <View style={styles.submit}>
         <NoxaButton
-          disabled={isSubmitting}
+          disabled={busy}
           fullWidth
           loading={isSubmitting}
           onPress={handleCreateAccount}
-          title="Create Account"
+          title={t("Create account with email")}
         />
       </View>
-      <NoxaSocialAuth />
     </View>
   );
 }
@@ -316,6 +289,7 @@ const styles = StyleSheet.create({
   form: {
     gap: 14,
   },
+  passwordHint: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
   agreement: {
     color: colors.textQuiet,
     fontFamily: typography.fontFamily.body,

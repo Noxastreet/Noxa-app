@@ -1,6 +1,8 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Redirect, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { resolveOnboardingCompletion } from '@/src/lib/onboarding';
 import { supabase } from '@/src/lib/supabase';
@@ -18,6 +20,7 @@ type Destination =
   | null;
 
 export default function IndexRoute() {
+  const { t } = useLanguage();
   const [destination, setDestination] = useState<Destination>(null);
   const [retryKey, setRetryKey] = useState(0);
 
@@ -86,19 +89,18 @@ export default function IndexRoute() {
   if (destination === 'retry') {
     return (
       <View style={styles.recovery}>
-        <Text style={styles.recoveryTitle}>ACCOUNT CHECK UNAVAILABLE</Text>
+        <Text style={styles.recoveryTitle}>{t("ACCOUNT CHECK UNAVAILABLE")}</Text>
         <Text style={styles.recoveryBody}>
-          NOXA could not verify your profile setup. Your account has not been changed.
-        </Text>
-        <Pressable
+          {t("NOXA could not verify your profile setup. Your account has not been changed.")}</Text>
+        <NoxaMotionPressable
           accessibilityRole="button"
           onPress={() => {
             setDestination(null);
             setRetryKey((value) => value + 1);
           }}
-          style={({ pressed }) => [styles.retryButton, pressed && styles.retryPressed]}>
-          <Text style={styles.retryText}>TRY AGAIN</Text>
-        </Pressable>
+          style={[styles.retryButton]}>
+          <Text style={styles.retryText}>{t("TRY AGAIN")}</Text>
+        </NoxaMotionPressable>
       </View>
     );
   }

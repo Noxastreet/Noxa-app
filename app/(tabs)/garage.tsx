@@ -1,15 +1,18 @@
+import { useLanguage } from '@/src/i18n/language';
+import { createLatestReadGate } from '@/src/lib/latestReadGate';
+import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
+import { ImageBackground, type ImageStyle } from 'expo-image';
+import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  ImageBackground,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  type ImageStyle,
 } from 'react-native';
 
 import {
@@ -86,18 +89,19 @@ function VehicleFallbackIcon({ vehicleType }: { vehicleType: GarageVehicle['vehi
 }
 
 function VehicleArtwork({ vehicle }: { vehicle: GarageVehicle }) {
+  const { t } = useLanguage();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const content = (
     <>
       <View style={styles.heroShade} />
       <View style={styles.vehicleBadges}>
-        {vehicle.is_primary ? <NoxaBadge label="PRIMARY" variant="primary" /> : null}
-        <NoxaBadge label={vehicle.is_public ? 'PUBLIC' : 'PRIVATE'} variant="default" />
+        {vehicle.is_primary ? <NoxaBadge label={t("PRIMARY")} variant="primary" /> : null}
+        <NoxaBadge label={vehicle.is_public ? t("PUBLIC") : t("PRIVATE")} variant="default" />
       </View>
       <View style={styles.heroContent}>
         <Text numberOfLines={1} style={styles.brand}>{vehicle.brand}</Text>
         <Text numberOfLines={1} style={styles.model}>
-          {[vehicle.model, vehicle.year].filter(Boolean).join(' · ') || 'Vehicle'}
+          {[vehicle.model, vehicle.year].filter(Boolean).join(' · ') || t("Vehicle")}
         </Text>
       </View>
     </>
@@ -108,7 +112,10 @@ function VehicleArtwork({ vehicle }: { vehicle: GarageVehicle }) {
       <ImageBackground
         onError={() => setFailedCoverUrl(vehicle.cover_image_url)}
         source={{ uri: vehicle.cover_image_url }}
-        resizeMode="cover"
+        cachePolicy={remoteImageCachePolicy(vehicle.cover_image_url)}
+        recyclingKey={vehicle.cover_image_url}
+        allowDownscaling
+        contentFit="cover"
         style={styles.heroImage}
         imageStyle={styles.heroImageRadius as ImageStyle}>
         {content}
@@ -133,6 +140,7 @@ function VehicleCard({
   busy: boolean;
   onMakePrimary: (vehicle: GarageVehicle) => void;
 }) {
+  const { t } = useLanguage();
   const meta = vehicleMeta(vehicle);
   const modelName = [vehicle.brand, vehicle.model].filter(Boolean).join(' ');
 
@@ -144,22 +152,22 @@ function VehicleCard({
         maskChildren
         outsideFill={colors.background}
         style={styles.vehicleCard}>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityLabel={`Open ${modelName} details`}
           accessibilityRole="button"
           onPress={() => router.push({ pathname: '/vehicle-details', params: { id: vehicle.id } })}
-          style={({ pressed }) => pressed && styles.pressed}>
+          feedback="subtle">
           <VehicleArtwork vehicle={vehicle} />
           <View style={styles.identityFooter}>
             <View style={styles.identityCopy}>
-              <Text style={styles.vehicleType}>{vehicle.vehicle_type === 'motorcycle' ? 'MOTORCYCLE' : 'CAR'}</Text>
+              <Text style={styles.vehicleType}>{vehicle.vehicle_type === 'motorcycle' ? t("MOTORCYCLE") : t("CAR")}</Text>
               <Text numberOfLines={1} style={styles.metaText}>
-                {meta.length > 0 ? meta.join('  ·  ') : 'Add build details anytime'}
+                {meta.length > 0 ? meta.join('  ·  ') : t("Add build details anytime")}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} />
           </View>
-        </Pressable>
+        </NoxaMotionPressable>
         {!vehicle.is_primary ? (
           <NoxaButton
             accessibilityLabel={`Make ${modelName || 'vehicle'} primary`}
@@ -168,13 +176,13 @@ function VehicleCard({
             onPress={() => onMakePrimary(vehicle)}
             size="sm"
             style={styles.primaryAction}
-            title="Make primary"
+            title={t("Make primary")}
             variant="secondary"
           />
         ) : (
           <View style={styles.primaryLockedRow}>
             <Ionicons name="star" size={15} color={colors.primaryHover} />
-            <Text style={styles.primaryLockedText}>PRIMARY VEHICLE</Text>
+            <Text style={styles.primaryLockedText}>{t("PRIMARY VEHICLE")}</Text>
           </View>
         )}
       </NoxaSurface>
@@ -183,11 +191,12 @@ function VehicleCard({
 }
 
 function GarageState({ error, isLoading, onRetry }: { error: boolean; isLoading: boolean; onRetry: () => void }) {
+  const { t } = useLanguage();
   if (isLoading) {
     return (
       <NoxaSurface style={styles.collectionState}>
         <ActivityIndicator color={colors.primary} />
-        <Text style={styles.stateText}>Loading your garage…</Text>
+        <Text style={styles.stateText}>{t("Loading your garage…")}</Text>
       </NoxaSurface>
     );
   }
@@ -196,9 +205,9 @@ function GarageState({ error, isLoading, onRetry }: { error: boolean; isLoading:
     return (
       <NoxaSurface style={styles.collectionState}>
         <View style={styles.stateIcon}><Ionicons name="cloud-offline-outline" size={28} color={colors.primary} /></View>
-        <Text style={styles.stateTitle}>Garage unavailable</Text>
-        <Text style={styles.stateText}>Your vehicles could not be loaded.</Text>
-        <NoxaButton onPress={onRetry} size="md" title="TRY AGAIN" />
+        <Text style={styles.stateTitle}>{t("Garage unavailable")}</Text>
+        <Text style={styles.stateText}>{t("Your vehicles could not be loaded.")}</Text>
+        <NoxaButton onPress={onRetry} size="md" title={t("TRY AGAIN")} />
       </NoxaSurface>
     );
   }
@@ -206,56 +215,85 @@ function GarageState({ error, isLoading, onRetry }: { error: boolean; isLoading:
   return (
     <NoxaSurface style={styles.collectionState}>
       <View style={styles.stateIcon}><Ionicons name="car-sport-outline" size={30} color={colors.primary} /></View>
-      <Text style={styles.stateTitle}>Your garage is empty</Text>
-      <Text style={styles.stateText}>Add a car or motorcycle and start building your NOXA identity.</Text>
-      <NoxaButton onPress={() => router.push('/vehicle-picker')} size="md" title="ADD FIRST VEHICLE" />
+      <Text style={styles.stateTitle}>{t("Your garage is empty")}</Text>
+      <Text style={styles.stateText}>{t("Add a car or motorcycle and start building your NOXA identity.")}</Text>
+      <NoxaButton onPress={() => router.push('/vehicle-picker')} size="md" title={t("ADD FIRST VEHICLE")} />
     </NoxaSurface>
   );
 }
 
 export default function GarageScreen() {
+  const { t } = useLanguage();
   const { gutter } = useResponsive();
   const [vehicles, setVehicles] = useState<GarageVehicle[]>([]);
   const [isLoadingVehicles, setIsLoadingVehicles] = useState(true);
   const [hasVehicleError, setHasVehicleError] = useState(false);
   const [primaryBusyId, setPrimaryBusyId] = useState<string | null>(null);
   const hasLoadedVehiclesRef = useRef(false);
+  const focusedRef = useRef(false);
+  const loadedUserIdRef = useRef<string | null>(null);
+  const [readGate] = useState(createLatestReadGate);
 
   const loadVehicles = useCallback(async () => {
-    setIsLoadingVehicles(!hasLoadedVehiclesRef.current);
-    setHasVehicleError(false);
+    if (!focusedRef.current) return;
+    const request = readGate.start();
+    try {
+      setIsLoadingVehicles(!hasLoadedVehiclesRef.current);
+      setHasVehicleError(false);
 
-    const user = await getCurrentSessionUser();
+      const user = await getCurrentSessionUser();
+      if (!readGate.isCurrent(request)) return;
+      if (loadedUserIdRef.current !== (user?.id ?? null)) {
+        loadedUserIdRef.current = user?.id ?? null;
+        hasLoadedVehiclesRef.current = false;
+        setVehicles([]);
+        setIsLoadingVehicles(true);
+      }
 
-    if (!user) {
-      setVehicles([]);
-      setHasVehicleError(true);
-      hasLoadedVehiclesRef.current = true;
-      setIsLoadingVehicles(false);
-      return;
+      if (!user) {
+        setVehicles([]);
+        setHasVehicleError(true);
+        hasLoadedVehiclesRef.current = true;
+        setIsLoadingVehicles(false);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('vehicles')
+        .select(vehicleSelect)
+        .eq('owner_id', user.id)
+        .order('is_primary', { ascending: false })
+        .order('created_at', { ascending: false })
+        .abortSignal(request.signal);
+
+      if (!readGate.isCurrent(request)) return;
+
+      if (error) {
+        setHasVehicleError(true);
+      } else {
+        setVehicles(previous => retainEqualSnapshot(previous, (data ?? []) as GarageVehicle[], equalScalarRows));
+      }
+
+    } catch {
+      if (readGate.isCurrent(request)) setHasVehicleError(true);
+    } finally {
+      if (readGate.isCurrent(request)) {
+        hasLoadedVehiclesRef.current = true;
+        setIsLoadingVehicles(false);
+        readGate.finish(request);
+      }
     }
-
-    const { data, error } = await supabase
-      .from('vehicles')
-      .select(vehicleSelect)
-      .eq('owner_id', user.id)
-      .order('is_primary', { ascending: false })
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      setHasVehicleError(true);
-    } else {
-      setVehicles((data ?? []) as GarageVehicle[]);
-    }
-
-    hasLoadedVehiclesRef.current = true;
-    setIsLoadingVehicles(false);
-  }, []);
+  }, [readGate]);
 
   useFocusEffect(
     useCallback(() => {
+      focusedRef.current = true;
       void loadVehicles();
-    }, [loadVehicles]),
+      return () => {
+        focusedRef.current = false;
+        readGate.cancel();
+      };
+    }, [loadVehicles, readGate]),
   );
 
   const makePrimary = useCallback(async (vehicle: GarageVehicle) => {
@@ -283,24 +321,26 @@ export default function GarageScreen() {
         <NoxaRootHeader
           actions={
             <NoxaButton
-              accessibilityLabel="Add Vehicle"
+              accessibilityLabel={t("Add Vehicle")}
               leadingIcon={<Ionicons name="add" size={16} color={colors.text} />}
               onPress={() => router.push('/vehicle-picker')}
               size="sm"
-              title="ADD"
+              title={t("ADD")}
               variant="secondary"
             />
           }
           subtitle={
             isLoadingVehicles
-              ? 'Loading vehicles…'
-              : `${vehicles.length} ${vehicles.length === 1 ? 'vehicle' : 'vehicles'}`
+              ? t("Loading vehicles…")
+              : t("{count} vehicles", { count: String(vehicles.length) })
           }
-          title="GARAGE"
+          title={t("GARAGE")}
         />
 
         {isLoadingVehicles || hasVehicleError || vehicles.length === 0 ? (
-          <GarageState error={hasVehicleError} isLoading={isLoadingVehicles} onRetry={loadVehicles} />
+          <NoxaDetailReveal key={isLoadingVehicles ? "loading" : hasVehicleError ? "error" : "empty"}>
+            <GarageState error={hasVehicleError} isLoading={isLoadingVehicles} onRetry={loadVehicles} />
+          </NoxaDetailReveal>
         ) : (
           <View style={styles.vehicleList}>
             {vehicles.map((vehicle) => (
@@ -316,12 +356,12 @@ export default function GarageScreen() {
 
         {!isLoadingVehicles && !hasVehicleError && vehicles.length > 0 ? (
           <NoxaButton
-            accessibilityLabel="Add another vehicle"
+            accessibilityLabel={t("Add another vehicle")}
             fullWidth
             leadingIcon={<Ionicons name="add" size={16} color={colors.textMuted} />}
             onPress={() => router.push('/vehicle-picker')}
             size="md"
-            title="Add another vehicle"
+            title={t("Add another vehicle")}
             variant="secondary"
           />
         ) : null}
@@ -371,7 +411,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   addText: { color: colors.text, fontSize: 11, fontWeight: '900', letterSpacing: 0.8 },
-  pressed: { opacity: 0.82, transform: [{ translateY: 1 }, { scale: 0.988 }] },
   disabled: { opacity: 0.52 },
   vehicleList: { gap: spacing.md },
   vehicleCard: {

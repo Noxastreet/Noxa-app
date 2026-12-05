@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import ts from 'typescript';
 
 const source = fs.readFileSync('app/(tabs)/index.tsx', 'utf8');
 
@@ -75,4 +76,99 @@ requireText(
   'Private Home Map Broadcast channels must be explicitly removed on cleanup.',
 );
 
-console.log('Home / Map scaling contract: PASS (16 checks)');
+const runtime = fs.readFileSync('src/features/mapbox/MapboxLiveMap.tsx', 'utf8');
+const compat = fs.readFileSync('src/features/mapbox/MapboxLiveMapCompat.tsx', 'utf8');
+assert.match(compat, /MapboxLiveMapCompat = memo\(forwardRef</, 'Map must skip unrelated shell renders with unchanged props.');
+assert.match(source, /const handleHomeFollowChange = useCallback\(\(following: boolean\) => \{\s*setIsCameraAwayFromUser\(!following\);\s*\}, \[\]\)/, 'Home follow handler must retain its identity.');
+assert.match(source, /:\s*handleHomeFollowChange\s*\}/, 'Use stable home follow handler in native map props.');
+assert.match(runtime, /const driverMarkers = useMemo\(\(\) => \([\s\S]*?\), \[activeDrivers, driverLatitude, driverLongitude, mapFilter, onDriverPress, selectedDriverId, shouldClusterDrivers\]\)/, 'Driver marker elements must update for actual coordinates, data, selection, and interaction changes, not unrelated GPS metadata.');
+assert.match(runtime, /const eventMarkers = useMemo\(\(\) => \([\s\S]*?\), \[events, isRouteMode, mapFilter, onEventPress, selectedEventId\]\)/, 'Event markers must update for event, filter, selection and handler changes without rebuilding for GPS ticks.');
+assert.match(runtime, /\{driverMarkers\}[\s\S]*\{eventMarkers\}/, 'Native map must render the cached marker elements.');
+assert.match(runtime, /onUserLocationChange\(\{ latitude, longitude, timestamp, accuracy \}\)/, 'Map render optimization must preserve the complete native navigation sample.');
+// Execute the exact production snapshot helper, not a duplicate algorithm.
+const snapshotCode = ts.transpileModule(fs.readFileSync('src/features/mapbox/stableSnapshot.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const snapshotModule = { exports: {} };
+new Function('module', 'exports', snapshotCode)(snapshotModule, snapshotModule.exports);
+const { retainEqualSnapshot, equalScalarRows } = snapshotModule.exports;
+const original = [
+  { user_id: 'a', latitude: 40.1, longitude: 22.1, updated_at: 't1', broadcast_key: 'key1' },
+  { user_id: 'b', latitude: 40.2, longitude: 22.2, updated_at: 't1', broadcast_key: 'key2' },
+];
+const same = original.map(row => ({ ...row }));
+assert.equal(retainEqualSnapshot(original, same, equalScalarRows), original);
+for (const field of ['latitude', 'longitude', 'updated_at', 'broadcast_key']) {
+  const changed = same.map(row => ({ ...row }));
+  changed[0][field] = typeof changed[0][field] === 'number' ? 42 : 'changed';
+  assert.equal(retainEqualSnapshot(original, changed, equalScalarRows), changed, field + ' must invalidate the snapshot');
+}
+for (const changed of [same.slice(1), [...same].reverse(), []]) {
+  assert.equal(retainEqualSnapshot(original, changed, equalScalarRows), changed, 'Removal and ordering must never be ignored');
+}
+assert.equal(equalScalarRows({ id: 'a', avatar_url: null }, { id: 'a', avatar_url: 'changed' }), false);
+assert.equal(equalScalarRows({ id: 'a' }, { id: 'a', avatar_url: undefined }), false);
+assert.match(source, /retainEqualSnapshot\(eventsRef\.current, rows, equalScalarRows\)/);
+assert.match(source, /retainEqualSnapshot\(activeDriversRef\.current, mergedDrivers,[\s\S]*?equalScalarRows\(aPresence, bPresence\)[\s\S]*?equalScalarRows\(aProfile, bProfile\)/);
+assert.match(source, /setActiveDriversRequestState\(current => current === "ready" \? current : "loading"\)/);
+// Execute the actual URL-based cache policy, including signed and unknown sources.
+const imagePolicyCode = ts.transpileModule(fs.readFileSync('src/components/ui/remoteImageCachePolicy.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const imagePolicyModule = { exports: {} };
+new Function('module', 'exports', imagePolicyCode)(imagePolicyModule, imagePolicyModule.exports);
+const { remoteImageCachePolicy } = imagePolicyModule.exports;
+const publicImage = 'https://example.supabase.co/storage/v1/object/public/vehicle-images/photo.jpg';
+assert.equal(remoteImageCachePolicy(publicImage), 'memory');
+for (const uri of [
+  publicImage + '?token=secret',
+  publicImage + '#private',
+  publicImage.replace('/public/', '/sign/'),
+  publicImage.replace('/public/', '/authenticated/'),
+  publicImage.replace('example.supabase.co', 'example.supabase.co.evil.example'),
+  publicImage.replace('example.supabase.co', 'another.example'),
+  publicImage.replace('https:', 'http:'),
+  'file:///local/photo.jpg', 'invalid',
+]) assert.equal(remoteImageCachePolicy(uri), 'none', 'Do not add cache for non-public sources');
+for (const path of ['src/features/crews-events/CanonicalPrimitives.tsx', 'app/(tabs)/garage.tsx', 'app/(tabs)/profile.tsx']) {
+  const artwork = fs.readFileSync(path, 'utf8');
+  assert.match(artwork, /import \{[^}]*ImageBackground[^}]*\} from 'expo-image'/);
+  assert.match(artwork, /cachePolicy=\{remoteImageCachePolicy\([^}]+\)\}/);
+  assert.match(artwork, /recyclingKey=\{[^}]+\}/);
+  assert.match(artwork, /allowDownscaling/);
+  assert.doesNotMatch(artwork, /cachePolicy="(?:disk|memory-disk)"/, 'Do not introduce a persistent image cache on these screens.');
+}
+// Run the actual screen read guard with real AbortControllers.
+const readGateCode = ts.transpileModule(fs.readFileSync('src/lib/latestReadGate.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const readGateModule = { exports: {} };
+new Function('module', 'exports', readGateCode)(readGateModule, readGateModule.exports);
+const { createLatestReadGate } = readGateModule.exports;
+const gate = createLatestReadGate();
+const first = gate.start();
+assert.equal(gate.isCurrent(first), true);
+const second = gate.start();
+assert.equal(first.signal.aborted, true);
+assert.equal(gate.isCurrent(first), false);
+gate.finish(first);
+assert.equal(gate.isCurrent(second), true, 'An obsolete completion cannot clear a newer request');
+gate.cancel();
+assert.equal(second.signal.aborted, true);
+assert.equal(gate.isCurrent(second), false, 'Blur invalidates the response even if the transport ignores cancellation');
+const third = gate.start();
+gate.finish(third);
+assert.equal(gate.isCurrent(third), false);
+assert.equal(third.signal.aborted, false, 'Do not abort an already completed request');
+for (const [path, queries] of [['app/(tabs)/garage.tsx', 1], ['app/(tabs)/profile.tsx', 5]]) {
+  const screen = fs.readFileSync(path, 'utf8');
+  assert.match(screen, /useState\(createLatestReadGate\)/);
+  assert.match(screen, /if \(!focusedRef\.current\) return;\s*const request = readGate\.start\(\)/);
+  assert.equal((screen.match(/\.abortSignal\(request\.signal\)/g) ?? []).length, queries);
+  assert.ok((screen.match(/if \(!readGate\.isCurrent\(request\)\) return;/g) ?? []).length >= 2);
+  assert.match(screen, /focusedRef\.current = false;\s*readGate\.cancel\(\)/);
+  assert.match(screen, /loadedUserIdRef\.current !== \(user\?\.id \?\? null\)/);
+  assert.match(screen, /retainEqualSnapshot\(previous,/);
+  assert.match(screen, /finally \{\s*if \(readGate\.isCurrent\(request\)\)/);
+}
+console.log('Map, image rendering and cancelable account reads: PASS');

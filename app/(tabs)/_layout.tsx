@@ -1,6 +1,8 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Redirect, Tabs, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Easing, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { NoxaBottomTabBar } from '@/components/noxa-bottom-tab-bar';
 import { PushNotificationBridge } from '@/src/features/notifications/PushNotificationBridge';
@@ -10,7 +12,7 @@ import {
   hasCompletedVisibilitySetup,
   markVisibilitySetupComplete,
 } from '@/src/lib/visibilitySetup';
-import { colors } from '@/src/theme';
+import { animations, colors } from '@/src/theme';
 
 type TabDestination =
   | 'ready'
@@ -22,7 +24,9 @@ type TabDestination =
   | null;
 
 export default function TabLayout() {
+  const { t } = useLanguage();
   const [destination, setDestination] = useState<TabDestination>(null);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     let isMounted = true;
@@ -109,47 +113,52 @@ export default function TabLayout() {
       <PushNotificationBridge />
       <Tabs
         tabBar={(props) => <NoxaBottomTabBar {...props} />}
-        screenOptions={{
+        screenOptions={({ route }) => ({
           headerShown: false,
           tabBarShowLabel: false,
           tabBarHideOnKeyboard: true,
-          // Root tabs switch immediately. The animated tab indicator and
-          // contextual surfaces carry motion without fading the entire screen.
-          animation: 'none',
-        }}>
+          // Native map remains stationary; content tabs get a brief, interruptible
+          // opacity transition rather than sliding the entire native map.
+          animation: reduceMotion || route.name === 'index' ? 'none' : 'fade',
+          transitionSpec: {
+            animation: 'timing',
+            config: { duration: reduceMotion || route.name === 'index' ? 0 : animations.rootTab, easing: Easing.out(Easing.cubic) },
+          },
+          sceneStyle: { backgroundColor: colors.background },
+        })}>
         <Tabs.Screen
           name="index"
           options={{
-            title: 'Map',
-            tabBarAccessibilityLabel: 'Map',
+            title: t('Map'),
+            tabBarAccessibilityLabel: t('Map'),
           }}
         />
         <Tabs.Screen
           name="crews"
           options={{
-            title: 'Crew',
-            tabBarAccessibilityLabel: 'Crew',
+            title: t('Crew'),
+            tabBarAccessibilityLabel: t('Crew'),
           }}
         />
         <Tabs.Screen
           name="events"
           options={{
-            title: 'Events',
-            tabBarAccessibilityLabel: 'Events',
+            title: t('Events'),
+            tabBarAccessibilityLabel: t('Events'),
           }}
         />
         <Tabs.Screen
           name="garage"
           options={{
-            title: 'Garage',
-            tabBarAccessibilityLabel: 'Garage',
+            title: t('Garage'),
+            tabBarAccessibilityLabel: t('Garage'),
           }}
         />
         <Tabs.Screen
           name="profile"
           options={{
-            title: 'Profile',
-            tabBarAccessibilityLabel: 'Profile',
+            title: t('Profile'),
+            tabBarAccessibilityLabel: t('Profile'),
           }}
         />
       </Tabs>

@@ -1,3 +1,6 @@
+import { useLanguage } from '@/src/i18n/language';
+import { useReducedMotion } from 'react-native-reanimated';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -11,7 +14,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -96,16 +98,6 @@ const initialForm: EventForm = {
   latitude: null,
   longitude: null,
 };
-const dateFormatter = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
-const timeFormatter = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
 
 function isValidDate(value: Date | null) {
   return value instanceof Date && !Number.isNaN(value.getTime());
@@ -172,6 +164,18 @@ function prefillFromEvent(event: EventRow): EventForm {
 }
 
 export default function EventEditorScreen() {
+  const { t, locale } = useLanguage();
+  const dateFormatter = new Intl.DateTimeFormat(locale, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const timeFormatter = new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const reduceMotion = useReducedMotion();
   const navigation = useNavigation();
   const savingRef = useRef(false);
   const allowNavigationRef = useRef(false);
@@ -364,14 +368,11 @@ export default function EventEditorScreen() {
         longitude: point.longitude,
       }));
     } catch {
-      Alert.alert(
-        "Location unavailable",
-        "Allow foreground location access or choose the exact event point on the map.",
-      );
+      Alert.alert(t("Location unavailable"), t("Allow foreground location access or choose the exact event point on the map."));
     } finally {
       setIsLocating(false);
     }
-  }, [getCurrentPoint, isLocating, resolveLocationName]);
+  }, [getCurrentPoint, isLocating, resolveLocationName, t]);
 
   const openMapSelector = useCallback(async () => {
     const existing =
@@ -403,14 +404,11 @@ export default function EventEditorScreen() {
       const point = await getCurrentPoint();
       setDraftLocation(point);
     } catch {
-      Alert.alert(
-        "Location unavailable",
-        "Foreground location permission is needed to use your current position.",
-      );
+      Alert.alert(t("Location unavailable"), t("Foreground location permission is needed to use your current position."));
     } finally {
       setIsLocating(false);
     }
-  }, [getCurrentPoint, isLocating]);
+  }, [getCurrentPoint, isLocating, t]);
 
   const confirmDraftLocation = useCallback(async (coordinate: LatLng) => {
     setIsLocating(true);
@@ -558,20 +556,19 @@ export default function EventEditorScreen() {
         style={styles.flex}
       >
         <View style={styles.editorHeader}>
-          <Pressable
-            accessibilityLabel="Go back"
+          <NoxaMotionPressable
+            accessibilityLabel={t("Go back")}
             accessibilityRole="button"
             disabled={saving}
             onPress={() => router.back()}
-            style={({ pressed }) => [
+            style={[
               styles.backButton,
               saving && styles.disabled,
-              pressed && !saving && styles.pressed,
             ]}
           >
             <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </Pressable>
-          <Text style={styles.headerTitle}>{title}</Text>
+          </NoxaMotionPressable>
+          <Text style={styles.headerTitle}>{t(title)}</Text>
           <View style={styles.headerSpacer} />
         </View>
         <ScrollView
@@ -584,14 +581,14 @@ export default function EventEditorScreen() {
             <View style={styles.previewTopline}>
               <View style={styles.previewBadge}>
                 <Ionicons name="flag" size={14} color={colors.primaryHover} />
-                <Text style={styles.previewBadgeText}>{form.category.toUpperCase()}</Text>
+                <Text style={styles.previewBadgeText}>{t(eventCategories.find(category => category.value === form.category)?.label ?? form.category.toUpperCase())}</Text>
               </View>
               <Text style={styles.previewStatus}>
-                {form.isPublic ? "PUBLIC" : "PRIVATE"}
+                {form.isPublic ? t("PUBLIC") : t("PRIVATE")}
               </Text>
             </View>
             <Text numberOfLines={2} style={styles.previewTitle}>
-              {form.title.trim() || "YOUR NEXT NOXA EVENT"}
+              {form.title.trim() || t("YOUR NEXT NOXA EVENT")}
             </Text>
             <View style={styles.previewMeta}>
               <View style={styles.previewMetaItem}>
@@ -622,7 +619,7 @@ export default function EventEditorScreen() {
                 color={colors.primaryHover}
               />
               <Text numberOfLines={1} style={styles.previewLocationText}>
-                {form.locationName || "Choose an exact location"}
+                {form.locationName || t("Choose an exact location")}
               </Text>
             </View>
           </View>
@@ -630,33 +627,33 @@ export default function EventEditorScreen() {
           {loading ? (
             <View style={styles.stateCard}>
               <ActivityIndicator color={colors.primary} />
-              <Text style={styles.stateText}>Loading event…</Text>
+              <Text style={styles.stateText}>{t("Loading event…")}</Text>
             </View>
           ) : null}
           {error ? (
             <View style={styles.errorCard}>
-              <Text style={styles.errorText}>{error}</Text>
+              <Text style={styles.errorText}>{t(error)}</Text>
             </View>
           ) : null}
 
           <View style={[styles.sectionCard, styles.detailsCard]}>
             <View style={styles.sectionHeading}>
-              <Text style={styles.eyebrow}>01 / DETAILS</Text>
-              <Text style={styles.sectionTitle}>Make it unmistakable</Text>
+              <Text style={styles.eyebrow}>{t("01 / DETAILS")}</Text>
+              <Text style={styles.sectionTitle}>{t("Make it unmistakable")}</Text>
             </View>
             <NoxaInput
               compact
-              label="Title"
+              label={t("Title")}
               value={form.title}
               onChangeText={(value) => updateField("title", value)}
-              placeholder="Night Drive Thessaloniki"
+              placeholder={t("Night Drive Thessaloniki")}
               maxLength={100}
             />
             <NoxaInput
-              label="About"
+              label={t("About")}
               value={form.description}
               onChangeText={(value) => updateField("description", value)}
-              placeholder="Route, meeting point and what drivers should know…"
+              placeholder={t("Route, meeting point and what drivers should know…")}
               multiline
               maxLength={2000}
               style={styles.textArea}
@@ -665,22 +662,21 @@ export default function EventEditorScreen() {
               {form.description.length} / 2000
             </Text>
             <View style={styles.fieldHeader}>
-              <Text style={styles.fieldLabel}>TYPE</Text>
-              <Text style={styles.fieldHint}>CHOOSE ONE</Text>
+              <Text style={styles.fieldLabel}>{t("TYPE")}</Text>
+              <Text style={styles.fieldHint}>{t("CHOOSE ONE")}</Text>
             </View>
             <View style={styles.categoryGrid}>
               {eventCategories.map((category) => {
                 const active = form.category === category.value;
                 return (
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityRole="radio"
                     accessibilityState={{ checked: active }}
                     key={category.value}
                     onPress={() => updateField("category", category.value)}
-                    style={({ pressed }) => [
+                    style={[
                       styles.categoryOption,
                       active && styles.categoryOptionActive,
-                      pressed && styles.pressed,
                     ]}
                   >
                     <Ionicons
@@ -689,15 +685,15 @@ export default function EventEditorScreen() {
                       color={active ? colors.primaryHover : colors.textMuted}
                     />
                     <Text style={[styles.categoryText, active && styles.categoryTextActive]}>
-                      {category.label}
+                      {t(category.label)}
                     </Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 );
               })}
             </View>
             <NoxaInput
               compact
-              label="Capacity · Optional"
+              label={t("Capacity · Optional")}
               value={form.capacity}
               onChangeText={(value) => updateField("capacity", value.replace(/[^0-9]/g, ""))}
               placeholder="60"
@@ -708,8 +704,8 @@ export default function EventEditorScreen() {
 
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeading}>
-              <Text style={styles.eyebrow}>02 / LOCATION</Text>
-              <Text style={styles.sectionTitle}>Pin the meeting point</Text>
+              <Text style={styles.eyebrow}>{t("02 / LOCATION")}</Text>
+              <Text style={styles.sectionTitle}>{t("Pin the meeting point")}</Text>
             </View>
             <View style={styles.readOnlyLocation}>
               <View style={styles.locationIcon}>
@@ -720,32 +716,30 @@ export default function EventEditorScreen() {
                 />
               </View>
               <View style={styles.locationCopy}>
-                <Text style={styles.pickerLabel}>LOCATION</Text>
+                <Text style={styles.pickerLabel}>{t("LOCATION")}</Text>
                 <Text numberOfLines={2} style={styles.locationValue}>
-                  {form.locationName || "No exact location selected"}
+                  {form.locationName || t("No exact location selected")}
                 </Text>
               </View>
             </View>
             <View style={styles.locationButtons}>
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 onPress={openMapSelector}
-                style={({ pressed }) => [
+                style={[
                   styles.locationAction,
                   styles.locationActionPrimary,
-                  pressed && styles.pressed,
                 ]}
               >
                 <Ionicons name="map-outline" size={17} color={colors.text} />
-                <Text style={styles.locationActionText}>CHOOSE ON MAP</Text>
-              </Pressable>
-              <Pressable
+                <Text style={styles.locationActionText}>{t("CHOOSE ON MAP")}</Text>
+              </NoxaMotionPressable>
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 onPress={useCurrentLocation}
                 disabled={isLocating}
-                style={({ pressed }) => [
+                style={[
                   styles.locationAction,
-                  pressed && styles.pressed,
                   isLocating && styles.disabled,
                 ]}
               >
@@ -755,9 +749,9 @@ export default function EventEditorScreen() {
                   color={colors.text}
                 />
                 <Text style={styles.locationActionText}>
-                  {isLocating ? "LOCATING…" : "USE CURRENT"}
+                  {isLocating ? t("LOCATING…") : t("USE CURRENT")}
                 </Text>
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
             {coordinatesAttached ? (
               <View style={styles.verifiedRow}>
@@ -766,56 +760,55 @@ export default function EventEditorScreen() {
                   size={16}
                   color={colors.success}
                 />
-                <Text style={styles.verified}>Exact coordinates attached</Text>
+                <Text style={styles.verified}>{t("Exact coordinates attached")}</Text>
               </View>
             ) : null}
           </View>
 
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeading}>
-              <Text style={styles.eyebrow}>03 / SCHEDULE</Text>
-              <Text style={styles.sectionTitle}>Set the timeline</Text>
+              <Text style={styles.eyebrow}>{t("03 / SCHEDULE")}</Text>
+              <Text style={styles.sectionTitle}>{t("Set the timeline")}</Text>
             </View>
-            <Text style={styles.scheduleLabel}>STARTS</Text>
+            <Text style={styles.scheduleLabel}>{t("STARTS")}</Text>
             <View style={styles.row}>
               <PickerRow
-                label="Start Date"
+                label={t("Start Date")}
                 value={dateFormatter.format(form.startAt)}
                 onPress={() => openPicker("startDate")}
               />
               <PickerRow
-                label="Start Time"
+                label={t("Start Time")}
                 value={timeFormatter.format(form.startAt)}
                 onPress={() => openPicker("startTime")}
               />
             </View>
             <View style={styles.scheduleDivider} />
             <View style={styles.optionalRow}>
-              <Text style={styles.scheduleLabel}>ENDS</Text>
-              <Text style={styles.optionalText}>OPTIONAL</Text>
+              <Text style={styles.scheduleLabel}>{t("ENDS")}</Text>
+              <Text style={styles.optionalText}>{t("OPTIONAL")}</Text>
             </View>
             <View style={styles.row}>
               <PickerRow
-                label="End Date"
+                label={t("End Date")}
                 value={
-                  form.endAt ? dateFormatter.format(form.endAt) : "Optional"
+                  form.endAt ? dateFormatter.format(form.endAt) : t("Optional")
                 }
                 onPress={() => openPicker("endDate")}
               />
               <PickerRow
-                label="End Time"
+                label={t("End Time")}
                 value={
-                  form.endAt ? timeFormatter.format(form.endAt) : "Optional"
+                  form.endAt ? timeFormatter.format(form.endAt) : t("Optional")
                 }
                 onPress={() => openPicker("endTime")}
               />
             </View>
             {form.endAt ? (
-              <Pressable accessibilityRole="button"
+              <NoxaMotionPressable accessibilityRole="button"
                 onPress={() => updateField("endAt", null)}
-                style={({ pressed }) => [
+                style={[
                   styles.clearEnd,
-                  pressed && styles.pressed,
                 ]}
               >
                 <Ionicons
@@ -823,21 +816,21 @@ export default function EventEditorScreen() {
                   size={16}
                   color={colors.textMuted}
                 />
-                <Text style={styles.clearEndText}>CLEAR END TIME</Text>
-              </Pressable>
+                <Text style={styles.clearEndText}>{t("CLEAR END TIME")}</Text>
+              </NoxaMotionPressable>
             ) : null}
           </View>
 
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeading}>
-              <Text style={styles.eyebrow}>04 / HOST</Text>
-              <Text style={styles.sectionTitle}>Choose the organizer</Text>
+              <Text style={styles.eyebrow}>{t("04 / HOST")}</Text>
+              <Text style={styles.sectionTitle}>{t("Choose the organizer")}</Text>
             </View>
             <View style={styles.hostOptions}>
               <HostOption
                 active={!form.crewId}
                 icon="person-outline"
-                label="My profile"
+                label={t("My profile")}
                 onPress={() => updateField("crewId", null)}
               />
               {managedCrews.map((crew) => (
@@ -850,30 +843,30 @@ export default function EventEditorScreen() {
                 />
               ))}
             </View>
-            {crewLoadError ? <Text style={styles.hostError}>{crewLoadError}</Text> : null}
+            {crewLoadError ? <Text style={styles.hostError}>{t(crewLoadError)}</Text> : null}
             {!crewLoadError && managedCrews.length === 0 ? (
-              <Text style={styles.hostHelper}>Create or manage a crew to host events under its name.</Text>
+              <Text style={styles.hostHelper}>{t("Create or manage a crew to host events under its name.")}</Text>
             ) : null}
           </View>
 
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeading}>
-              <Text style={styles.eyebrow}>05 / VISIBILITY</Text>
-              <Text style={styles.sectionTitle}>Choose the audience</Text>
+              <Text style={styles.eyebrow}>{t("05 / VISIBILITY")}</Text>
+              <Text style={styles.sectionTitle}>{t("Choose the audience")}</Text>
             </View>
             <View style={styles.visibilityOptions}>
               <VisibilityOption
                 active={form.isPublic}
-                description="Visible to every NOXA driver"
+                description={t("Visible to every NOXA driver")}
                 icon="earth-outline"
-                label="Public"
+                label={t("Public event audience")}
                 onPress={() => updateField("isPublic", true)}
               />
               <VisibilityOption
                 active={!form.isPublic}
-                description={form.crewId ? "Visible to crew members" : "Visible only to you for now"}
+                description={form.crewId ? t("Visible to crew members") : t("Visible only to you for now")}
                 icon="lock-closed-outline"
-                label="Private"
+                label={t("Private")}
                 onPress={() => updateField("isPublic", false)}
               />
             </View>
@@ -881,7 +874,7 @@ export default function EventEditorScreen() {
         </ScrollView>
         <View style={styles.fixedFooter}>
           <NoxaButton
-            title={isEditing ? "SAVE CHANGES" : "PUBLISH EVENT"}
+            title={isEditing ? t("SAVE CHANGES") : t("PUBLISH EVENT")}
             fullWidth
             loading={saving}
             disabled={loading || saving || Boolean(isEditing && error)}
@@ -889,7 +882,7 @@ export default function EventEditorScreen() {
           />
         </View>
         <Modal
-          animationType="slide"
+          animationType={reduceMotion ? "none" : "slide"}
           visible={mapModalVisible}
           onRequestClose={() => setMapModalVisible(false)}
         >
@@ -916,7 +909,7 @@ export default function EventEditorScreen() {
           />
         ) : (
           <Modal
-            animationType="fade"
+            animationType={reduceMotion ? "none" : "fade"}
             transparent
             visible={pickerTarget !== null}
             onRequestClose={() => setPickerTarget(null)}
@@ -924,21 +917,22 @@ export default function EventEditorScreen() {
             <View style={styles.modalBackdrop}>
               <View style={styles.pickerSheet}>
                 <View style={styles.pickerHeader}>
-                  <Pressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerTarget(null)}>
-                    <Text style={styles.pickerAction}>Cancel</Text>
-                  </Pressable>
+                  <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerTarget(null)}>
+                    <Text style={styles.pickerAction}>{t("Cancel")}</Text>
+                  </NoxaMotionPressable>
                   <Text style={styles.pickerTitle}>
                     {pickerTarget?.includes("Date")
-                      ? "Select date"
-                      : "Select time"}
+                      ? t("Select date")
+                      : t("Select time")}
                   </Text>
-                  <Pressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}>
-                    <Text style={styles.pickerDone}>Done</Text>
-                  </Pressable>
+                  <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}>
+                    <Text style={styles.pickerDone}>{t("Done")}</Text>
+                  </NoxaMotionPressable>
                 </View>
                 <DateTimePicker
                   value={draftDate}
                   mode={pickerTarget?.includes("Date") ? "date" : "time"}
+                  locale={locale}
                   display="spinner"
                   onChange={(_: unknown, selected?: Date) => {
                     if (selected) setDraftDate(selected);
@@ -965,13 +959,13 @@ function PickerRow({
   onPress: () => void;
 }) {
   return (
-    <Pressable accessibilityRole="button"
+    <NoxaMotionPressable accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.pickerRow, pressed && styles.pressed]}
+      style={[styles.pickerRow]}
     >
       <Text style={styles.pickerLabel}>{label}</Text>
       <Text style={styles.pickerValue}>{value}</Text>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -987,14 +981,13 @@ function HostOption({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="radio"
       accessibilityState={{ checked: active }}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.hostOption,
         active && styles.hostOptionActive,
-        pressed && styles.pressed,
       ]}>
       <View style={[styles.hostOptionIcon, active && styles.hostOptionIconActive]}>
         <Ionicons name={icon} size={18} color={active ? colors.primaryHover : colors.textMuted} />
@@ -1007,7 +1000,7 @@ function HostOption({
         size={18}
         color={active ? colors.primaryHover : colors.textQuiet}
       />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -1025,14 +1018,13 @@ function VisibilityOption({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="radio"
       accessibilityState={{ checked: active }}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.visibilityOption,
         active && styles.visibilityOptionActive,
-        pressed && styles.pressed,
       ]}
     >
       <View style={[styles.visibilityIcon, active && styles.visibilityIconActive]}>
@@ -1047,7 +1039,7 @@ function VisibilityOption({
       <View style={[styles.radio, active && styles.radioActive]}>
         {active ? <View style={styles.radioDot} /> : null}
       </View>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 

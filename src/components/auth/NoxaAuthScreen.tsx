@@ -1,7 +1,9 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg';
 
@@ -14,17 +16,20 @@ const AUTH_HERO_SOURCE = { uri: AUTH_HERO_IMAGE };
 
 type NoxaAuthScreenProps = {
   children: ReactNode;
+  compact?: boolean;
   footer?: ReactNode;
   onBack: () => void;
   subtitle: string;
   title: string;
 };
 
-export function NoxaAuthScreen({ children, footer, onBack, subtitle, title }: NoxaAuthScreenProps) {
+export function NoxaAuthScreen({ children, compact = false, footer, onBack, subtitle, title }: NoxaAuthScreenProps) {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.screen}>
+      {!compact && <>
       <Image
         cachePolicy="memory-disk"
         contentFit="cover"
@@ -42,16 +47,17 @@ export function NoxaAuthScreen({ children, footer, onBack, subtitle, title }: No
         </Defs>
         <Rect fill="url(#authHeroFade)" height="100%" width="100%" />
       </Svg>
+      </>}
 
       <View style={[styles.header, { paddingTop: Math.max(insets.top, spacing.md) + spacing.sm }]}>
-        <Pressable
-          accessibilityLabel="Go back"
+        <NoxaMotionPressable
+          accessibilityLabel={t("Go back")}
           accessibilityRole="button"
           hitSlop={8}
           onPress={onBack}
-          style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}>
+          style={styles.backButton}>
           <Ionicons color={colors.primaryHover} name="chevron-back" size={22} />
-        </Pressable>
+        </NoxaMotionPressable>
         <NoxaCompactLogo size="sm" />
       </View>
 
@@ -67,11 +73,11 @@ export function NoxaAuthScreen({ children, footer, onBack, subtitle, title }: No
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          <View style={styles.heroSpace} />
+          {!compact && <View style={styles.heroSpace} />}
 
           <View style={styles.body}>
             <View style={styles.titleBlock}>
-              <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={styles.title}>{title}</Text>
+              <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[styles.title, compact && styles.compactTitle]}>{title}</Text>
               <Text style={styles.subtitle}>{subtitle}</Text>
             </View>
             {children}
@@ -127,9 +133,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: -8,
   },
-  backButtonPressed: {
-    opacity: 0.6,
-  },
   heroSpace: {
     height: 82,
   },
@@ -148,6 +151,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
     lineHeight: 50,
   },
+  compactTitle: { fontSize: 34, lineHeight: 39, letterSpacing: -0.8 },
   subtitle: {
     color: colors.textMuted,
     fontFamily: typography.fontFamily.body,

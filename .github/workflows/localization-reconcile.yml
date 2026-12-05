@@ -1,0 +1,313 @@
+name: NOXA localization reconciliation and coverage audit
+on:
+  push:
+    branches:
+      - integration/noxa-localization-premium-20261205
+    paths:
+      - .github/workflows/localization-reconcile.yml
+permissions:
+  contents: write
+concurrency:
+  group: noxa-localization-reconcile
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      # Pass 4: localized regression assertions, native map fallbacks and full quality gate.
+      - name: Reconcile known UI strings and audit untranslated copy
+        run: node scripts/reconcile-localization-ui.mjs
+      - name: Regression check for reported event editor omissions
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const source=fs.readFileSync('app/event-editor.tsx','utf8');
+          for(const key of ['01 / DETAILS','02 / LOCATION','03 / SCHEDULE','04 / HOST','05 / VISIBILITY','Choose the audience','Visible to every NOXA driver']) {
+            assert.ok(source.includes('t('+JSON.stringify(key)+')'),'Untranslated event editor label: '+key);
+          }
+          JS
+      - name: Preserve intermediate reconciliation only on integration branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/integration/noxa-localization-premium-20261205
+          git config user.name "NOXA integration"
+          git config user.email "noxa-integration@users.noreply.github.com"
+          git add app src docs/design/localization-visible-copy-audit.json
+          git diff --cached --check
+          if ! git diff --cached --quiet; then
+            git commit -m "Reconcile visible UI localization and inventory remaining untranslated copy"
+            git push origin HEAD:refs/heads/integration/noxa-localization-premium-20261205
+          fi
+          echo "RECONCILED_SHA=$(git rev-parse HEAD)"
+      - name: Type-check integration
+        run: npx tsc --noEmit
+      - name: Localization catalog
+        if: ${{ !cancelled() }}
+        run: node scripts/verify-localization.mjs
+      - name: Language menu and launch contract
+        if: ${{ !cancelled() }}
+        run: node scripts/verify-language-launch.mjs
+
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+
+      - name: Expo doctor
+        if: ${{ !cancelled() }}
+        run: npx expo-doctor
+
+      - name: Auth flow contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:auth-flow
+
+      - name: Delete Account storage-order contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-delete-account-flow.mjs
+
+      - name: Supabase migration history contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:supabase-migrations
+
+      - name: Interaction wiring audit
+        if: ${{ !cancelled() }}
+        run: npm run verify:interactions
+
+      - name: NOXA UI foundation contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:ui-foundation
+
+      - name: NOXA accessibility and interrupted-control smoke
+        if: ${{ !cancelled() }}
+        run: node ./scripts/test-ui-accessibility-interruption.mjs
+
+      - name: NOXA surface accessibility contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-surface-accessibility.mjs
+
+      - name: NOXA social root response ownership smoke
+        if: ${{ !cancelled() }}
+        run: node ./scripts/test-root-social-load-ownership.mjs
+
+      - name: NOXA vehicle image recovery smoke
+        if: ${{ !cancelled() }}
+        run: node ./scripts/test-vehicle-image-recovery.mjs
+
+      - name: NOXA root-screen visual system contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:ui-root-screens
+
+      - name: NOXA motion foundation contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:motion-foundation
+
+      - name: NOXA detail navigation motion contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:motion-detail-navigation
+
+      - name: NOXA premium action-sheet motion contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:motion-action-sheet
+
+      - name: Chat latest-window contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-chat-window.mjs
+
+      - name: Live Drive initial-presence contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-live-drive-presence.mjs
+
+      - name: Live Drive offline-stop smoke
+        if: ${{ !cancelled() }}
+        run: node ./scripts/test-live-drive-offline-stop.mjs
+
+      - name: Map location revocation contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-map-location-revocation.mjs
+
+      - name: Home / Map progressive disclosure contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:home-map-disclosure
+
+      - name: Navigation focus and live route progress contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:navigation-focus
+
+      - name: Route motion continuity contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:route-motion-continuity
+
+      - name: Map driver contextual card contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:map-driver-card
+
+      - name: Map selected driver marker contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:map-selected-driver
+
+      - name: Map camera ownership contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:map-camera-ownership
+
+      - name: Map object focus sequencing contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:map-object-focus
+
+      - name: Home / Map F12 performance contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:home-map-performance
+
+      - name: Private live driver Broadcast contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-live-driver-broadcast.mjs
+
+      - name: Apple App Review privacy contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:apple-review-privacy
+
+      - name: App data-loading performance contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-app-data-loading.mjs
+
+      - name: Notifications reliability contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-notifications-reliability.mjs
+
+      - name: Release privacy, event reminder and taxonomy contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:release-privacy-events
+
+      - name: Final release-blocker regression contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:release-blockers
+
+      - name: Post flow reliability contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-post-flow-reliability.mjs
+
+      - name: Editor save navigation contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-editor-save-navigation.mjs
+
+      - name: Social list stale-response contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-social-list-race.mjs
+
+      - name: Quick Connect static contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:quick-connect
+
+      - name: Quick Connect motion continuity contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:quick-connect-motion
+
+      - name: Quick Connect database smoke
+        if: ${{ !cancelled() }}
+        run: npm run test:quick-connect
+
+      - name: Owned media cleanup contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-media-cleanup.mjs
+
+      - name: Crew lifecycle UX contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-crew-lifecycle-ux.mjs
+
+      - name: Group Drive invitation push contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-group-drive-invitation-push.mjs
+
+      - name: Group Drive account isolation smoke
+        if: ${{ !cancelled() }}
+        run: node ./scripts/test-group-drive-account-isolation.mjs
+
+      - name: Group Drive Phase 1 static contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:group-drive-phase-1
+
+      - name: Group Drive Phase 1 local database smoke
+        if: ${{ !cancelled() }}
+        run: npm run test:group-drive-phase-1
+
+      - name: Drive Together map-first static contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:drive-together-quickflow
+
+      - name: Event / Drive Together bridge contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:event-drive-together
+
+      - name: iOS Drive Together Live Activity contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:ios-live-activity
+
+      - name: Drive Together local database smoke
+        if: ${{ !cancelled() }}
+        run: npm run test:drive-together-quickflow
+
+      - name: Group Drive Phase 2 contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:group-drive-phase-2
+
+      - name: Group Drive end-to-end UX contract
+        if: ${{ !cancelled() }}
+        run: node ./scripts/verify-group-drive-end-to-end-ux.mjs
+
+      - name: Group Drive Phase 3A static contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:group-drive-phase-3a
+
+      - name: Group Drive Phase 3A simulation smoke
+        if: ${{ !cancelled() }}
+        run: npm run test:group-drive-phase-3a
+
+      - name: Group Drive Phase 3B static contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:group-drive-phase-3b
+
+      - name: Group Drive Phase 3B deterministic native smoke
+        if: ${{ !cancelled() }}
+        run: npm run test:group-drive-phase-3b
+
+      - name: Group Drive Phase 4A static contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:group-drive-phase-4a
+
+      - name: Group Drive Phase 4A route progress smoke
+        if: ${{ !cancelled() }}
+        run: npm run test:group-drive-phase-4a
+
+      - name: Group Drive Phase 4B static contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:group-drive-phase-4b
+
+      - name: Group Drive Phase 4B participant presentation smoke
+        if: ${{ !cancelled() }}
+        run: npm run test:group-drive-phase-4b
+
+      - name: Group Drive Phase 4C static contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:group-drive-phase-4c
+
+      - name: Group Drive Phase 4C composition smoke
+        if: ${{ !cancelled() }}
+        run: npm run test:group-drive-phase-4c
+
+      - name: Group Drive Phase 5 completion contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:group-drive-phase-5
+
+      - name: MVP completion and privacy contract
+        if: ${{ !cancelled() }}
+        run: npm run verify:mvp-completion

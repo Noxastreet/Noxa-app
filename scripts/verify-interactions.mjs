@@ -7,6 +7,8 @@ const scanRoots = ['app', 'src', 'components'];
 const nativeInteractive = new Set([
   'Button',
   'Pressable',
+  'NoxaMotionPressable',
+  'AnimatedPressable',
   'TouchableHighlight',
   'TouchableOpacity',
   'TouchableWithoutFeedback',

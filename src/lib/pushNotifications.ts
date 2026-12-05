@@ -47,7 +47,7 @@ function isNativeAppRuntime() {
   );
 }
 
-async function ensureAndroidNotificationChannel() {
+export async function ensureAndroidNotificationChannel() {
   if (Platform.OS !== 'android') return;
 
   await Notifications.setNotificationChannelAsync(NOXA_NOTIFICATION_CHANNEL, {

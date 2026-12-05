@@ -77,7 +77,7 @@ export default function App() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#080A0F' }}>
+    <View style={{ flex: 1, backgroundColor: isSplashComplete ? '#080A0F' : '#0A0A0A' }}>
       {isSplashComplete ? (
         <ExpoRoot context={routerContext} />
       ) : (

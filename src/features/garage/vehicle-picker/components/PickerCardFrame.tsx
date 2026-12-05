@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 
 import { colors, radius, spacing } from '@/src/theme';
 
@@ -32,45 +28,25 @@ export function PickerCardFrame({
   onPress,
   selected = false,
 }: PickerCardFrameProps) {
-  const scale = useSharedValue(1);
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  const pressIn = () => {
-    scale.value = withTiming(0.985, { duration: pickerMotion.pressInMs });
-  };
-
-  const pressOut = () => {
-    scale.value = withSpring(1, {
-      damping: pickerMotion.pressOutDamping,
-      stiffness: pickerMotion.pressOutStiffness,
-    });
-  };
-
   return (
     <Animated.View
       entering={pickerMotion.cardEnter}
-      layout={pickerMotion.layout}
-      style={animatedStyle}>
-      <Pressable
+      layout={pickerMotion.layout}>
+      <NoxaMotionPressable
         accessibilityLabel={accessibilityLabel}
         accessibilityRole="button"
         accessibilityState={{ selected }}
         nativeID={motionKey}
         onPress={onPress}
-        onPressIn={pressIn}
-        onPressOut={pressOut}
-        style={({ pressed }) => [
+        style={[
           styles.card,
           compact ? styles.compact : styles.regular,
           selected && styles.selected,
-          pressed && styles.pressed,
         ]}>
         <View pointerEvents="none" style={styles.content}>
           {children}
         </View>
-      </Pressable>
+      </NoxaMotionPressable>
     </Animated.View>
   );
 }

@@ -1,6 +1,8 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing, typography } from '@/src/theme';
 
@@ -15,6 +17,7 @@ type CityFieldProps = {
 };
 
 export function CityField({ countryCode, disabled = false, label = 'City · optional', onChange, value }: CityFieldProps) {
+  const { t } = useLanguage();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const hasCountry = Boolean(countryCode);
   const trimmedValue = value.trim();
@@ -23,15 +26,14 @@ export function CityField({ countryCode, disabled = false, label = 'City · opti
   return (
     <View style={styles.wrap}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <Pressable
+      <NoxaMotionPressable
         accessibilityHint={hasCountry ? undefined : 'Choose a country first'}
         accessibilityLabel={trimmedValue ? `City, ${trimmedValue}` : 'Choose your city'}
         accessibilityRole="button"
         disabled={!isInteractive}
         onPress={() => setIsPickerOpen(true)}
-        style={({ pressed }) => [
+        style={[
           styles.shell,
-          pressed && isInteractive && styles.shellPressed,
           !isInteractive && styles.shellDisabled,
         ]}>
         <Ionicons color={colors.textQuiet} name="location-outline" size={20} style={styles.placeholderIcon} />
@@ -39,19 +41,19 @@ export function CityField({ countryCode, disabled = false, label = 'City · opti
           {trimmedValue || (hasCountry ? 'Add your city' : 'Choose a country first')}
         </Text>
         {trimmedValue ? (
-          <Pressable
-            accessibilityLabel="Clear city"
+          <NoxaMotionPressable
+            accessibilityLabel={t("Clear city")}
             accessibilityRole="button"
             disabled={!isInteractive}
             hitSlop={8}
             onPress={() => onChange('')}
             style={styles.clearButton}>
             <Ionicons color={colors.textQuiet} name="close-circle" size={18} />
-          </Pressable>
+          </NoxaMotionPressable>
         ) : isInteractive ? (
           <Ionicons color={colors.textQuiet} name="chevron-forward" size={16} />
         ) : null}
-      </Pressable>
+      </NoxaMotionPressable>
 
       {countryCode ? (
         <CityPicker

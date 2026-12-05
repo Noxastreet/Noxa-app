@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -16,6 +17,7 @@ type LegalDocumentScreenProps = {
 };
 
 export function LegalDocumentScreen({ document }: LegalDocumentScreenProps) {
+  const { t } = useLanguage();
   const contact = async () => {
     const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`NOXA ${document.title}`)}`;
     try {
@@ -31,7 +33,7 @@ export function LegalDocumentScreen({ document }: LegalDocumentScreenProps) {
         <NoxaHeader
           left={
             <Pressable
-              accessibilityLabel="Go back"
+              accessibilityLabel={t("Go back")}
               accessibilityRole="button"
               onPress={() => router.back()}
               style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
@@ -51,7 +53,7 @@ export function LegalDocumentScreen({ document }: LegalDocumentScreenProps) {
             <Text style={styles.summary}>{document.summary}</Text>
             <View style={styles.datePill}>
               <Ionicons name="calendar-outline" size={14} color={colors.primaryHover} />
-              <Text style={styles.dateText}>EFFECTIVE {LEGAL_EFFECTIVE_DATE.toUpperCase()}</Text>
+              <Text style={styles.dateText}>{t("EFFECTIVE")}{LEGAL_EFFECTIVE_DATE.toUpperCase()}</Text>
             </View>
           </View>
 
@@ -79,7 +81,7 @@ export function LegalDocumentScreen({ document }: LegalDocumentScreenProps) {
               <Ionicons name="mail-outline" size={21} color={colors.primaryHover} />
             </View>
             <View style={styles.contactCopy}>
-              <Text style={styles.contactTitle}>Questions or requests?</Text>
+              <Text style={styles.contactTitle}>{t("Questions or requests?")}</Text>
               <Text style={styles.contactEmail}>{SUPPORT_EMAIL}</Text>
             </View>
             <Pressable
@@ -91,7 +93,7 @@ export function LegalDocumentScreen({ document }: LegalDocumentScreenProps) {
             </Pressable>
           </View>
 
-          <Text style={styles.footer}>NOXA · OPERATED BY {NOXA_OPERATOR} · GREECE</Text>
+          <Text style={styles.footer}>{t("NOXA · OPERATED BY")}{NOXA_OPERATOR} {t("· GREECE")}</Text>
         </ScrollView>
       </View>
     </NoxaScreen>

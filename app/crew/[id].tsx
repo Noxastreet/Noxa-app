@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -11,6 +12,7 @@ import { geometry, colors, radius, shadows, spacing } from '@/src/theme';
 type CrewRole = 'owner' | 'admin' | 'member';
 
 export default function CrewScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const crewId = Array.isArray(params.id) ? params.id[0] : params.id || '';
   const insets = useSafeAreaInsets();
@@ -47,7 +49,7 @@ export default function CrewScreen() {
       <CanonicalCrewDetailScreen />
       {canManage ? (
         <Pressable
-          accessibilityLabel="Manage Crew"
+          accessibilityLabel={t("Manage Crew")}
           accessibilityRole="button"
           onPress={() => router.push({ pathname: '/crew-manage', params: { id: crewId } })}
           style={({ pressed }) => [
@@ -57,7 +59,7 @@ export default function CrewScreen() {
           ]}
         >
           <Ionicons name="shield-checkmark-outline" size={16} color={colors.text} />
-          <Text style={styles.manageText}>MANAGE</Text>
+          <Text style={styles.manageText}>{t("MANAGE")}</Text>
         </Pressable>
       ) : null}
     </View>

@@ -1,9 +1,10 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -28,6 +29,7 @@ import {
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 function DriveRow({ item }: { item: GroupDriveListItem }) {
+  const { t } = useLanguage();
   const invited = item.myInvitationStatus === 'invited' && item.invitationId;
   const active = item.sessionStatus === 'active' && item.myParticipantStatus === 'active';
   const terminal = item.sessionStatus === 'completed' || item.sessionStatus === 'cancelled';
@@ -48,16 +50,16 @@ function DriveRow({ item }: { item: GroupDriveListItem }) {
   };
   const dateValue = terminal ? item.completedAt : item.scheduledStartAt;
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${item.title}, ${item.sessionStatus}`}
       accessibilityRole="button"
       onPress={open}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+      style={[styles.row]}>
       <View style={styles.rowTop}>
         <DriveStatus status={item.sessionStatus} />
-        {invited ? <Text style={styles.invited}>Invitation</Text> : null}
-        {active ? <Text style={styles.activeLabel}>Resume</Text> : null}
-        {terminal ? <Text style={styles.terminalLabel}>View summary</Text> : null}
+        {invited ? <Text style={styles.invited}>{t("Invitation")}</Text> : null}
+        {active ? <Text style={styles.activeLabel}>{t("Resume")}</Text> : null}
+        {terminal ? <Text style={styles.terminalLabel}>{t("View summary")}</Text> : null}
       </View>
       <Text numberOfLines={1} style={styles.rowTitle}>{item.title}</Text>
       <View style={styles.metaRow}>
@@ -69,11 +71,12 @@ function DriveRow({ item }: { item: GroupDriveListItem }) {
         <Text style={styles.meta}>{formatDriveDistance(item.routeDistanceMeters)}</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} style={styles.chevron} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 export default function GroupDrivesScreen() {
+  const { t } = useLanguage();
   const [drives, setDrives] = useState<GroupDriveListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -117,11 +120,11 @@ export default function GroupDrivesScreen() {
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             <GroupDriveHeader
-              title="GROUP DRIVES"
-              subtitle="Private drives with invited people"
+              title={t("GROUP DRIVES")}
+              subtitle={t("Private drives with invited people")}
               right={
                 <NoxaIconButton
-                  accessibilityLabel="Refresh Group Drives"
+                  accessibilityLabel={t("Refresh Group Drives")}
                   icon="refresh"
                   onPress={() => void load(true)}
                   variant="ghost"
@@ -129,16 +132,15 @@ export default function GroupDrivesScreen() {
               }
             />
             <View style={styles.hero}>
-              <Text style={styles.eyebrow}>DRIVE TOGETHER</Text>
-              <Text style={styles.heroTitle}>A route shared with the people you choose.</Text>
+              <Text style={styles.eyebrow}>{t("DRIVE TOGETHER")}</Text>
+              <Text style={styles.heroTitle}>{t("A route shared with the people you choose.")}</Text>
               <Text style={styles.heroBody}>
-                Invite-only by default. Exact route details appear only after a driver joins.
-              </Text>
+                {t("Invite-only by default. Exact route details appear only after a driver joins.")}</Text>
               <NoxaButton
                 fullWidth
                 leadingIcon={<Ionicons name="add" size={20} color={colors.text} />}
                 onPress={() => router.push('/group-drives/details')}
-                title="Create Group Drive"
+                title={t("Create Group Drive")}
               />
             </View>
             {activeDrive ? (
@@ -146,15 +148,14 @@ export default function GroupDrivesScreen() {
                 <View style={styles.noticeCopy}>
                   <View style={styles.noticeTitleRow}>
                     <Ionicons name="navigate" size={18} color={colors.primaryHover} />
-                    <Text style={styles.noticeTitle}>ACTIVE DRIVE</Text>
+                    <Text style={styles.noticeTitle}>{t("ACTIVE DRIVE")}</Text>
                   </View>
                   <Text style={styles.noticeText}>
-                    {activeDrive.title} is active. Resume the map without changing your participation or location-sharing choice.
-                  </Text>
+                    {activeDrive.title} {t("is active. Resume the map without changing your participation or location-sharing choice.")}</Text>
                 </View>
                 <NoxaButton
                   fullWidth
-                  title="Resume Active Drive"
+                  title={t("Resume Active Drive")}
                   onPress={() => router.push({
                     pathname: '/group-drives/[id]/active',
                     params: { id: activeDrive.driveSessionId },
@@ -163,7 +164,7 @@ export default function GroupDrivesScreen() {
                 <NoxaButton
                   fullWidth
                   variant="secondary"
-                  title="Group Drive location"
+                  title={t("Group Drive location")}
                   onPress={() => router.push({
                     pathname: '/group-drives/[id]/location-sharing',
                     params: { id: activeDrive.driveSessionId },
@@ -172,7 +173,7 @@ export default function GroupDrivesScreen() {
                 <NoxaButton
                   fullWidth
                   variant="ghost"
-                  title="Drive controls"
+                  title={t("Drive controls")}
                   onPress={() => router.push({
                     pathname: '/group-drives/[id]/controls',
                     params: { id: activeDrive.driveSessionId },
@@ -180,21 +181,21 @@ export default function GroupDrivesScreen() {
                 />
               </View>
             ) : null}
-            <Text style={styles.sectionTitle}>YOUR DRIVES</Text>
+            <Text style={styles.sectionTitle}>{t("YOUR DRIVES")}</Text>
           </View>
         }
         ListEmptyComponent={
           loading ? (
-            <NoxaLoadingState label="Loading Group Drives…" />
+            <NoxaLoadingState label={t("Loading Group Drives…")} />
           ) : error ? (
             <View style={styles.emptyWrap}>
-              <NoxaEmptyState icon="cloud-offline-outline" title="Couldn’t load Group Drives" body={error} />
-              <NoxaButton fullWidth onPress={() => void load()} title="Retry" variant="secondary" />
+              <NoxaEmptyState icon="cloud-offline-outline" title={t("Couldn’t load Group Drives")} body={error} />
+              <NoxaButton fullWidth onPress={() => void load()} title={t("Retry")} variant="secondary" />
             </View>
           ) : (
             <NoxaEmptyState
               icon="navigate-outline"
-              title="No Group Drives yet"
+              title={t("No Group Drives yet")}
               body="Create a real route and invite friends or Crew members. Nothing is invented here."
             />
           )

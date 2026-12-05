@@ -1,3 +1,5 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -5,7 +7,6 @@ import {
   Alert,
   Image,
   ImageBackground,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -94,11 +95,12 @@ function vehicleName(vehicle: PublicVehicle) {
 }
 
 function StateCard({ title, message, onRetry }: { title: string; message: string; onRetry?: () => void }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.stateCard}>
       <Text style={styles.stateTitle}>{title}</Text>
       <Text style={styles.stateMessage}>{message}</Text>
-      {onRetry ? <NoxaButton title="Retry" onPress={onRetry} /> : null}
+      {onRetry ? <NoxaButton title={t("Retry")} onPress={onRetry} /> : null}
     </View>
   );
 }
@@ -120,6 +122,7 @@ function IdentityBlock({
   isFollowLoading: boolean;
   onFollow: () => void;
 }) {
+  const { t } = useLanguage();
   const location = formatProfileLocation(profile.country_code, profile.city);
 
   return (
@@ -152,7 +155,7 @@ function IdentityBlock({
           loading={isFollowLoading}
           onPress={onFollow}
           size="md"
-          title={isFollowing ? 'Following' : 'Follow'}
+          title={isFollowing ? t("Following") : t("Follow")}
           variant={isFollowing ? 'secondary' : 'primary'}
         />
       ) : null}
@@ -171,33 +174,35 @@ function CommunityRow({
   followingCount: number;
   vehiclesCount: number;
 }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.communityRow}>
       <View style={styles.communityMetric}>
         <Text style={styles.communityValue}>{vehiclesCount}</Text>
-        <Text style={styles.communityLabel}>Vehicles</Text>
+        <Text style={styles.communityLabel}>{t("Vehicles")}</Text>
       </View>
       <View style={styles.communityDivider} />
-      <Pressable
+      <NoxaMotionPressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: "/social-list", params: { userId: profileId, mode: "followers" } })}
-        style={({ pressed }) => [styles.communityMetric, pressed && styles.pressed]}>
+        style={[styles.communityMetric]}>
         <Text style={styles.communityValue}>{followersCount}</Text>
-        <Text style={styles.communityLabel}>Followers</Text>
-      </Pressable>
+        <Text style={styles.communityLabel}>{t("Followers")}</Text>
+      </NoxaMotionPressable>
       <View style={styles.communityDivider} />
-      <Pressable
+      <NoxaMotionPressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: "/social-list", params: { userId: profileId, mode: "following" } })}
-        style={({ pressed }) => [styles.communityMetric, pressed && styles.pressed]}>
+        style={[styles.communityMetric]}>
         <Text style={styles.communityValue}>{followingCount}</Text>
-        <Text style={styles.communityLabel}>Following</Text>
-      </Pressable>
+        <Text style={styles.communityLabel}>{t("Following")}</Text>
+      </NoxaMotionPressable>
     </View>
   );
 }
 
 function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
+  const { t } = useLanguage();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const meta = [
     vehicle.year ? String(vehicle.year) : null,
@@ -210,7 +215,7 @@ function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
       <View style={styles.vehicleShade} />
       <View style={styles.vehicleBadge}>
         <VehicleTypeIcon vehicleType={vehicle.vehicle_type} size={14} color={colors.primaryHover} />
-        <Text style={styles.vehicleBadgeText}>{vehicle.vehicle_type === "motorcycle" ? "MOTORCYCLE" : "CAR"}</Text>
+        <Text style={styles.vehicleBadgeText}>{vehicle.vehicle_type === "motorcycle" ? t("MOTORCYCLE") : t("CAR")}</Text>
       </View>
       <View style={styles.vehicleCopy}>
         <Text numberOfLines={1} style={styles.vehicleTitle}>{vehicleName(vehicle)}</Text>
@@ -221,11 +226,11 @@ function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
   );
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`Open ${vehicleName(vehicle)}`}
       accessibilityRole="button"
       onPress={() => router.push({ pathname: "/vehicle-details", params: { id: vehicle.id } })}
-      style={({ pressed }) => [styles.featuredVehicle, pressed && styles.pressed]}>
+      style={[styles.featuredVehicle]}>
       <NoxaSurface maskChildren style={styles.vehicleArtwork}>
       {vehicle.cover_image_url && vehicle.cover_image_url !== failedCoverUrl ? (
         <ImageBackground
@@ -243,25 +248,26 @@ function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
         </View>
       )}
       </NoxaSurface>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 function VehicleCollection({ vehicles, featuredId }: { vehicles: PublicVehicle[]; featuredId: string | null }) {
+  const { t } = useLanguage();
   const rest = vehicles.filter((vehicle) => vehicle.id !== featuredId);
   if (!rest.length) return null;
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionEyebrow}>PUBLIC GARAGE</Text>
+      <Text style={styles.sectionEyebrow}>{t("PUBLIC GARAGE")}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vehicleList}>
         {rest.map((vehicle) => (
-          <Pressable
+          <NoxaMotionPressable
             key={vehicle.id}
             accessibilityLabel={`Open ${vehicleName(vehicle)}`}
             accessibilityRole="button"
             onPress={() => router.push({ pathname: "/vehicle-details", params: { id: vehicle.id } })}
-            style={({ pressed }) => [styles.smallVehicle, pressed && styles.pressed]}>
+            style={[styles.smallVehicle]}>
             {vehicle.cover_image_url ? (
               <Image source={{ uri: vehicle.cover_image_url }} style={styles.smallVehicleImage} />
             ) : (
@@ -272,9 +278,9 @@ function VehicleCollection({ vehicles, featuredId }: { vehicles: PublicVehicle[]
             <View style={styles.smallVehicleShade} />
             <View style={styles.smallVehicleCopy}>
               <Text numberOfLines={1} style={styles.smallVehicleName}>{vehicleName(vehicle)}</Text>
-              <Text style={styles.smallVehicleMeta}>{vehicle.year || (vehicle.vehicle_type === "motorcycle" ? "Motorcycle" : "Car")}</Text>
+              <Text style={styles.smallVehicleMeta}>{vehicle.year || (vehicle.vehicle_type === "motorcycle" ? t("Motorcycle") : t("Car"))}</Text>
             </View>
-          </Pressable>
+          </NoxaMotionPressable>
         ))}
       </ScrollView>
     </View>
@@ -282,24 +288,25 @@ function VehicleCollection({ vehicles, featuredId }: { vehicles: PublicVehicle[]
 }
 
 function Moments({ posts }: { posts: PublicPost[] }) {
+  const { t } = useLanguage();
   if (!posts.length) return null;
 
   return (
     <View style={styles.section}>
       <View>
-        <Text style={styles.sectionEyebrow}>MOMENTS</Text>
+        <Text style={styles.sectionEyebrow}>{t("MOMENTS")}</Text>
         <Text style={styles.sectionCaption}>{posts.length === 1 ? "1 shared moment" : `${posts.length} shared moments`}</Text>
       </View>
       <View style={styles.postGrid}>
         {posts.slice(0, 6).map((post) => (
-          <Pressable
-            accessibilityLabel="Open post"
+          <NoxaMotionPressable
+            accessibilityLabel={t("Open post")}
             accessibilityRole="button"
             key={post.id}
             onPress={() => router.push({ pathname: "/post-details", params: { id: post.id } })}
-            style={({ pressed }) => [styles.postTile, pressed && styles.pressed]}>
+            style={[styles.postTile]}>
             <Image source={{ uri: post.image_url }} style={styles.postImage} />
-          </Pressable>
+          </NoxaMotionPressable>
         ))}
       </View>
     </View>
@@ -307,6 +314,7 @@ function Moments({ posts }: { posts: PublicPost[] }) {
 }
 
 export default function PublicDriverProfileScreen() {
+  const { t } = useLanguage();
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const driverId = useMemo(() => normalizeRouteId(id), [id]);
   const isValidDriverId = uuidPattern.test(driverId);
@@ -426,7 +434,7 @@ export default function PublicDriverProfileScreen() {
     ]);
 
     if (followersResult.error || followingResult.error || relationshipResult.error) {
-      Alert.alert("Social update failed", "Unable to refresh follow details.");
+      Alert.alert(t("Social update failed"), t("Unable to refresh follow details."));
       return;
     }
 
@@ -464,19 +472,19 @@ export default function PublicDriverProfileScreen() {
       `Block ${name}?`,
       "You will no longer see each other's profiles, content, follows, or Live Drive location. Existing follows will be removed.",
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: "Block",
+          text: t("Block"),
           style: "destructive",
           onPress: async () => {
             setIsBlocking(true);
             try {
               await blockUser(profile.id);
-              Alert.alert("Driver blocked", `${name} is now hidden from your NOXA account.`, [
+              Alert.alert(t("Driver blocked"), `${name} is now hidden from your NOXA account.`, [
                 { text: "OK", onPress: () => router.back() },
               ]);
             } catch (blockError) {
-              Alert.alert("Block failed", blockError instanceof Error ? blockError.message : "Please try again.");
+              Alert.alert(t("Block failed"), blockError instanceof Error ? blockError.message : "Please try again.");
             } finally {
               setIsBlocking(false);
             }
@@ -495,7 +503,7 @@ export default function PublicDriverProfileScreen() {
     return [
       {
         key: "report",
-        label: "Report driver",
+        label: t("Report driver"),
         icon: "flag-outline",
         onPress: () => setReportVisible(true),
       },
@@ -515,23 +523,23 @@ export default function PublicDriverProfileScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <NoxaTopBar
           centered
-          title="Driver"
-          left={<HeaderAction icon="chevron-back" label="Go back" onPress={() => router.back()} />}
+          title={t("Driver")}
+          left={<HeaderAction icon="chevron-back" label={t("Go back")} onPress={() => router.back()} />}
           right={canFollow ? (
             <HeaderAction
               icon={isBlocking ? "hourglass-outline" : "ellipsis-horizontal"}
-              label="Driver safety actions"
+              label={t("Driver safety actions")}
               onPress={isBlocking ? undefined : () => setActionsVisible(true)}
             />
           ) : undefined}
         />
 
         {isLoading ? (
-          <NoxaLoadingState label="Loading driver profile…" />
+          <NoxaLoadingState label={t("Loading driver profile…")} />
         ) : errorMessage && !profile ? (
-          <StateCard title="Profile unavailable" message={errorMessage} onRetry={isValidDriverId ? loadDriverProfile : undefined} />
+          <StateCard title={t("Profile unavailable")} message={t(errorMessage)} onRetry={isValidDriverId ? loadDriverProfile : undefined} />
         ) : !profile ? (
-          <StateCard title="Driver not found" message="No public NOXA profile exists for this driver." onRetry={loadDriverProfile} />
+          <StateCard title={t("Driver not found")} message={t("No public NOXA profile exists for this driver.")} onRetry={loadDriverProfile} />
         ) : (
           <NoxaDetailReveal style={styles.loadedContent}>
             <IdentityBlock
@@ -555,23 +563,23 @@ export default function PublicDriverProfileScreen() {
               <View style={styles.warningRow}>
                 <Ionicons name="information-circle-outline" size={17} color={colors.textMuted} />
                 <Text style={styles.warningText}>{errorMessage}</Text>
-                <Pressable accessibilityRole="button" onPress={loadDriverProfile}>
-                  <Text style={styles.warningAction}>RETRY</Text>
-                </Pressable>
+                <NoxaMotionPressable accessibilityRole="button" onPress={loadDriverProfile}>
+                  <Text style={styles.warningAction}>{t("RETRY")}</Text>
+                </NoxaMotionPressable>
               </View>
             ) : null}
 
             {featuredVehicle ? (
               <View style={styles.section}>
-                <Text style={styles.sectionEyebrow}>VEHICLE</Text>
+                <Text style={styles.sectionEyebrow}>{t("VEHICLE")}</Text>
                 <FeaturedVehicle vehicle={featuredVehicle} />
               </View>
             ) : (
               <View style={styles.section}>
-                <Text style={styles.sectionEyebrow}>VEHICLE</Text>
+                <Text style={styles.sectionEyebrow}>{t("VEHICLE")}</Text>
                 <View style={styles.emptyVehicle}>
                   <VehicleTypeIcon vehicleType="car" size={28} color={colors.textMuted} />
-                  <Text style={styles.emptyVehicleText}>No public vehicle shared yet.</Text>
+                  <Text style={styles.emptyVehicleText}>{t("No public vehicle shared yet.")}</Text>
                 </View>
               </View>
             )}

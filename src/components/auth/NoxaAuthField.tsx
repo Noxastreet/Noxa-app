@@ -1,6 +1,7 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, TextInput } from 'react-native';
+import { StyleSheet, TextInput } from 'react-native';
 
 import { NoxaInput } from '@/src/components/ui';
 import { colors } from '@/src/theme';
@@ -37,18 +38,18 @@ export function NoxaAuthField({
       style={style}
       trailing={
         onTogglePassword ? (
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
             accessibilityRole="button"
             hitSlop={10}
             onPress={onTogglePassword}
-            style={({ pressed }) => [styles.passwordButton, pressed && styles.passwordButtonPressed]}>
+            style={styles.passwordButton}>
             <Ionicons
               color={passwordVisible ? colors.primaryHover : colors.textMuted}
               name={passwordVisible ? 'eye-off-outline' : 'eye-outline'}
               size={20}
             />
-          </Pressable>
+          </NoxaMotionPressable>
         ) : null
       }
     />
@@ -61,8 +62,5 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  passwordButtonPressed: {
-    opacity: 0.7,
   },
 });

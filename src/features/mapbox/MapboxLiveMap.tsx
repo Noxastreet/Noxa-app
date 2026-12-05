@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import Mapbox, {
   Camera,
   CircleLayer,
@@ -59,6 +60,9 @@ const ROUTE_MODE_PITCH = 48;
 const DRIVER_CLUSTER_LIMIT = 80;
 const COURSE_BEARING_ENTER_SPEED_MPS = 1.5;
 const COURSE_BEARING_EXIT_SPEED_MPS = 0.8;
+const FOLLOW_RECOVERY_DELAY_MS = 350;
+const FOLLOW_REARM_MS = 100;
+const FOLLOW_RECOVERY_LIMIT = 2;
 const STANDARD_BASEMAP_CONFIG = {
   lightPreset: "night" as const,
   // Keep the aggregate flag for older Standard behavior, and explicitly
@@ -69,6 +73,18 @@ const STANDARD_BASEMAP_CONFIG = {
   show3dFacades: true,
   show3dLandmarks: true,
   show3dTrees: true,
+};
+// Keep the familiar 3D Home Map; simplify only the active driving presentation.
+const DRIVING_BASEMAP_CONFIG = {
+  ...STANDARD_BASEMAP_CONFIG,
+  show3dObjects: false,
+  show3dBuildings: false,
+  show3dFacades: false,
+  show3dLandmarks: false,
+  show3dTrees: false,
+  showPointOfInterestLabels: false,
+  showTransitLabels: false,
+  showRoadLabels: true,
 };
 
 const NOXA_LOCATION_ARROW_IMAGE = "noxa-location-arrow";
@@ -88,10 +104,10 @@ function NoxaNavigationArrowAsset() {
       <Svg height={44} width={44} viewBox="0 0 44 44">
         <SvgPath
           d="M22 3.5L37 37L22 31.8L7 37L22 3.5Z"
-          fill={colors.primary}
-          stroke={colors.background}
+          fill={colors.routeActive}
+          stroke={colors.white}
           strokeLinejoin="round"
-          strokeWidth={2}
+          strokeWidth={2.5}
         />
         <SvgPath
           d="M22 12L28 29L22 26.8L16 29L22 12Z"
@@ -171,6 +187,8 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
       selectedDriverId = null,
       mapFilter,
       isRouteMode,
+      drivingMode = false,
+      drivingOrnamentBottom = 84,
       followUserLocation,
       onFollowUserLocationChange,
       onUserPan,
@@ -180,10 +198,61 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
     },
     ref,
   ) => {
+    const { t } = useLanguage();
     const cameraRef = useRef<ElementRef<typeof Camera> | null>(null);
     const [isLoaded, setIsLoaded] = useState(false);
     const [hasError, setHasError] = useState(false);
     const [useCourseBearing, setUseCourseBearing] = useState(false);
+    const pendingCameraCommand = useRef<(() => void) | null>(null);
+    const [nativeFollowSuspended, setNativeFollowSuspended] = useState(false);
+    const followRecoveryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const followRecoveryAttempts = useRef(0);
+    const followIntent = useRef(false);
+    const userGestureActive = useRef(false);
+    const wantsNativeFollow = followUserLocation && Boolean(driverLocation);
+
+    const cancelFollowRecovery = useCallback(() => {
+      if (followRecoveryTimer.current !== null) clearTimeout(followRecoveryTimer.current);
+      followRecoveryTimer.current = null;
+      setNativeFollowSuspended(false);
+    }, []);
+
+    useEffect(() => {
+      followIntent.current = wantsNativeFollow;
+      followRecoveryAttempts.current = 0;
+      userGestureActive.current = false;
+      cancelFollowRecovery();
+      return () => {
+        followIntent.current = false;
+        if (followRecoveryTimer.current !== null) clearTimeout(followRecoveryTimer.current);
+        followRecoveryTimer.current = null;
+      };
+    }, [wantsNativeFollow, cancelFollowRecovery]);
+
+    const recoverNativeFollow = useCallback(() => {
+      if (!followIntent.current || userGestureActive.current || pendingCameraCommand.current
+          || followRecoveryTimer.current !== null || followRecoveryAttempts.current >= FOLLOW_RECOVERY_LIMIT) return;
+      followRecoveryTimer.current = setTimeout(() => {
+        followRecoveryTimer.current = null;
+        if (!followIntent.current || userGestureActive.current || pendingCameraCommand.current) return;
+        followRecoveryAttempts.current += 1;
+        setNativeFollowSuspended(true);
+        followRecoveryTimer.current = setTimeout(() => {
+          followRecoveryTimer.current = null;
+          setNativeFollowSuspended(false);
+        }, FOLLOW_REARM_MS);
+      }, FOLLOW_RECOVERY_DELAY_MS);
+    }, []);
+
+
+    useEffect(() => {
+      if (followUserLocation) return;
+      const command = pendingCameraCommand.current;
+      pendingCameraCommand.current = null;
+      if (!command) return;
+      const frame = requestAnimationFrame(command);
+      return () => cancelAnimationFrame(frame);
+    }, [followUserLocation]);
 
     const driverFeatures = useMemo(
       () => createDriverFeatureCollection(activeDrivers, selectedDriverId),
@@ -219,11 +288,100 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
         last[1],
       ].join(":");
     }, [routeFeature]);
-    const selectedEvent = useMemo(
-      () => events.find((event) => event.id === selectedEventId) ?? null,
-      [events, selectedEventId],
-    );
     const shouldClusterDrivers = activeDrivers.length >= DRIVER_CLUSTER_LIMIT;
+    // Native marker children retain their element identity across unrelated UI ticks.
+    // GPS metadata (timestamp/accuracy) does not affect a marker's displayed distance.
+    const driverLatitude = driverLocation?.latitude;
+    const driverLongitude = driverLocation?.longitude;
+    const driverMarkers = useMemo(() => (
+      mapFilter !== "events" && !shouldClusterDrivers
+            ? activeDrivers.map((driver) => {
+                const distanceLabel = driverLatitude !== undefined && driverLongitude !== undefined
+                  ? formatDriverDistance(distanceBetweenMeters({ latitude: driverLatitude, longitude: driverLongitude }, driver))
+                  : null;
+                return (
+                  <MarkerView
+                    allowOverlap
+                    allowOverlapWithPuck
+                    anchor={{ x: 0.27, y: 0.5 }}
+                    coordinate={toPosition(driver)}
+                    isSelected={selectedDriverId === driver.user_id}
+                    key={driver.user_id}
+                  >
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: selectedDriverId === driver.user_id }}
+                      accessibilityLabel={`${driver.label} is visible on the NOXA map`}
+                      activeOpacity={0.82}
+                      onPress={() => onDriverPress(driver.user_id)}
+                      style={styles.driverHitTarget}
+                    >
+                      <View style={styles.driverMarkerShell}>
+                        {distanceLabel ? (
+                          <View pointerEvents="none" style={styles.driverDistancePill}>
+                            <Text numberOfLines={1} style={styles.driverDistanceText}>
+                              {distanceLabel}
+                            </Text>
+                          </View>
+                        ) : null}
+                        <View style={[
+                          styles.driverMarker,
+                          driver.is_relevant && styles.driverMarkerRelevant,
+                          selectedDriverId === driver.user_id && styles.driverMarkerSelected,
+                          driver.is_dimmed && styles.driverMarkerDimmed,
+                        ]}>
+                          <View style={styles.driverMarkerAccent} />
+                          {driver.avatar_url ? (
+                            <Image
+                              contentFit="cover"
+                              source={{ uri: driver.avatar_url }}
+                              style={styles.driverAvatar}
+                            />
+                          ) : (
+                            <Ionicons name="person" size={15} color={colors.text} />
+                          )}
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  </MarkerView>
+                );
+              })
+            : null
+    ), [activeDrivers, driverLatitude, driverLongitude, mapFilter, onDriverPress, selectedDriverId, shouldClusterDrivers]);
+    const eventMarkers = useMemo(() => (
+      mapFilter !== "drivers" || isRouteMode
+            ? events.map((event) => (
+                <MarkerView
+                  allowOverlap
+                  anchor={{ x: 0.5, y: 0.5 }}
+                  coordinate={toPosition(event)}
+                  isSelected={selectedEventId === event.id}
+                  key={event.id}
+                >
+                  <TouchableOpacity accessibilityRole="button"
+                    accessibilityLabel={`${event.title} event`}
+                    activeOpacity={0.82}
+                    onPress={() => onEventPress(event)}
+                    style={styles.eventMarkerPressTarget}
+                  >
+                    <View
+                      style={[
+                        styles.markerDot,
+                        selectedEventId === event.id && styles.markerDotSelected,
+                      ]}
+                    >
+                      <Ionicons
+                        name={eventIconName(event.category)}
+                        size={15}
+                        color={colors.text}
+                      />
+                    </View>
+                  </TouchableOpacity>
+                </MarkerView>
+              ))
+            : null
+    ), [events, isRouteMode, mapFilter, onEventPress, selectedEventId]);
+
 
     useEffect(() => {
       if (!routeShape || !routeRenderKey) return;
@@ -236,27 +394,26 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
 
     const animateToRegion = useCallback(
       (region: MapRegion, duration = 550) => {
-        if (followUserLocation) {
-          onFollowUserLocationChange(false);
-          return;
-        }
-        cameraRef.current?.setCamera({
+        const command = () => cameraRef.current?.setCamera({
           centerCoordinate: toPosition(region),
           zoomLevel: DEFAULT_ZOOM,
           pitch: isRouteMode ? ROUTE_MODE_PITCH : 28,
           animationDuration: duration,
           animationMode: "easeTo",
         });
+        if (followUserLocation) {
+          pendingCameraCommand.current = command;
+          onFollowUserLocationChange(false);
+          return;
+        }
+        pendingCameraCommand.current = null;
+        command();
       },
       [followUserLocation, isRouteMode, onFollowUserLocationChange],
     );
 
     const fitToCoordinates: LiveMapHandle["fitToCoordinates"] = useCallback(
       (points, options) => {
-        if (followUserLocation) {
-          onFollowUserLocationChange(false);
-          return;
-        }
         const validPoints = points.filter(
           (point) =>
             Number.isFinite(point.latitude) &&
@@ -269,7 +426,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
         if (validPoints.length < 2) return;
         const longitudes = validPoints.map((point) => point.longitude);
         const latitudes = validPoints.map((point) => point.latitude);
-        cameraRef.current?.setCamera({
+        const command = () => cameraRef.current?.setCamera({
           bounds: {
             ne: [Math.max(...longitudes), Math.max(...latitudes)],
             sw: [Math.min(...longitudes), Math.min(...latitudes)],
@@ -284,6 +441,13 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
           animationDuration: options?.animated === false ? 0 : 650,
           animationMode: options?.animated === false ? "none" : "easeTo",
         });
+        if (followUserLocation) {
+          pendingCameraCommand.current = command;
+          onFollowUserLocationChange(false);
+          return;
+        }
+        pendingCameraCommand.current = null;
+        command();
       },
       [followUserLocation, isRouteMode, onFollowUserLocationChange],
     );
@@ -321,9 +485,9 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
     if (!MAPBOX_ACCESS_TOKEN) {
       return (
         <View style={styles.stateView}>
-          <Text style={styles.stateTitle}>Mapbox token missing</Text>
+          <Text style={styles.stateTitle}>{t("Mapbox token missing")}</Text>
           <Text style={styles.stateBody}>
-            Set EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN for the native map runtime.
+            {t("Set EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN for the native map runtime.")}
           </Text>
         </View>
       );
@@ -333,10 +497,10 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
       <View style={StyleSheet.absoluteFillObject}>
         <MapView
           attributionEnabled
-          attributionPosition={{ bottom: 84, left: 8 }}
+          attributionPosition={{ bottom: drivingMode ? drivingOrnamentBottom : 84, left: 8 }}
           compassEnabled={false}
           logoEnabled
-          logoPosition={{ bottom: 84, right: 8 }}
+          logoPosition={{ bottom: drivingMode ? drivingOrnamentBottom : 84, right: 8 }}
           onDidFinishLoadingMap={() => {
             setHasError(false);
             setIsLoaded(true);
@@ -390,10 +554,19 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             ) {
               return;
             }
-            onUserLocationChange({ latitude, longitude });
+            const rawTimestamp = Number(location.timestamp);
+            const timestamp = Number.isFinite(rawTimestamp) && rawTimestamp > 0
+              ? (rawTimestamp < 1e12 ? rawTimestamp * 1000 : rawTimestamp)
+              : undefined;
+            const accuracy = location.coords.accuracy;
+            onUserLocationChange({ latitude, longitude, timestamp, accuracy });
           }}
           onCameraChanged={(state) => {
             if (state.gestures.isGestureActive) {
+              userGestureActive.current = true;
+              followIntent.current = false;
+              cancelFollowRecovery();
+              pendingCameraCommand.current = null;
               onUserPan();
               if (followUserLocation) {
                 onFollowUserLocationChange(false);
@@ -409,7 +582,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
         >
           <StyleImport
             key={isLoaded ? "noxa-standard-3d-loaded" : "noxa-standard-3d-initial"}
-            config={STANDARD_BASEMAP_CONFIG}
+            config={drivingMode ? DRIVING_BASEMAP_CONFIG : STANDARD_BASEMAP_CONFIG}
             existing={true}
             id="basemap"
           />
@@ -441,23 +614,20 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
               pitch: isRouteMode ? ROUTE_MODE_PITCH : 28,
             }}
             followPadding={{
-              paddingTop: 110,
+              paddingTop: isRouteMode ? 220 : 100,
               paddingRight: spacing.xl,
-              paddingBottom: 260,
+              paddingBottom: isRouteMode ? 110 : 100,
               paddingLeft: spacing.xl,
             }}
-            followPitch={ROUTE_FOLLOW_PITCH}
-            followUserLocation={
-              followUserLocation && Boolean(driverLocation) && isRouteMode
-            }
-            followUserMode={UserTrackingMode.FollowWithCourse}
-            followZoomLevel={ROUTE_FOLLOW_ZOOM}
+            followPitch={isRouteMode ? ROUTE_FOLLOW_PITCH : 28}
+            followUserLocation={followUserLocation && Boolean(driverLocation) && !nativeFollowSuspended}
+            followUserMode={isRouteMode && useCourseBearing ? UserTrackingMode.FollowWithCourse : UserTrackingMode.Follow}
+            followZoomLevel={isRouteMode ? ROUTE_FOLLOW_ZOOM : DEFAULT_ZOOM}
             onUserTrackingModeChange={(event) => {
-              if (
-                followUserLocation &&
-                !event.nativeEvent.payload.followUserLocation
-              ) {
-                onFollowUserLocationChange(false);
+              // Native transitions (including a course-mode change) are not user intent.
+              // Only explicit camera commands and actual gestures release app-level follow.
+              if (!event.nativeEvent.payload.followUserLocation && isLoaded) {
+                recoverNativeFollow();
               }
             }}
           />
@@ -467,7 +637,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             puckBearing={isRouteMode && useCourseBearing ? "course" : "heading"}
             puckBearingEnabled
             pulsing={{ color: colors.primary, isEnabled: true, radius: 34 }}
-            scale={isRouteMode ? 0.84 : 0.74}
+            scale={drivingMode ? 1 : isRouteMode ? 0.84 : 0.74}
             shadowImage={NOXA_LOCATION_TRANSPARENT_IMAGE}
             topImage={NOXA_LOCATION_TRANSPARENT_IMAGE}
             visible={Boolean(driverLocation)}
@@ -542,59 +712,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             </ShapeSource>
           ) : null}
 
-          {mapFilter !== "events" && !shouldClusterDrivers
-            ? activeDrivers.map((driver) => {
-                const distanceLabel = driverLocation
-                  ? formatDriverDistance(distanceBetweenMeters(driverLocation, driver))
-                  : null;
-                return (
-                  <MarkerView
-                    allowOverlap
-                    allowOverlapWithPuck
-                    anchor={{ x: 0.27, y: 0.5 }}
-                    coordinate={toPosition(driver)}
-                    isSelected={selectedDriverId === driver.user_id}
-                    key={driver.user_id}
-                  >
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: selectedDriverId === driver.user_id }}
-                      accessibilityLabel={`${driver.label} is visible on the NOXA map`}
-                      activeOpacity={0.82}
-                      onPress={() => onDriverPress(driver.user_id)}
-                      style={styles.driverHitTarget}
-                    >
-                      <View style={styles.driverMarkerShell}>
-                        {distanceLabel ? (
-                          <View pointerEvents="none" style={styles.driverDistancePill}>
-                            <Text numberOfLines={1} style={styles.driverDistanceText}>
-                              {distanceLabel}
-                            </Text>
-                          </View>
-                        ) : null}
-                        <View style={[
-                          styles.driverMarker,
-                          driver.is_relevant && styles.driverMarkerRelevant,
-                          selectedDriverId === driver.user_id && styles.driverMarkerSelected,
-                          driver.is_dimmed && styles.driverMarkerDimmed,
-                        ]}>
-                          <View style={styles.driverMarkerAccent} />
-                          {driver.avatar_url ? (
-                            <Image
-                              contentFit="cover"
-                              source={{ uri: driver.avatar_url }}
-                              style={styles.driverAvatar}
-                            />
-                          ) : (
-                            <Ionicons name="person" size={15} color={colors.text} />
-                          )}
-                        </View>
-                      </View>
-                    </TouchableOpacity>
-                  </MarkerView>
-                );
-              })
-            : null}
+          {driverMarkers}
 
           {mapFilter !== "drivers" || isRouteMode ? (
             <ShapeSource
@@ -626,37 +744,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             </ShapeSource>
           ) : null}
 
-          {mapFilter !== "drivers" || isRouteMode
-            ? events.map((event) => (
-                <MarkerView
-                  allowOverlap
-                  anchor={{ x: 0.5, y: 0.5 }}
-                  coordinate={toPosition(event)}
-                  isSelected={selectedEvent?.id === event.id}
-                  key={event.id}
-                >
-                  <TouchableOpacity accessibilityRole="button"
-                    accessibilityLabel={`${event.title} event`}
-                    activeOpacity={0.82}
-                    onPress={() => onEventPress(event)}
-                    style={styles.eventMarkerPressTarget}
-                  >
-                    <View
-                      style={[
-                        styles.markerDot,
-                        selectedEvent?.id === event.id && styles.markerDotSelected,
-                      ]}
-                    >
-                      <Ionicons
-                        name={eventIconName(event.category)}
-                        size={15}
-                        color={colors.text}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </MarkerView>
-              ))
-            : null}
+          {eventMarkers}
           {routeDestination ? (
             <MarkerView
               allowOverlap
@@ -664,7 +752,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
               coordinate={toPosition(routeDestination)}
             >
               <View
-                accessibilityLabel="Drive Together destination"
+                accessibilityLabel={t("Drive Together destination")}
                 collapsable={false}
                 style={styles.destinationMarker}
               >
@@ -681,7 +769,9 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             >
               <LineLayer
                 id="noxa-route-casing"
+                slot="top"
                 style={{
+                  lineEmissiveStrength: 1,
                   lineCap: "round",
                   lineColor: "rgba(6,6,10,0.94)",
                   lineJoin: "round",
@@ -690,12 +780,14 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
               />
               <LineLayer
                 id="noxa-route-line"
+                slot="top"
                 style={{
+                  lineEmissiveStrength: 1,
                   lineCap: "round",
                   lineColor: colors.routeActive,
                   lineJoin: "round",
                   lineOpacity: 1,
-                  lineWidth: 7.5,
+                  lineWidth: 8.5,
                 }}
               />
             </ShapeSource>
@@ -712,9 +804,9 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
         {hasError ? (
           <View pointerEvents="box-none" style={styles.errorOverlay}>
             <View style={styles.errorCard}>
-              <Text style={styles.stateTitle}>Map unavailable</Text>
+              <Text style={styles.stateTitle}>{t("Map unavailable")}</Text>
               <Text style={styles.stateBody}>
-                Check the Mapbox token and native build configuration.
+                {t("Check the Mapbox token and native build configuration.")}
               </Text>
             </View>
           </View>

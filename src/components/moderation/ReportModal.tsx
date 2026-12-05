@@ -1,3 +1,6 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
@@ -45,6 +48,8 @@ export function ReportModal({
   targetType: ReportTargetType;
   visible: boolean;
 }) {
+  const { t } = useLanguage();
+  const reduceMotion = useReducedMotion();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +96,7 @@ export function ReportModal({
 
   return (
     <Modal
-      animationType="slide"
+      animationType={reduceMotion ? "none" : "slide"}
       onRequestClose={close}
       statusBarTranslucent
       transparent
@@ -99,7 +104,7 @@ export function ReportModal({
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close report" onPress={close} style={styles.backdrop} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t("Close report")} onPress={close} style={styles.backdrop} />
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.header}>
@@ -107,16 +112,16 @@ export function ReportModal({
               <Ionicons name="flag-outline" size={21} color={colors.primaryHover} />
             </View>
             <View style={styles.headerCopy}>
-              <Text style={styles.eyebrow}>NOXA SAFETY</Text>
-              <Text style={styles.title}>Report {targetLabel}</Text>
+              <Text style={styles.eyebrow}>{t("NOXA SAFETY")}</Text>
+              <Text style={styles.title}>{t("Report")}{targetLabel}</Text>
             </View>
-            <Pressable
-              accessibilityLabel="Close report"
+            <NoxaMotionPressable
+              accessibilityLabel={t("Close report")}
               accessibilityRole="button"
               onPress={close}
-              style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}>
+              style={[styles.closeButton]}>
               <Ionicons name="close" size={22} color={colors.textMuted} />
-            </Pressable>
+            </NoxaMotionPressable>
           </View>
 
           <ScrollView
@@ -124,23 +129,20 @@ export function ReportModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
             <Text style={styles.explainer}>
-              Choose the reason that best describes the problem. Reports are private and are not
-              shown to the reported user.
-            </Text>
+              {t("Choose the reason that best describes the problem. Reports are private and are not\n              shown to the reported user.")}</Text>
 
             <View style={styles.reasonGrid}>
               {reasons.map((item) => {
                 const selected = item.value === reason;
                 return (
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
                     key={item.value}
                     onPress={() => setReason(item.value)}
-                    style={({ pressed }) => [
+                    style={[
                       styles.reasonButton,
                       selected && styles.reasonButtonSelected,
-                      pressed && styles.pressed,
                     ]}>
                     <Ionicons
                       name={selected ? 'radio-button-on' : 'radio-button-off'}
@@ -150,18 +152,18 @@ export function ReportModal({
                     <Text style={[styles.reasonText, selected && styles.reasonTextSelected]}>
                       {item.label}
                     </Text>
-                  </Pressable>
+                  </NoxaMotionPressable>
                 );
               })}
             </View>
 
             <View style={styles.detailsGroup}>
-              <Text style={styles.label}>DETAILS · OPTIONAL</Text>
+              <Text style={styles.label}>{t("DETAILS · OPTIONAL")}</Text>
               <TextInput
                 maxLength={1000}
                 multiline
                 onChangeText={setDetails}
-                placeholder="Add context that will help us review the report…"
+                placeholder={t("Add context that will help us review the report…")}
                 placeholderTextColor={colors.textQuiet}
                 selectionColor={colors.primary}
                 style={styles.detailsInput}
@@ -178,24 +180,23 @@ export function ReportModal({
               </View>
             ) : null}
 
-            <Pressable
+            <NoxaMotionPressable
               accessibilityRole="button"
               disabled={!reason || !targetId || submitting}
               onPress={() => void submit()}
-              style={({ pressed }) => [
+              style={[
                 styles.submitButton,
                 (!reason || !targetId || submitting) && styles.disabled,
-                pressed && reason && targetId && !submitting && styles.pressed,
               ]}>
               {submitting ? (
                 <ActivityIndicator color={colors.text} />
               ) : (
                 <>
                   <Ionicons name="flag" size={18} color={colors.text} />
-                  <Text style={styles.submitText}>SUBMIT REPORT</Text>
+                  <Text style={styles.submitText}>{t("SUBMIT REPORT")}</Text>
                 </>
               )}
-            </Pressable>
+            </NoxaMotionPressable>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

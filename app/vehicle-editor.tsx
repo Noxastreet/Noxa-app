@@ -1,9 +1,11 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { NoxaButton, NoxaInput, NoxaScreen } from '@/src/components/ui';
 import { VehicleTypeIcon } from '@/src/features/garage/vehicle-picker/components/VehicleTypeIcon';
@@ -251,15 +253,16 @@ function getSaveErrorMessage(error: { message?: string } | unknown) {
 }
 
 function BackButton({ disabled }: { disabled: boolean }) {
+  const { t } = useLanguage();
   return (
-    <Pressable
-      accessibilityLabel="Go back"
+    <NoxaMotionPressable
+      accessibilityLabel={t("Go back")}
       accessibilityRole="button"
       disabled={disabled}
       onPress={() => router.back()}
-      style={({ pressed }) => [styles.backButton, disabled && styles.disabled, pressed && !disabled && styles.pressed]}>
+      style={[styles.backButton, disabled && styles.disabled]}>
       <Ionicons name="chevron-back" size={22} color={colors.text} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -274,26 +277,27 @@ function FormSection({ title, eyebrow, children }: { title: string; eyebrow: str
 }
 
 function ColorSelector({ disabled, error, onSelect, selectedColor }: { disabled: boolean; error?: string; onSelect: (color: string) => void; selectedColor: string }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.fieldGroup}>
-      <Text style={styles.label}>Color</Text>
+      <Text style={styles.label}>{t("Color")}</Text>
       <View style={styles.colorRow}>
         {colorsAvailable.map((option) => {
           const isSelected = selectedColor === option.name;
 
           return (
-            <Pressable
+            <NoxaMotionPressable
               key={option.name}
               accessibilityRole="radio"
               accessibilityLabel={`Select ${option.name}`}
               accessibilityState={{ checked: isSelected }}
               disabled={disabled}
               onPress={() => onSelect(option.name)}
-              style={({ pressed }) => [styles.colorChip, isSelected && styles.colorChipSelected, pressed && styles.pressed, disabled && styles.disabled]}
+              style={[styles.colorChip, isSelected && styles.colorChipSelected, disabled && styles.disabled]}
             >
               <View style={[styles.swatch, { backgroundColor: option.value }]} />
               <Text style={styles.colorName}>{option.name}</Text>
-            </Pressable>
+            </NoxaMotionPressable>
           );
         })}
       </View>
@@ -327,6 +331,7 @@ function VehicleCoverEditor({
   vehicleType: VehicleType;
   year: string;
 }) {
+  const { t } = useLanguage();
   const hasImage = Boolean(previewUri);
   const vehicleName = [brand.trim(), model.trim()].filter(Boolean).join(' ');
 
@@ -345,53 +350,53 @@ function VehicleCoverEditor({
         <View style={styles.coverTopline}>
           <View style={styles.garageBadge}>
             <VehicleTypeIcon vehicleType={vehicleType} size={14} color={colors.primaryHover} />
-            <Text style={styles.garageBadgeText}>{vehicleType === 'motorcycle' ? 'MOTORCYCLE' : 'CAR'}</Text>
+            <Text style={styles.garageBadgeText}>{vehicleType === 'motorcycle' ? t("MOTORCYCLE") : t("CAR")}</Text>
           </View>
-          <Text style={styles.coverVisibility}>{isPublic ? 'PUBLIC' : 'PRIVATE'}</Text>
+          <Text style={styles.coverVisibility}>{isPublic ? t("PUBLIC") : t("PRIVATE")}</Text>
         </View>
         <View style={styles.coverCopy}>
           <Text numberOfLines={2} style={styles.coverVehicleName}>
-            {vehicleName || 'YOUR VEHICLE'}
+            {vehicleName || t("YOUR VEHICLE")}
           </Text>
           <View style={styles.coverSpecs}>
-            <Text style={styles.coverSpec}>{year.trim() || 'YEAR'}</Text>
+            <Text style={styles.coverSpec}>{year.trim() || t("YEAR")}</Text>
             {horsepower.trim() ? (
               <>
                 <View style={styles.specDot} />
-                <Text style={styles.coverSpec}>{horsepower.trim()} HP</Text>
+                <Text style={styles.coverSpec}>{horsepower.trim()} {t("HP")}</Text>
               </>
             ) : null}
           </View>
         </View>
       </View>
       <View style={styles.coverActions}>
-        <Pressable accessibilityRole="button" disabled={disabled} onPress={onChoose} style={({ pressed }) => [styles.coverActionButton, pressed && styles.pressed, disabled && styles.disabled]}>
+        <NoxaMotionPressable accessibilityRole="button" disabled={disabled} onPress={onChoose} style={[styles.coverActionButton, disabled && styles.disabled]}>
           <Ionicons name="image" size={16} color={colors.text} />
           <Text style={styles.coverActionText}>{hasImage ? 'CHANGE COVER' : 'CHOOSE COVER'}</Text>
-        </Pressable>
+        </NoxaMotionPressable>
         {hasImage ? (
-          <Pressable accessibilityRole="button" disabled={disabled} onPress={onRemove} style={({ pressed }) => [styles.coverActionButton, styles.coverRemoveButton, pressed && styles.pressed, disabled && styles.disabled]}>
+          <NoxaMotionPressable accessibilityRole="button" disabled={disabled} onPress={onRemove} style={[styles.coverActionButton, styles.coverRemoveButton, disabled && styles.disabled]}>
             <Ionicons name="trash-outline" size={16} color={colors.primary} />
-            <Text style={[styles.coverActionText, styles.coverRemoveText]}>REMOVE</Text>
-          </Pressable>
+            <Text style={[styles.coverActionText, styles.coverRemoveText]}>{t("REMOVE")}</Text>
+          </NoxaMotionPressable>
         ) : null}
         {isBusy ? <ActivityIndicator color={colors.primary} size="small" /> : null}
       </View>
-      <Text style={styles.coverHelp}>JPEG, PNG, WEBP, HEIC or HEIF · up to 6 MB</Text>
+      <Text style={styles.coverHelp}>{t("JPEG, PNG, WEBP, HEIC or HEIF · up to 6 MB")}</Text>
     </View>
   );
 }
 
 function VisibilityOption({ active, description, disabled, icon, label, onPress }: { active: boolean; description: string; disabled: boolean; icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ checked: active }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.visibilityOption, active && styles.visibilityOptionActive, pressed && styles.pressed, disabled && styles.disabled]}>
+    <NoxaMotionPressable accessibilityRole="radio" accessibilityState={{ checked: active }} disabled={disabled} onPress={onPress} style={[styles.visibilityOption, active && styles.visibilityOptionActive, disabled && styles.disabled]}>
       <View style={[styles.visibilityIcon, active && styles.visibilityIconActive]}>
         <Ionicons name={icon} size={20} color={active ? colors.primaryHover : colors.textMuted} />
       </View>
       <Text style={styles.visibilityTitle}>{label}</Text>
       <Text style={styles.visibilityDescription}>{description}</Text>
       <View style={[styles.radio, active && styles.radioActive]}>{active ? <View style={styles.radioDot} /> : null}</View>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -426,6 +431,7 @@ function FieldError({ children, message }: { children: ReactNode; message?: stri
 }
 
 export default function VehicleEditorScreen() {
+  const { t } = useLanguage();
   const navigation = useNavigation();
   const submittingRef = useRef(false);
   const allowNavigationRef = useRef(false);
@@ -739,7 +745,7 @@ export default function VehicleEditorScreen() {
       <NoxaScreen padded={false}>
         <View style={styles.stateWrap}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={styles.stateTitle}>Loading vehicle...</Text>
+          <Text style={styles.stateTitle}>{t("Loading vehicle...")}</Text>
         </View>
       </NoxaScreen>
     );
@@ -749,9 +755,9 @@ export default function VehicleEditorScreen() {
     return (
       <NoxaScreen padded={false}>
         <View style={styles.stateWrap}>
-          <Text style={styles.stateTitle}>Unable to edit vehicle</Text>
+          <Text style={styles.stateTitle}>{t("Unable to edit vehicle")}</Text>
           <Text style={styles.stateCopy}>{loadError}</Text>
-          <NoxaButton title="Back" onPress={() => router.back()} />
+          <NoxaButton title={t("Back")} onPress={() => router.back()} />
         </View>
       </NoxaScreen>
     );
@@ -782,55 +788,55 @@ export default function VehicleEditorScreen() {
 
           {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
 
-          <FormSection eyebrow="01 / VEHICLE" title="Vehicle identity">
+          <FormSection eyebrow={t("01 / VEHICLE")} title={t("Vehicle identity")}>
             <FieldError message={errors.brand}>
-              <NoxaInput editable={!isSubmitting} label="Brand · required" maxLength={60} onChangeText={(value) => setField('brand', value)} placeholder="Porsche" value={form.brand} autoCapitalize="words" />
+              <NoxaInput editable={!isSubmitting} label={t("Brand · required")} maxLength={60} onChangeText={(value) => setField('brand', value)} placeholder="Porsche" value={form.brand} autoCapitalize="words" />
             </FieldError>
             <FieldError message={errors.model}>
-              <NoxaInput editable={!isSubmitting} label="Model" maxLength={60} onChangeText={(value) => setField('model', value)} placeholder="911 GT3 RS" value={form.model} autoCapitalize="words" />
+              <NoxaInput editable={!isSubmitting} label={t("Model")} maxLength={60} onChangeText={(value) => setField('model', value)} placeholder="911 GT3 RS" value={form.model} autoCapitalize="words" />
             </FieldError>
             <FieldError message={errors.year}>
-              <NoxaInput editable={!isSubmitting} label="Year" onChangeText={(value) => setField('year', value)} placeholder="2024" value={form.year} keyboardType="number-pad" />
+              <NoxaInput editable={!isSubmitting} label={t("Year")} onChangeText={(value) => setField('year', value)} placeholder="2024" value={form.year} keyboardType="number-pad" />
             </FieldError>
             <ColorSelector disabled={isSubmitting} error={errors.color} onSelect={(value) => setField('color', value)} selectedColor={form.color} />
           </FormSection>
 
           {errors.coverImageUrl ? <Text style={styles.formError}>{errors.coverImageUrl}</Text> : null}
 
-          <FormSection eyebrow="02 / PERFORMANCE" title="Performance details">
+          <FormSection eyebrow={t("02 / PERFORMANCE")} title={t("Performance details")}>
             <FieldError message={errors.horsepower}>
-              <NoxaInput editable={!isSubmitting} label="Horsepower · optional" onChangeText={(value) => setField('horsepower', value)} placeholder="518" value={form.horsepower} keyboardType="number-pad" />
+              <NoxaInput editable={!isSubmitting} label={t("Horsepower · optional")} onChangeText={(value) => setField('horsepower', value)} placeholder="518" value={form.horsepower} keyboardType="number-pad" />
             </FieldError>
             <FieldError message={errors.tuningStage}>
-              <NoxaInput editable={!isSubmitting} label="Tuning stage" maxLength={40} onChangeText={(value) => setField('tuningStage', value)} placeholder="Stage 2 / Track build / OEM+" value={form.tuningStage} />
+              <NoxaInput editable={!isSubmitting} label={t("Tuning stage")} maxLength={40} onChangeText={(value) => setField('tuningStage', value)} placeholder="Stage 2 / Track build / OEM+" value={form.tuningStage} />
             </FieldError>
             <FieldError message={errors.zeroToHundred}>
-              <NoxaInput editable={!isSubmitting} label="0–100 km/h · seconds" onChangeText={(value) => setField('zeroToHundred', value)} placeholder="3.8" value={form.zeroToHundred} keyboardType="decimal-pad" />
+              <NoxaInput editable={!isSubmitting} label={t("0–100 km/h · seconds")} onChangeText={(value) => setField('zeroToHundred', value)} placeholder="3.8" value={form.zeroToHundred} keyboardType="decimal-pad" />
             </FieldError>
             <FieldError message={errors.transmission}>
-              <NoxaInput editable={!isSubmitting} label="Transmission" maxLength={40} onChangeText={(value) => setField('transmission', value)} placeholder="Manual / DCT / Automatic" value={form.transmission} />
+              <NoxaInput editable={!isSubmitting} label={t("Transmission")} maxLength={40} onChangeText={(value) => setField('transmission', value)} placeholder={t("Manual / DCT / Automatic")} value={form.transmission} />
             </FieldError>
             <FieldError message={errors.drivetrain}>
-              <NoxaInput editable={!isSubmitting} label="Drivetrain" maxLength={40} onChangeText={(value) => setField('drivetrain', value)} placeholder="RWD / AWD / FWD" value={form.drivetrain} />
+              <NoxaInput editable={!isSubmitting} label={t("Drivetrain")} maxLength={40} onChangeText={(value) => setField('drivetrain', value)} placeholder="RWD / AWD / FWD" value={form.drivetrain} />
             </FieldError>
           </FormSection>
 
-          <FormSection eyebrow="03 / PROFILE" title="Story & visibility">
+          <FormSection eyebrow={t("03 / PROFILE")} title={t("Story & visibility")}>
             <FieldError message={errors.description}>
               <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Description</Text>
-                <TextInput editable={!isSubmitting} maxLength={1000} multiline onChangeText={(value) => setField('description', value)} placeholder="Tell the story behind the build…" placeholderTextColor={colors.textMuted} selectionColor={colors.primary} style={styles.textArea} textAlignVertical="top" value={form.description} />
+                <Text style={styles.label}>{t("Description")}</Text>
+                <TextInput editable={!isSubmitting} maxLength={1000} multiline onChangeText={(value) => setField('description', value)} placeholder={t("Tell the story behind the build…")} placeholderTextColor={colors.textMuted} selectionColor={colors.primary} style={styles.textArea} textAlignVertical="top" value={form.description} />
                 <Text style={styles.characterCount}>{form.description.length} / 1000</Text>
               </View>
             </FieldError>
             <View style={styles.visibilityOptions}>
-              <VisibilityOption active={form.isPublic} description="Visible to every NOXA driver" disabled={isSubmitting} icon="earth-outline" label="Public" onPress={() => setField('isPublic', true)} />
-              <VisibilityOption active={!form.isPublic} description="Visible only to you" disabled={isSubmitting} icon="lock-closed-outline" label="Private" onPress={() => setField('isPublic', false)} />
+              <VisibilityOption active={form.isPublic} description={t("Visible to every NOXA driver")} disabled={isSubmitting} icon="earth-outline" label={t("Public")} onPress={() => setField('isPublic', true)} />
+              <VisibilityOption active={!form.isPublic} description={t("Visible only to you")} disabled={isSubmitting} icon="lock-closed-outline" label={t("Private")} onPress={() => setField('isPublic', false)} />
             </View>
           </FormSection>
         </ScrollView>
         <View style={styles.fixedFooter}>
-          <NoxaButton disabled={isSubmitting} loading={isSubmitting} onPress={saveVehicle} title={isEditMode ? 'SAVE CHANGES' : 'ADD TO GARAGE'} fullWidth />
+          <NoxaButton disabled={isSubmitting} loading={isSubmitting} onPress={saveVehicle} title={isEditMode ? t("SAVE CHANGES") : t("ADD TO GARAGE")} fullWidth />
         </View>
       </KeyboardAvoidingView>
     </NoxaScreen>

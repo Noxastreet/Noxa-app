@@ -31,6 +31,7 @@ function harness(path, privateName) {
     exports,
     require(module) {
       if (module === 'react') return react;
+    if (module === '@/src/i18n/language') return { useLanguage: () => ({ t: (key, values) => key.replace(/\{(\w+)\}/g, (match, name) => values?.[name] ?? match), language: 'en', locale: 'en-GB' }), getLanguage: () => 'en' };
       if (module === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
       if (module === 'react-native') return { Pressable: 'Pressable', View: 'View', Text: 'Text', Platform: { OS: 'ios' }, StyleSheet: { create: (s) => s } };
       if (module === 'react-native-reanimated') return {

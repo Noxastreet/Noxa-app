@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -20,13 +21,14 @@ export function GroupDriveHeader({
   onBack?: () => void;
   right?: ReactNode;
 }) {
+  const { t } = useLanguage();
   return (
     <NoxaTopBar
       title={title}
       subtitle={subtitle}
       left={
         <NoxaIconButton
-          accessibilityLabel="Go back"
+          accessibilityLabel={t("Go back")}
           icon="chevron-back"
           onPress={onBack ?? (() => router.back())}
           variant="ghost"

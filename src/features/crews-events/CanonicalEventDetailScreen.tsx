@@ -1,3 +1,5 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -5,7 +7,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
   ScrollView,
   Share,
   StyleSheet,
@@ -120,13 +121,14 @@ function validCoordinates(
 }
 
 function EventHeader({ onMore }: { onMore?: () => void }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.header}>
       <NoxaTopBar
         centered
         left={
           <NoxaIconButton
-            accessibilityLabel="Go back"
+            accessibilityLabel={t("Go back")}
             icon="chevron-back"
             onPress={() => router.back()}
             variant="ghost"
@@ -135,14 +137,14 @@ function EventHeader({ onMore }: { onMore?: () => void }) {
         right={
           onMore ? (
             <NoxaIconButton
-              accessibilityLabel="More event actions"
+              accessibilityLabel={t("More event actions")}
               icon="ellipsis-horizontal"
               onPress={onMore}
               variant="ghost"
             />
           ) : undefined
         }
-        subtitle="EVENT"
+        subtitle={t("EVENT")}
       />
     </View>
   );
@@ -159,6 +161,7 @@ function Hero({
   goingCount: number;
   compact: boolean;
 }) {
+  const { t } = useLanguage();
   return (
     <View>
       <NoxaSurface maskChildren style={[styles.hero, compact && styles.heroCompact]}>
@@ -171,8 +174,8 @@ function Hero({
       </NoxaSurface>
       <View style={styles.heroCopy}>
         <View style={styles.heroPills}>
-        <CanonicalPill label={categoryLabel(event)} />
-        <CanonicalPill label={lifecycleUrgency(event)} tone="accent" />
+        <CanonicalPill label={t(categoryLabel(event))} />
+        <CanonicalPill label={t(lifecycleUrgency(event))} tone="accent" />
         </View>
         <Text
           numberOfLines={3}
@@ -181,8 +184,7 @@ function Hero({
           {event.title.toUpperCase()}
         </Text>
         <Text style={styles.heroUrgency}>
-          {formatEventTimeLine(event)} · {goingCount} GOING
-        </Text>
+          {formatEventTimeLine(event)} · {goingCount} {t("GOING")}</Text>
         <Text numberOfLines={1} style={styles.heroLocation}>
           {event.location_name}
         </Text>
@@ -196,7 +198,7 @@ function Hero({
           <Text numberOfLines={1} style={styles.heroSocialText}>
             {goingCount
               ? `${Math.min(goingCount, 3)} familiar ${pluralize(Math.min(goingCount, 3), "driver")} and the community`
-              : "Be the first driver to confirm"}
+              : t("Be the first driver to confirm")}
           </Text>
         </View>
       </View>
@@ -211,6 +213,7 @@ function formatEventTimeLine(event: EventExperienceRow) {
 }
 
 function EssentialInfo({ event }: { event: EventExperienceRow }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.infoList}>
       <View style={styles.infoRow}>
@@ -218,7 +221,7 @@ function EssentialInfo({ event }: { event: EventExperienceRow }) {
           <Ionicons name="time-outline" size={16} color={colors.textMuted} />
         </View>
         <View style={styles.infoCopy}>
-          <Text style={styles.infoLabel}>TIME</Text>
+          <Text style={styles.infoLabel}>{t("TIME")}</Text>
           <Text style={styles.infoValue}>
             {formatEventDate(event.starts_at)} · {formatEventTimeLine(event)}
           </Text>
@@ -229,7 +232,7 @@ function EssentialInfo({ event }: { event: EventExperienceRow }) {
           <Ionicons name="location-outline" size={16} color={colors.textMuted} />
         </View>
         <View style={styles.infoCopy}>
-          <Text style={styles.infoLabel}>PLACE</Text>
+          <Text style={styles.infoLabel}>{t("PLACE")}</Text>
           <Text style={styles.infoValue}>{event.location_name}</Text>
         </View>
       </View>
@@ -239,8 +242,8 @@ function EssentialInfo({ event }: { event: EventExperienceRow }) {
             <Ionicons name="people-outline" size={16} color={colors.textMuted} />
           </View>
           <View style={styles.infoCopy}>
-            <Text style={styles.infoLabel}>CAPACITY</Text>
-            <Text style={styles.infoValue}>{event.capacity} confirmed drivers</Text>
+            <Text style={styles.infoLabel}>{t("CAPACITY")}</Text>
+            <Text style={styles.infoValue}>{event.capacity} {t("confirmed drivers")}</Text>
           </View>
         </View>
       ) : null}
@@ -249,6 +252,7 @@ function EssentialInfo({ event }: { event: EventExperienceRow }) {
 }
 
 export default function CanonicalEventDetailScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const eventId = typeof params.id === "string" ? params.id : "";
   const { isCompactHeight, isSmallPhone } = useResponsive();
@@ -516,13 +520,13 @@ export default function CanonicalEventDetailScreen() {
 
     if (!currentUser) {
       setIsDeleting(false);
-      Alert.alert("Unable to delete event", "You must be signed in to delete this event.");
+      Alert.alert(t("Unable to delete event"), t("You must be signed in to delete this event."));
       return;
     }
 
     if (currentUser.id !== event.creator_id) {
       setIsDeleting(false);
-      Alert.alert("Unable to delete event", "Only the event creator can delete this event.");
+      Alert.alert(t("Unable to delete event"), t("Only the event creator can delete this event."));
       return;
     }
 
@@ -535,13 +539,13 @@ export default function CanonicalEventDetailScreen() {
 
     if (deleteError) {
       setIsDeleting(false);
-      Alert.alert("Unable to delete event", deleteError.message);
+      Alert.alert(t("Unable to delete event"), deleteError.message);
       return;
     }
 
     if (!data?.length) {
       setIsDeleting(false);
-      Alert.alert("Unable to delete event", "No event was deleted. Please try again.");
+      Alert.alert(t("Unable to delete event"), t("No event was deleted. Please try again."));
       return;
     }
 
@@ -557,8 +561,8 @@ export default function CanonicalEventDetailScreen() {
       "Delete event?",
       `“${event.title}” and its attendance, saved, chat, and gallery records will be permanently removed.`,
       [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: () => void deleteEvent() },
+        { text: t("Cancel"), style: "cancel" },
+        { text: t("Delete"), style: "destructive", onPress: () => void deleteEvent() },
       ],
     );
   }, [deleteEvent, event, isDeleting]);
@@ -628,7 +632,7 @@ export default function CanonicalEventDetailScreen() {
 
     actions.push({
       key: "share",
-      label: "Share event",
+      label: t("Share event"),
       icon: "share-outline",
       onPress: () => void share(),
     });
@@ -636,7 +640,7 @@ export default function CanonicalEventDetailScreen() {
     if (isHost) {
       actions.push({
         key: "edit",
-        label: "Edit event",
+        label: t("Edit event"),
         icon: "create-outline",
         onPress: edit,
       });
@@ -653,7 +657,7 @@ export default function CanonicalEventDetailScreen() {
       if (event.cover_image_url) {
         actions.push({
           key: "remove-cover",
-          label: "Remove cover",
+          label: t("Remove cover"),
           icon: "trash-outline",
           destructive: true,
           disabled: saving,
@@ -700,7 +704,7 @@ export default function CanonicalEventDetailScreen() {
         <EventHeader />
         <View style={styles.state}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={styles.stateText}>Opening event…</Text>
+          <Text style={styles.stateText}>{t("Opening event…")}</Text>
         </View>
       </NoxaScreen>
     );
@@ -712,10 +716,10 @@ export default function CanonicalEventDetailScreen() {
         <EventHeader />
         <View style={styles.state}>
           <Ionicons name="calendar-outline" size={38} color={colors.primary} />
-          <Text style={styles.stateTitle}>Event unavailable</Text>
-          <Text style={styles.stateText}>{error || "This event no longer exists."}</Text>
+          <Text style={styles.stateTitle}>{t("Event unavailable")}</Text>
+          <Text style={styles.stateText}>{error || t("This event no longer exists.")}</Text>
           <NoxaButton
-            title="Go back"
+            title={t("Go back")}
             variant="secondary"
             onPress={() => router.back()}
           />
@@ -748,10 +752,10 @@ export default function CanonicalEventDetailScreen() {
         />
 
         {error ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)} style={styles.errorBanner}>
+          <NoxaMotionPressable accessibilityRole="button" accessibilityLabel={t("Dismiss error")} onPress={() => setError(null)} style={styles.errorBanner}>
             <Ionicons name="alert-circle-outline" size={16} color={colors.primaryHover} />
             <Text numberOfLines={2} style={styles.errorText}>{error}</Text>
-          </Pressable>
+          </NoxaMotionPressable>
         ) : null}
 
         <View style={styles.sectionFirst}>
@@ -769,43 +773,43 @@ export default function CanonicalEventDetailScreen() {
             )}
             <View style={styles.mapOverlayTop}>
               <Text style={styles.mapMeta}>
-                {validCoordinates(event) ? "NOXA MAP PREVIEW" : "LOCATION PREVIEW"}
+                {validCoordinates(event) ? t("NOXA MAP PREVIEW") : t("LOCATION PREVIEW")}
               </Text>
               <NoxaButton
                 disabled={!validCoordinates(event)}
                 leadingIcon={<Ionicons name="navigate" size={15} color={colors.text} />}
                 size="sm"
-                title="Navigate"
+                title={t("Navigate")}
                 variant="overlay"
                 onPress={navigate}
               />
             </View>
-            <Text style={styles.mapBrand}>NOXA NAVIGATION</Text>
+            <Text style={styles.mapBrand}>{t("NOXA NAVIGATION")}</Text>
           </View>
         </View>
 
         <View style={styles.sectionDivided}>
-          <CanonicalSectionHeader title="WHO'S GOING" action={`${goingCount}`} />
+          <CanonicalSectionHeader title={t("WHO'S GOING")} action={`${goingCount}`} />
           <View style={styles.goingCard}>
             <CanonicalAvatarStack profiles={attendees} total={goingCount} max={4} size={38} />
             <View style={styles.goingCopy}>
               <Text style={styles.goingTitle}>
                 {goingCount
                   ? `${Math.min(goingCount, 3)} familiar ${pluralize(Math.min(goingCount, 3), "driver")} · ${goingCount} total`
-                  : "No confirmed drivers yet"}
+                  : t("No confirmed drivers yet")}
               </Text>
               <Text style={styles.goingMeta}>
                 {goingCount
-                  ? "Friends, Crew members and other drivers"
-                  : "Confirm attendance to appear here"}
+                  ? t("Friends, Crew members and other drivers")
+                  : t("Confirm attendance to appear here")}
               </Text>
             </View>
           </View>
         </View>
 
         <View style={styles.sectionDivided}>
-          <CanonicalSectionHeader title="ORGANIZER" />
-          <Pressable
+          <CanonicalSectionHeader title={t("ORGANIZER")} />
+          <NoxaMotionPressable
             accessibilityRole="button"
             onPress={() => {
               if (crew) {
@@ -814,7 +818,7 @@ export default function CanonicalEventDetailScreen() {
                 router.push({ pathname: "/driver-profile/[id]", params: { id: creator.id } });
               }
             }}
-            style={({ pressed }) => [styles.organizerCard, pressed && styles.pressed]}
+            style={styles.organizerCard}
           >
             {crew?.logo_url ? (
               <Image source={{ uri: crew.logo_url }} style={styles.organizerLogo} />
@@ -823,19 +827,19 @@ export default function CanonicalEventDetailScreen() {
             )}
             <View style={styles.organizerCopy}>
               <Text style={styles.organizerEyebrow}>
-                ORGANIZED BY {crew ? "· CREW" : ""}
+                {t("ORGANIZED BY")}{crew ? "· CREW" : ""}
               </Text>
               <Text numberOfLines={1} style={styles.organizerTitle}>
                 {organizerName}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} />
-          </Pressable>
+          </NoxaMotionPressable>
         </View>
 
         {galleryPreview.length ? (
           <View style={styles.sectionDivided}>
-            <CanonicalSectionHeader title="PAST ATMOSPHERE" action={`${gallery.length} PHOTOS`} />
+            <CanonicalSectionHeader title={t("PAST ATMOSPHERE")} action={`${gallery.length} PHOTOS`} />
             <View style={styles.galleryRow}>
               {galleryPreview.map((item) => (
                 <Image key={item.id} source={{ uri: item.signedUrl }} style={styles.galleryImage} />
@@ -845,14 +849,14 @@ export default function CanonicalEventDetailScreen() {
         ) : null}
 
         <View style={styles.detailsSection}>
-          <Text style={styles.detailsEyebrow}>DETAILS</Text>
+          <Text style={styles.detailsEyebrow}>{t("DETAILS")}</Text>
           <Text style={styles.detailsText}>
             {event.description ||
               "The organizer has not added a full description yet. Check the location and time before driving."}
           </Text>
           <View style={styles.detailsDivider} />
           <Text style={styles.rulesText}>
-            Respect the location, local traffic rules and other drivers.
+            {t("Respect the location, local traffic rules and other drivers.")}
           </Text>
         </View>
 
@@ -860,7 +864,7 @@ export default function CanonicalEventDetailScreen() {
           <View style={styles.chatButtonWrap}>
             <NoxaButton
               leadingIcon={<Ionicons name="chatbubble-outline" size={17} color={colors.text} />}
-              title="Event chat"
+              title={t("Event chat")}
               variant="secondary"
               onPress={() =>
                 router.push({ pathname: "/event-chat", params: { id: event.id } })
@@ -885,12 +889,12 @@ export default function CanonicalEventDetailScreen() {
             fullWidth
             leadingIcon={myResponse === "going" ? <Ionicons name="checkmark" size={18} color={colors.text} /> : undefined}
             loading={rsvpBusy}
-            title={goingLabel}
+            title={t(goingLabel)}
             variant={myResponse === "going" ? "secondary" : "primary"}
             onPress={toggleGoing}
           />
           {myResponse === "going" ? (
-            <Text style={styles.manageHint}>Tap again to cancel attendance</Text>
+            <Text style={styles.manageHint}>{t("Tap again to cancel attendance")}</Text>
           ) : null}
         </View>
       ) : null}
@@ -901,7 +905,6 @@ export default function CanonicalEventDetailScreen() {
 const styles = StyleSheet.create({
   content: { paddingBottom: 150 },
   contentHost: { paddingBottom: 80 },
-  pressed: { opacity: 0.8, transform: [{ scale: 0.99 }] },
   header: { paddingHorizontal: spacing.md },
   hero: { height: 188, marginHorizontal: spacing.md, overflow: 'hidden', backgroundColor: 'transparent' },
   heroCompact: { height: 158 },

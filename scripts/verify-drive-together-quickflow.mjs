@@ -155,7 +155,7 @@ assert(
   'Cancel room must confirm, validate the backend result, and fail visibly instead of clearing UI optimistically.',
 );
 assert(
-  /onPanelVisibilityChange\(sheetVisible\)/.test(layer)
+  /onPanelVisibilityChange\(sheetPresented\)/.test(layer)
     && /!driveTogetherPanelVisible && !driveTogetherNavigation && selectedEvent/.test(map),
   'Drive Together must suppress competing event/route cards while its panel is visible.',
 );
@@ -212,10 +212,46 @@ assert(
     && /Math\.max\([\s\S]*projection\.remainingMeters[\s\S]*directDestinationMeters/.test(
       fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8'),
     )
-    && /arrived:\s*directDestinationMeters <= QUICK_DRIVE_ARRIVAL_METERS/.test(
+    && /arrived:\s*isConfirmedNavigationArrival\(route, projection, location, target, QUICK_DRIVE_ARRIVAL_METERS\)/.test(
       fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8'),
     ),
   'Drive Together arrival must be gated by physical distance to the destination, not route projection alone.',
+);
+
+const quickNavigationRuntime = fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8');
+assert(
+  /if \(maneuver\.type === 'depart'\) continue;/.test(quickNavigationRuntime)
+    && /progress === null \|\| progress < progressFraction/.test(quickNavigationRuntime),
+  'Departure and passed maneuvers must not freeze the next-turn instruction.',
+);
+assert(
+  !/return 'ARRIVED'/.test(quickNavigationRuntime.slice(quickNavigationRuntime.indexOf('export function formatQuickRemainingDistance')))
+    && /navigation\.projection\?\.arrived \? t\("ARRIVED"\) : formatQuickRemainingDistance\(myDistance\)/.test(layer),
+  'Only confirmed arrival may display ARRIVED; turn distance is always numeric.',
+);
+assert(
+  /const ownNavigationLocation = useMemo\(\(\) => currentLocation[\s\S]{0,420}accuracy: currentLocation\.accuracy,[\s\S]{0,120}timestamp: currentLocation\.timestamp,[\s\S]{0,100}: null, \[currentLocation\]\)/.test(layer),
+  'Local Drive Together navigation must never depend on delayed shared server positions.',
+);
+
+assert(
+  /const routeTarget = useMemo<RouteTarget \| null>/.test(navigation)
+    && /\[destinationVersion, destinationLatitude, destinationLongitude\]/.test(navigation)
+    && /destinationRef\.current = routeTarget;\s*resetRoute\(\)/.test(navigation)
+    && /const publishProgressRef = useRef\(publishProgress\)/.test(navigation),
+  'Equivalent shared destinations and publishing-consent changes must not restart local navigation.',
+);
+assert(
+  /routeGenerationRef\.current \+= 1;[\s\S]{0,200}routingPromiseRef\.current = null;/.test(navigation)
+    && /generation !== routeGenerationRef\.current/.test(navigation)
+    && /if \(routingPromiseRef\.current\) return;/.test(navigation)
+    && /if \(!location\) \{[\s\S]{0,320}setProjection\(null\);[\s\S]{0,80}setStatus\('locating'\)/.test(navigation),
+  'Obsolete routes must not overwrite current state; GPS loss must suppress old progress.',
+);
+assert(
+  /lastRouteAttemptAtRef\.current = Date\.now\(\)/.test(navigation)
+    && /Date\.now\(\) - lastRouteAttemptAtRef\.current >= QUICK_DRIVE_REROUTE_COOLDOWN_MS/.test(navigation),
+  'Automatic route retries must have a bounded request cadence.',
 );
 
 assert(
@@ -242,7 +278,9 @@ assert(
 );
 assert(
   /lineColor:\s*colors\.routeActive/.test(mapRuntime)
-    && /lineWidth:\s*7\.5/.test(mapRuntime)
+    && /lineWidth:\s*8\.5/.test(mapRuntime)
+    && /id="noxa-route-casing"[\s\S]{0,160}slot="top"[\s\S]{0,160}lineEmissiveStrength:\s*1/.test(mapRuntime)
+    && /id="noxa-route-line"[\s\S]{0,160}slot="top"[\s\S]{0,160}lineEmissiveStrength:\s*1/.test(mapRuntime)
     && /routeActive:\s*'#FF1744'/.test(
       fs.readFileSync('src/theme/colors.ts', 'utf8'),
     ),
@@ -263,21 +301,24 @@ assert(
   'Drive Together must expose navigation chrome and restore follow mode after a manual map pan.',
 );
 assert(
-  /followPadding=\{\{[\s\S]{0,180}paddingTop: 110[\s\S]{0,180}paddingBottom: 260/.test(mapRuntime)
-    && /followUserMode=\{UserTrackingMode\.FollowWithCourse\}/.test(mapRuntime),
-  'Driving camera must keep forward-looking screen space and follow the user course.',
+  /followPadding=\{\{[\s\S]{0,180}paddingTop: isRouteMode \? 220 : 100[\s\S]{0,180}paddingBottom: isRouteMode \? 110 : 100/.test(mapRuntime)
+    && /followUserMode=\{isRouteMode && useCourseBearing \? UserTrackingMode\.FollowWithCourse : UserTrackingMode\.Follow\}/.test(mapRuntime)
+    && /followUserLocation=\{followUserLocation && Boolean\(driverLocation\) && !nativeFollowSuspended\}/.test(mapRuntime)
+    && /COURSE_BEARING_ENTER_SPEED_MPS = 1\.5/.test(mapRuntime)
+    && /COURSE_BEARING_EXIT_SPEED_MPS = 0\.8/.test(mapRuntime),
+  'Driving camera must position the puck lower with forward screen space, follow course at driving speed, and avoid unstable course at rest.',
 );
 
 assert(
   /DriveTogetherMapLayer/.test(map)
-    && /accessibilityLabel="Drive Together"/.test(map)
+    && /accessibilityLabel=(?:"Drive Together"|\{t\(["']Drive Together["']\)\})/.test(map)
     && /setDriveTogetherOpen\(true\)/.test(map)
     && /for \(const driver of driveTogetherDrivers\) merged\.set\(driver\.user_id, driver\)/.test(map)
     && /routeDestination=\{driveTogetherNavigation\?\.destination/.test(map),
   'Home/Map must own the Drive Together entry, participant markers, route, and destination pin.',
 );
 assert(
-  !/accessibilityLabel="Group Drives"[\s\S]{0,300}router\.push\("\/group-drives"\)/.test(map),
+  !/accessibilityLabel=(?:"Group Drives"|\{t\(["']Group Drives["']\)\})[\s\S]{0,300}router\.push\("\/group-drives"\)/.test(map),
   'Home/Map must not send the primary Drive Together action into the legacy wizard.',
 );
 assert(

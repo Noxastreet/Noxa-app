@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Redirect } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -94,6 +95,7 @@ function nextPresentation(harness: PreviewHarness) {
 }
 
 function ParticipantStackPreviewContent() {
+  const { t } = useLanguage();
   const harnessRef = useRef<PreviewHarness | null>(null);
   if (!harnessRef.current) harnessRef.current = createPreviewHarness();
   const [presentation, setPresentation] = useState(() => nextPresentation(harnessRef.current!));
@@ -123,9 +125,9 @@ function ParticipantStackPreviewContent() {
         </View>
 
         <View style={styles.topBar}>
-          <NoxaTopBar title="Active Drive" subtitle="Participant Stack preview" />
+          <NoxaTopBar title={t("Active Drive")} subtitle={t("Participant Stack preview")} />
         </View>
-        <Text style={styles.simulationLabel}>SIMULATION · NO GPS</Text>
+        <Text style={styles.simulationLabel}>{t("SIMULATION · NO GPS")}</Text>
 
         <GroupDriveParticipantStack
           presentation={presentation}
@@ -142,8 +144,8 @@ function ParticipantStackPreviewContent() {
         <View style={styles.controls}>
           <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>
           <View style={styles.actions}>
-            <NoxaButton title="Next update" onPress={advance} size="md" style={styles.action} />
-            <NoxaButton title="Reset" onPress={reset} size="md" variant="secondary" style={styles.action} />
+            <NoxaButton title={t("Next update")} onPress={advance} size="md" style={styles.action} />
+            <NoxaButton title={t("Reset")} onPress={reset} size="md" variant="secondary" style={styles.action} />
           </View>
         </View>
       </View>

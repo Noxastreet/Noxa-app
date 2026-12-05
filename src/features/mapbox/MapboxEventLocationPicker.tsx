@@ -1,7 +1,9 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import Mapbox, { Camera, MapView, type MapState } from "@rnmapbox/maps";
 import { Ionicons } from "@expo/vector-icons";
 import { type ElementRef, useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Keyboard, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NoxaInput, NoxaListRow } from "@/src/components/ui";
@@ -47,6 +49,7 @@ function suggestionCaption(suggestion: SearchSuggestion) {
 }
 
 export function MapboxEventLocationPicker({ confirmLabel = "Confirm Location", headerTitle = "Exact event location", initialCoordinate, isLocating, onCancel, onConfirm, onUseCurrentLocation }: EventLocationPickerProps) {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<ElementRef<typeof Camera> | null>(null);
   const searchRequestRef = useRef(0);
@@ -164,7 +167,7 @@ export function MapboxEventLocationPicker({ confirmLabel = "Confirm Location", h
   }, [retrievingId]);
 
   if (!MAPBOX_ACCESS_TOKEN) {
-    return <View style={styles.screen}><MapboxStateView title="Mapbox token missing" message="Set EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN for the native map runtime." /><PickerHeader title={headerTitle} top={insets.top + spacing.md} onCancel={onCancel} /></View>;
+    return <View style={styles.screen}><MapboxStateView title={t("Mapbox token missing")} message={t("Set EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN for the native map runtime.")} /><PickerHeader title={headerTitle} top={insets.top + spacing.md} onCancel={onCancel} /></View>;
   }
 
   const confirmDisabled = !selected || isLocating || hasError || !isLoaded || retrievingId !== null;
@@ -197,11 +200,11 @@ export function MapboxEventLocationPicker({ confirmLabel = "Confirm Location", h
       {!hasError ? (
         <View style={[styles.searchOverlay, { top: searchTop }]}>
           <NoxaInput
-            accessibilityLabel="Search address or place"
+            accessibilityLabel={t("Search address or place")}
             autoCapitalize="words"
             autoCorrect={false}
             onChangeText={handleSearchChange}
-            placeholder="Search address or place"
+            placeholder={t("Search address or place")}
             returnKeyType="search"
             value={searchQuery}
             trailing={
@@ -230,20 +233,21 @@ export function MapboxEventLocationPicker({ confirmLabel = "Confirm Location", h
         </View>
       ) : null}
       <View style={[styles.footer, { bottom: insets.bottom + spacing.md }]}>
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(isLocating || hasError) }} disabled={isLocating || hasError} onPress={onUseCurrentLocation} style={({ pressed }) => [styles.locateButton, pressed && styles.pressed, (isLocating || hasError) && styles.disabled]}>
+        <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(isLocating || hasError) }} disabled={isLocating || hasError} onPress={onUseCurrentLocation} style={[styles.locateButton, (isLocating || hasError) && styles.disabled]}>
           {isLocating ? <ActivityIndicator color={colors.primaryHover} size="small" /> : <Ionicons name="navigate" size={16} color={colors.primaryHover} />}
           <Text style={styles.locateText}>{isLocating ? "Locating…" : "Use Current Location"}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(confirmDisabled) }} disabled={confirmDisabled} onPress={() => selected && onConfirm(selected)} style={({ pressed }) => [styles.confirmButton, pressed && styles.pressed, confirmDisabled && styles.disabled]}>
+        </NoxaMotionPressable>
+        <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: Boolean(confirmDisabled) }} disabled={confirmDisabled} onPress={() => selected && onConfirm(selected)} style={[styles.confirmButton, confirmDisabled && styles.disabled]}>
           <Text style={styles.confirmText}>{confirmLabel}</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
     </View>
   );
 }
 
 function PickerHeader({ title, top, onCancel }: { title: string; top: number; onCancel: () => void }) {
-  return <View style={[styles.header, { top }]}><Pressable accessibilityRole="button" hitSlop={8} onPress={onCancel}><Text style={styles.cancelText}>Cancel</Text></Pressable><Text style={styles.title}>{title}</Text><View style={styles.headerSpacer} /></View>;
+  const { t } = useLanguage();
+  return <View style={[styles.header, { top }]}><NoxaMotionPressable accessibilityRole="button" hitSlop={8} onPress={onCancel}><Text style={styles.cancelText}>{t("Cancel")}</Text></NoxaMotionPressable><Text style={styles.title}>{title}</Text><View style={styles.headerSpacer} /></View>;
 }
 
 const styles = StyleSheet.create({

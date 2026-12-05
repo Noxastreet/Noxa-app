@@ -1,13 +1,18 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   getCatalogVehicleGeneration,
   getCatalogVehicleMake,
   getCatalogVehicleModel,
 } from '@/src/data/vehicleCatalogRegistry';
+import { NoxaButton } from '@/src/components/ui';
+import Animated from 'react-native-reanimated';
+import { pickerMotion } from './motion';
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 import { createVehicleFromPicker, getVehicleQuickAddErrorMessage } from '../vehicleQuickAdd';
@@ -22,6 +27,7 @@ import { vehicleColorOptions, type VehicleColorOption } from './vehicleColors';
 type FinalizeStep = 'color' | 'photo' | 'confirm';
 
 type VehicleFinalizeFlowProps = {
+  quickSetup?: boolean;
   onBackToPicker: () => void;
   onSaved: (vehicleId: string) => void;
   selection: VehiclePickerSelection;
@@ -33,11 +39,14 @@ const progressByStep: Record<FinalizeStep, `${number}%`> = {
   confirm: '100%',
 };
 
-export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: VehicleFinalizeFlowProps) {
+export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSaved, selection }: VehicleFinalizeFlowProps) {
+  const { t } = useLanguage();
   const [step, setStep] = useState<FinalizeStep>('color');
+  const [direction, setDirection] = useState<'forward' | 'back'>('forward');
   const [selectedColor, setSelectedColor] = useState<VehicleColorOption | null>(null);
   const [coverAsset, setCoverAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const saving = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const vehicleType = selection.vehicleType ?? 'car';
@@ -85,6 +94,8 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
   };
 
   const goBack = () => {
+    if (isSaving) return;
+    setDirection('back');
     setSaveError(null);
 
     if (step === 'color') {
@@ -101,7 +112,8 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
   };
 
   const saveVehicle = async () => {
-    if (!selectedColor || isSaving) return;
+    if (!selectedColor || saving.current) return;
+    saving.current = true;
 
     setIsSaving(true);
     setSaveError(null);
@@ -114,24 +126,46 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
       });
       onSaved(vehicleId);
     } catch (error) {
+      saving.current = false;
       setSaveError(getVehicleQuickAddErrorMessage(error));
       setIsSaving(false);
     }
   };
 
+  if (quickSetup) return (
+    <View style={styles.root}>
+      <View style={styles.progressTrack}><View style={[styles.progressFill, { width: '100%' }]} /></View>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <VehiclePickerStage eyebrow={t("GARAGE")} title={t("Finish your vehicle")} subtitle={t("Choose a color. A photo is optional.")} onBack={isSaving ? undefined : onBackToPicker}>
+          <VehicleIdentityPreview generation={generation?.label} make={make?.name} model={model?.name} vehicleType={vehicleType} year={selection.year} />
+          <View pointerEvents={isSaving ? 'none' : 'auto'} style={styles.colorGrid}>
+            {vehicleColorOptions.map(option => <View key={option.id} style={styles.colorCell}><ColorCard color={option} selected={selectedColor?.id === option.id} onPress={() => { if (!isSaving) { setSelectedColor(option); setSaveError(null); } }} /></View>)}
+          </View>
+          <VehiclePhotoCard disabled={isSaving} onChoose={() => void choosePhoto()} onRemove={() => { if (!isSaving) setCoverAsset(null); }} photoUri={coverAsset?.uri ?? null} vehicleType={vehicleType} />
+          <Text style={styles.finalNoteText}>{t("Your vehicle is public by default. Change its visibility later in Garage.")}</Text>
+          {saveError ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{saveError}</Text> : null}
+        </VehiclePickerStage>
+      </ScrollView>
+      <View style={styles.quickFooter}>
+        <NoxaButton fullWidth title={t("Add to Garage")} disabled={!selectedColor || isSaving} loading={isSaving} onPress={() => void saveVehicle()} />
+      </View>
+    </View>
+  );
+
   return (
     <View style={styles.root}>
       <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: progressByStep[step] }]} />
+        <Animated.View layout={pickerMotion.layout} style={[styles.progressFill, { width: progressByStep[step] }]} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {step === 'color' ? (
           <VehiclePickerStage
-            eyebrow="YOUR VEHICLE"
+            direction={direction}
+            eyebrow={t("YOUR VEHICLE")}
             onBack={goBack}
-            subtitle="Choose the closest color. You can refine it later in Garage."
-            title="Choose color">
+            subtitle={t("Choose the closest color. You can refine it later in Garage.")}
+            title={t("Choose color")}>
             <VehicleIdentityPreview
               generation={generation?.label}
               make={make?.name}
@@ -153,23 +187,24 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
                 </View>
               ))}
             </View>
-            <Pressable
+            <NoxaMotionPressable
               accessibilityRole="button"
               disabled={!selectedColor}
-              onPress={() => setStep('photo')}
-              style={({ pressed }) => [styles.primaryButton, !selectedColor && styles.disabled, pressed && selectedColor && styles.pressed]}>
-              <Text style={styles.primaryButtonText}>CONTINUE</Text>
+              onPress={() => { setDirection('forward'); setStep('photo'); }}
+              style={[styles.primaryButton, !selectedColor && styles.disabled]}>
+              <Text style={styles.primaryButtonText}>{t("CONTINUE")}</Text>
               <Ionicons name="arrow-forward" size={17} color={colors.text} />
-            </Pressable>
+            </NoxaMotionPressable>
           </VehiclePickerStage>
         ) : null}
 
         {step === 'photo' ? (
           <VehiclePickerStage
-            eyebrow={selectedColor?.name.toUpperCase() ?? 'PHOTO'}
+            direction={direction}
+            eyebrow={selectedColor?.name.toUpperCase() ?? t("PHOTO")}
             onBack={goBack}
-            subtitle="Make the vehicle recognizable in Garage. A photo is optional."
-            title="Add a photo">
+            subtitle={t("Make the vehicle recognizable in Garage. A photo is optional.")}
+            title={t("Add a photo")}>
             <VehicleIdentityPreview
               generation={generation?.label}
               make={make?.name}
@@ -184,22 +219,23 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
               photoUri={coverAsset?.uri ?? null}
               vehicleType={vehicleType}
             />
-            <Pressable
+            <NoxaMotionPressable
               accessibilityRole="button"
-              onPress={() => setStep('confirm')}
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
-              <Text style={styles.primaryButtonText}>{coverAsset ? 'CONTINUE' : 'CONTINUE WITHOUT PHOTO'}</Text>
+              onPress={() => { setDirection('forward'); setStep('confirm'); }}
+              style={[styles.primaryButton]}>
+              <Text style={styles.primaryButtonText}>{coverAsset ? t("CONTINUE") : t("CONTINUE WITHOUT PHOTO")}</Text>
               <Ionicons name="arrow-forward" size={17} color={colors.text} />
-            </Pressable>
+            </NoxaMotionPressable>
           </VehiclePickerStage>
         ) : null}
 
         {step === 'confirm' && selectedColor ? (
           <VehiclePickerStage
-            eyebrow="READY FOR GARAGE"
+            direction={direction}
+            eyebrow={t("READY FOR GARAGE")}
             onBack={goBack}
-            subtitle="You can add power, tuning and other build details later."
-            title="Add to garage">
+            subtitle={t("You can add power, tuning and other build details later.")}
+            title={t("Add to garage")}>
             <View style={styles.finalCard}>
               <View style={styles.finalArtwork}>
                 {coverAsset ? (
@@ -219,20 +255,20 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
               </View>
               <View style={styles.finalNote}>
                 <Ionicons name="information-circle-outline" size={17} color={colors.textMuted} />
-                <Text style={styles.finalNoteText}>Saved as Public by default. Visibility can be changed later.</Text>
+                <Text style={styles.finalNoteText}>{t("Saved as Public by default. Visibility can be changed later.")}</Text>
               </View>
             </View>
 
             {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
 
-            <Pressable
+            <NoxaMotionPressable
               accessibilityRole="button"
               disabled={isSaving}
               onPress={() => void saveVehicle()}
-              style={({ pressed }) => [styles.primaryButton, isSaving && styles.disabled, pressed && !isSaving && styles.pressed]}>
+              style={[styles.primaryButton, isSaving && styles.disabled]}>
               {isSaving ? <ActivityIndicator color={colors.text} size="small" /> : <Ionicons name="add" size={18} color={colors.text} />}
-              <Text style={styles.primaryButtonText}>{isSaving ? 'ADDING…' : 'ADD TO GARAGE'}</Text>
-            </Pressable>
+              <Text style={styles.primaryButtonText}>{isSaving ? t("ADDING…") : t("ADD TO GARAGE")}</Text>
+            </NoxaMotionPressable>
           </VehiclePickerStage>
         ) : null}
       </ScrollView>
@@ -241,6 +277,7 @@ export function VehicleFinalizeFlow({ onBackToPicker, onSaved, selection }: Vehi
 }
 
 const styles = StyleSheet.create({
+  quickFooter: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md, borderTopColor: colors.divider, borderTopWidth: StyleSheet.hairlineWidth },
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -256,7 +293,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xl,
-    paddingBottom: 120,
+    paddingBottom: spacing.xxl,
   },
   colorGrid: {
     flexDirection: 'row',

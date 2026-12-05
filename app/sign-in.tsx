@@ -1,6 +1,8 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { NoxaAuthField, NoxaAuthScreen, NoxaSocialAuth } from '@/src/components/auth';
 import { NoxaButton } from '@/src/components/ui';
@@ -46,32 +48,34 @@ function getSignInErrorMessage(error?: SignInAuthError | null) {
 }
 
 export default function SignInScreen() {
+  const { t } = useLanguage();
   return (
     <NoxaAuthScreen
       footer={
         <View style={styles.footer}>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/sign-up')} style={styles.switchButton}>
+          <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/sign-up')} style={styles.switchButton}>
             <Text style={styles.switchText}>
-              Don&apos;t have an account? <Text style={styles.switchLink}>Sign Up</Text>
+              {t("Don't have an account? ")}<Text style={styles.switchLink}>{t("Sign Up")}</Text>
             </Text>
-          </Pressable>
-          <Pressable
+          </NoxaMotionPressable>
+          <NoxaMotionPressable
             accessibilityRole="button"
             onPress={() => router.push('/forgot-password')}
             style={styles.forgotButton}>
-            <Text style={styles.forgotText}>Forgot password?</Text>
-          </Pressable>
+            <Text style={styles.forgotText}>{t("Forgot password?")}</Text>
+          </NoxaMotionPressable>
         </View>
       }
       onBack={() => router.back()}
-      subtitle="Sign in to continue your journey."
-      title="Welcome back.">
+      subtitle={t("Sign in to continue your journey.")}
+      title={t("Welcome back.")}>
       <SignInForm />
     </NoxaAuthScreen>
   );
 }
 
 function SignInForm() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -152,7 +156,7 @@ function SignInForm() {
 
     const normalizedEmail = email.trim().toLowerCase();
     if (!emailPattern.test(normalizedEmail)) {
-      setErrors({ email: 'Enter a valid email address.' });
+      setErrors({ email: t("Enter a valid email address.") });
       return;
     }
 
@@ -171,8 +175,8 @@ function SignInForm() {
       if (error) {
         setResendMessage(
           error.message.toLowerCase().includes('rate')
-            ? 'Please wait before requesting another confirmation email.'
-            : 'Unable to resend the confirmation email. Please try again.',
+            ? t("Please wait before requesting another confirmation email.")
+            : t("Unable to resend the confirmation email. Please try again."),
         );
         return;
       }
@@ -187,7 +191,7 @@ function SignInForm() {
   };
 
   const resendTitle =
-    secondsRemaining > 0 ? `Resend in ${secondsRemaining}s` : 'Resend confirmation email';
+    secondsRemaining > 0 ? t("Resend in {seconds}s", { seconds: String(secondsRemaining) }) : t("Resend confirmation email");
 
   return (
     <View style={styles.form}>
@@ -195,10 +199,10 @@ function SignInForm() {
         autoCapitalize="none"
         autoComplete="email"
         editable={!isLoading}
-        error={errors.email}
+        error={errors.email ? t(errors.email) : undefined}
         inputMode="email"
         keyboardType="email-address"
-        label="Email"
+        label={t("Email")}
         onChangeText={(value) => {
           setEmail(value);
           setNeedsConfirmation(false);
@@ -214,8 +218,8 @@ function SignInForm() {
         autoCapitalize="none"
         autoComplete="password"
         editable={!isLoading}
-        error={errors.password}
-        label="Password"
+        error={errors.password ? t(errors.password) : undefined}
+        label={t("Password")}
         onChangeText={setPassword}
         onTogglePassword={() => setShowPassword((current) => !current)}
         passwordVisible={showPassword}
@@ -226,7 +230,7 @@ function SignInForm() {
         value={password}
       />
 
-      {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
+      {errors.form ? <Text style={styles.formError}>{t(errors.form)}</Text> : null}
 
       {needsConfirmation ? (
         <View style={styles.confirmationRecovery}>
@@ -238,7 +242,7 @@ function SignInForm() {
             title={resendTitle}
             variant="secondary"
           />
-          {resendMessage ? <Text style={styles.resendMessage}>{resendMessage}</Text> : null}
+          {resendMessage ? <Text style={styles.resendMessage}>{t(resendMessage)}</Text> : null}
         </View>
       ) : null}
 
@@ -248,7 +252,7 @@ function SignInForm() {
           fullWidth
           loading={isLoading}
           onPress={handleSignIn}
-          title="Sign In"
+          title={t("Sign In")}
         />
       </View>
       <NoxaSocialAuth />

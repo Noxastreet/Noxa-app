@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ import {
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 export default function GroupDriveDetailsEditorScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string; crewId?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : null;
   const requestedCrewId = typeof params.crewId === 'string' ? params.crewId : null;
@@ -87,30 +89,30 @@ export default function GroupDriveDetailsEditorScreen() {
         title={editMode ? 'EDIT DETAILS' : driveSessionId ? 'EDIT DRIVE' : 'NEW GROUP DRIVE'}
         subtitle={crewId ? 'Crew context · invite-only' : 'Invite-only by design'}
       />
-      {!editMode ? <GroupDriveStep current={1} label="Drive details" /> : null}
+      {!editMode ? <GroupDriveStep current={1} label={t("Drive details")} /> : null}
       <View style={styles.intro}>
         <Text style={styles.title}>{editMode ? 'Update this drive.' : 'Name the shared intention.'}</Text>
-        <Text style={styles.body}>Keep it clear. The people you invite should know what this drive is for.</Text>
+        <Text style={styles.body}>{t("Keep it clear. The people you invite should know what this drive is for.")}</Text>
       </View>
       <View style={styles.form}>
         <NoxaInput
           autoCapitalize="sentences"
           editable={!loading && !saving}
-          label="Title"
+          label={t("Title")}
           maxLength={100}
           onChangeText={setTitle}
-          placeholder="Night coast drive"
+          placeholder={t("Night coast drive")}
           returnKeyType="next"
           value={title}
         />
         <NoxaInput
           editable={!loading && !saving}
           hint={`${description.length}/1000 · optional`}
-          label="Description"
+          label={t("Description")}
           maxLength={1000}
           multiline
           onChangeText={setDescription}
-          placeholder="A short note for invited drivers"
+          placeholder={t("A short note for invited drivers")}
           style={styles.descriptionInput}
           textAlignVertical="top"
           value={description}
@@ -131,7 +133,7 @@ export default function GroupDriveDetailsEditorScreen() {
           fullWidth
           loading={saving}
           onPress={() => void continueFlow()}
-          title={editMode ? 'Save changes' : 'Continue'}
+          title={editMode ? 'Save changes' : t("Continue")}
           trailingIcon={editMode ? undefined : <Ionicons name="arrow-forward" size={18} color={colors.text} />}
         />
       </View>

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
@@ -117,6 +118,7 @@ export function MapDriverCard({
   onRelationshipChange,
   onInviteToDrive,
 }: Props) {
+  const { t } = useLanguage();
   const [profile, setProfile] = useState<DriverProfile | null>(null);
   const [vehicle, setVehicle] = useState<VehiclePreview | null>(null);
   const [relationship, setRelationship] = useState<Relationship>('none');
@@ -324,7 +326,7 @@ export function MapDriverCard({
   } = (() => {
     if (relationship === 'self') {
       return {
-        title: 'Your profile',
+        title: t("Your profile"),
         icon: 'person-outline' as const,
         disabled: false,
         onPress: () => openDetail('profile'),
@@ -332,7 +334,7 @@ export function MapDriverCard({
     }
     if (isInDrive) {
       return {
-        title: 'In Drive Together',
+        title: t("In Drive Together"),
         icon: 'navigate' as const,
         disabled: true,
         onPress: () => undefined,
@@ -340,7 +342,7 @@ export function MapDriverCard({
     }
     if (relationship === 'mutual') {
       return {
-        title: 'Invite to Drive',
+        title: t("Invite to Drive"),
         icon: 'navigate-outline' as const,
         disabled: false,
         onPress: () => {
@@ -352,7 +354,7 @@ export function MapDriverCard({
     }
     if (relationship === 'outgoing') {
       return {
-        title: 'Connection sent',
+        title: t("Connection sent"),
         icon: 'time-outline' as const,
         disabled: true,
         onPress: () => undefined,
@@ -360,14 +362,14 @@ export function MapDriverCard({
     }
     if (relationship === 'incoming') {
       return {
-        title: 'Accept',
+        title: t("Accept"),
         icon: 'person-add-outline' as const,
         disabled: false,
         onPress: () => void connect(),
       };
     }
     return {
-      title: 'Connect',
+      title: t("Connect"),
       icon: 'person-add-outline' as const,
       disabled: false,
       onPress: () => void connect(),
@@ -399,16 +401,16 @@ export function MapDriverCard({
               {relationship === 'mutual' ? (
                 <View style={styles.friendBadge}>
                   <Ionicons name="checkmark" size={10} color={colors.text} />
-                  <Text style={styles.friendBadgeText}>FRIEND</Text>
+                  <Text style={styles.friendBadgeText}>{t("FRIEND")}</Text>
                 </View>
               ) : null}
-              {sharedCrew ? <Text style={styles.username}>Shared Crew</Text> : null}
+              {sharedCrew ? <Text style={styles.username}>{t("Shared Crew")}</Text> : null}
             </View>
           </View>
         </View>
 
         <NoxaIconButton
-          accessibilityLabel="Close driver card"
+          accessibilityLabel={t("Close driver card")}
           icon="close"
           iconSize={18}
           onPress={onClose}
@@ -420,13 +422,13 @@ export function MapDriverCard({
       {loading ? (
         <View style={styles.loading}>
           <ActivityIndicator color={colors.primary} size="small" />
-          <Text style={styles.loadingText}>Loading driver…</Text>
+          <Text style={styles.loadingText}>{t("Loading driver…")}</Text>
         </View>
       ) : (
         <NoxaDetailReveal>
           {mapIdentityAllowed && vehicle ? (
             <NoxaPressableSurface
-              accessibilityLabel={car ? `Open ${car}` : 'Open vehicle'}
+              accessibilityLabel={car ? `Open ${car}` : t("Open vehicle")}
               accessibilityRole="button"
               contentStyle={styles.vehicle}
               onPress={() => openDetail('vehicle')}>
@@ -445,25 +447,25 @@ export function MapDriverCard({
                 </View>
               )}
               <View style={styles.vehicleCopy}>
-                <Text style={styles.vehicleEyebrow}>VEHICLE</Text>
+                <Text style={styles.vehicleEyebrow}>{t("VEHICLE")}</Text>
                 <Text numberOfLines={1} style={styles.vehicleName}>
-                  {car ?? 'Public vehicle'}
+                  {car ?? t("Public vehicle")}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={colors.textQuiet} />
             </NoxaPressableSurface>
           ) : !error ? (
             <Text style={styles.loadingText}>
-              {unavailable ? 'This driver is private or no longer available.'
-                : !mapIdentityAllowed ? 'Identity is private on the map.'
-                  : 'No public primary vehicle.'}
+              {unavailable ? t("This driver is private or no longer available.")
+                : !mapIdentityAllowed ? t("Identity is private on the map.")
+                  : t("No public primary vehicle.")}
             </Text>
           ) : null}
 
           {error ? (
             <View style={styles.loading}>
-              <Text accessibilityRole="alert" style={[styles.error, { flex: 1 }]}>{error}</Text>
-              <NoxaButton title="Retry" variant="secondary" size="sm" onPress={() => void load()} />
+              <Text accessibilityRole="alert" style={[styles.error, { flex: 1 }]}>{t(error)}</Text>
+              <NoxaButton title={t("Retry")} variant="secondary" size="sm" onPress={() => void load()} />
             </View>
           ) : null}
 
@@ -485,7 +487,7 @@ export function MapDriverCard({
                 onPress={() => openDetail('profile')}
                 size="md"
                 style={styles.secondaryAction}
-                title="Profile"
+                title={t("Profile")}
                 variant="secondary"
               />
             ) : null}

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { StyleSheet, View } from 'react-native';
 
 import { colors, radius } from '@/src/theme';
@@ -8,11 +9,12 @@ type NoxaLogoMarkProps = {
 };
 
 export function NoxaLogoMark({ size = 156, compact = false }: NoxaLogoMarkProps) {
+  const { t } = useLanguage();
   const scale = size / 156;
   const strokeWidth = (compact ? 15 : 18) * scale;
 
   return (
-    <View accessibilityLabel="Noxa logo mark" style={[styles.stage, { width: size, height: size }]}>
+    <View accessibilityLabel={t("Noxa logo mark")} style={[styles.stage, { width: size, height: size }]}>
       <View style={[styles.redHalo, { width: size * 1.36, height: size * 0.52, top: size * 0.58 }]} />
       <View style={[styles.baseLightLine, { width: size * 1.58, top: size * 0.82 }]} />
       <View style={[styles.baseLightCore, { width: size * 0.42, top: size * 0.815 }]} />

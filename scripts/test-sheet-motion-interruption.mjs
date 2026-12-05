@@ -17,6 +17,7 @@ for (const [path, name] of [
     const callbacks = [];
     const completions = [];
     const token = new Proxy({}, { get: () => 16 });
+    const timings = [];
     const react = {
       useState(value) {
         const index = states.length;
@@ -36,7 +37,7 @@ for (const [path, name] of [
     const animation = {
       Value,
       spring: () => ({}),
-      timing: () => ({}),
+      timing: (value, config) => { timings.push(config); return {}; },
       parallel: () => ({ start: (complete) => { if (complete) completions.push(complete); } }),
     };
     const exports = {};
@@ -44,9 +45,10 @@ for (const [path, name] of [
       exports,
       require(module) {
         if (module === 'react') return react;
+        if (module === '@/src/i18n/language') return { useLanguage: () => ({ t: (key, values) => key.replace(/\{(\w+)\}/g, (match, name) => values?.[name] ?? match), language: 'en', locale: 'en-GB' }) };
         if (module === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
         if (module === 'react-native') return {
-          Animated: animation, StyleSheet: { create: (styles) => styles }, PanResponder: { create: () => ({ panHandlers: {} }) },
+          Animated: animation, Easing: { cubic: () => {}, inOut: fn => fn }, StyleSheet: { create: (styles) => styles }, PanResponder: { create: () => ({ panHandlers: {} }) },
           useWindowDimensions: () => ({ height: 800 }),
         };
         if (module === 'react-native-reanimated') return { useReducedMotion: () => reduced };
@@ -70,9 +72,8 @@ for (const [path, name] of [
       assert.equal(states[0], true, name + ' must remain visible after a stale dismiss completion.');
       assert.equal(delivered, 0, name + ' must not run stale navigation/destructive actions.');
       // The component clears its dismissing flag when parent visibility reopens.
-      const dismissing = refs.find((ref) => ref.current === true);
-      assert.ok(dismissing);
-      dismissing.current = false;
+      // Opening now clears the dismiss lock itself.
+      assert.ok(timings.some(config => config.toValue === 800), name + ' must travel fully off-screen before unmount.');
       dismiss(() => { delivered += 1; });
       completions.shift()({ finished: true });
       assert.equal(states[0], false);

@@ -1,3 +1,6 @@
+import { useLanguage, getLanguage } from '@/src/i18n/language';
+import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Image } from "expo-image";
@@ -11,7 +14,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import Animated, {
@@ -55,14 +57,20 @@ import {
 import {
   prepareDriveRoute,
   projectDriveLocation,
+  isReliableNavigationFix,
+  isConfirmedNavigationArrival,
+  projectContinuousNavigationLocation,
+  type NavigationProjectionHistory,
   type PreparedDriveRoute,
 } from "@/src/features/group-drive/runtime/routeProgress";
+import { emptyQuickRerouteState, updateQuickRerouteState, QUICK_DRIVE_REROUTE_METERS } from "@/src/features/group-drive/runtime/quickNavigation";
 import {
   endNoxaNavigationLiveActivity,
   endOrphanedNoxaRouteLiveActivities,
   syncNoxaNavigationLiveActivity,
 } from "@/src/features/group-drive/liveActivity";
 import { MapboxLiveMapCompat } from "@/src/features/mapbox/MapboxLiveMapCompat";
+import { useNavigationVoice } from "@/src/features/group-drive/runtime/useNavigationVoice";
 import type {
   LiveMapHandle,
   MapRegion,
@@ -138,7 +146,7 @@ type EventMarkerRow = {
   latitude: number;
   longitude: number;
 };
-type LatLng = { latitude: number; longitude: number };
+type LatLng = { latitude: number; longitude: number; timestamp?: number; accuracy?: number | null };
 type PresenceLocationPayload = {
   latitude: number;
   longitude: number;
@@ -163,7 +171,7 @@ type RouteResult = {
   durationSeconds: number;
   maneuvers?: RouteManeuver[];
 };
-type RouteStatus = "idle" | "loading" | "ready" | "error";
+type RouteStatus = "idle" | "loading" | "ready" | "rerouting" | "error";
 type MapDataRequestState = "loading" | "ready" | "error";
 
 type MapCameraOwner =
@@ -184,6 +192,8 @@ const DRIVER_LOCATION_MIN_WRITE_MS = 30_000;
 const DRIVER_LIST_REFRESH_MS = 15 * 1000;
 const ROUTE_REQUEST_TIMEOUT_MS = 14_000;
 const MAPBOX_LOCATION_STATE_MIN_MS = 750;
+const MAPBOX_FRESH_LOCATION_MS = 10_000;
+const MAPBOX_FRESH_LOCATION_ACCURACY_METERS = 100;
 const ROUTE_ARRIVAL_METERS = 45;
 const NEARBY_RADIUS_METERS = 25_000;
 const MAX_MAP_DRIVERS = 200;
@@ -251,10 +261,10 @@ function distanceBetweenMeters(a: LatLng, b: LatLng) {
   return 2 * earthRadius * Math.asin(Math.sqrt(haversine));
 }
 
-function formatEventTime(value: string) {
+function formatEventTime(value: string, locale: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Time TBA";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(locale, {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -372,10 +382,10 @@ function formatDuration(seconds: number) {
   return `${hours} hr ${String(minutes).padStart(2, "0")} min`;
 }
 
-function formatArrivalTime(seconds: number) {
+function formatArrivalTime(seconds: number, locale: string) {
   if (!Number.isFinite(seconds)) return "—";
   const arrival = new Date(Date.now() + Math.max(0, seconds) * 1000);
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
   }).format(arrival);
@@ -404,12 +414,13 @@ function nextEventManeuver(
     | { maneuver: RouteManeuver; progress: number; distanceMeters: number }
     | null = null;
   for (const maneuver of route.maneuvers ?? []) {
+    if (maneuver.type === "depart") continue;
     const projection = projectDriveLocation(
       prepared,
       maneuver.latitude,
       maneuver.longitude,
     );
-    if (!projection || projection.progressFraction + 0.002 < progressFraction) continue;
+    if (!projection || projection.progressFraction < progressFraction) continue;
     const distanceMeters = Math.max(
       0,
       route.distanceMeters * (projection.progressFraction - progressFraction),
@@ -459,6 +470,7 @@ function EventCard({
   onClose: () => void;
   onRoute: () => void;
 }) {
+  const { t, locale } = useLanguage();
   const canRoute = hasValidCoordinates(event);
   return (
     <Animated.View
@@ -471,15 +483,15 @@ function EventCard({
         style={styles.eventCard}>
       <View style={styles.eventCardHeader}>
         <View style={styles.eventCardCopy}>
-          <Text style={styles.cardKicker}>{getEventLifecycle(event) === "live" ? "Live event" : "Upcoming event"}</Text>
+          <Text style={styles.cardKicker}>{getEventLifecycle(event) === "live" ? t("Live event") : t("Upcoming event")}</Text>
           <Text style={styles.cardTitle} numberOfLines={2}>
             {event.title}
           </Text>
           <Text style={styles.cardSubtitle}>
-            {formatEventTime(event.starts_at)}
+            {formatEventTime(event.starts_at, locale)}
           </Text>
           <Text style={styles.cardLocation} numberOfLines={1}>
-            {event.location_name ?? "Exact location selected"}
+            {event.location_name ?? t("Exact location selected")}
           </Text>
         </View>
         <View style={styles.eventCardHeaderActions}>
@@ -487,7 +499,7 @@ function EventCard({
             <Ionicons name="calendar-outline" size={18} color={colors.text} />
           </View>
           <NoxaIconButton
-            accessibilityLabel="Close event preview"
+            accessibilityLabel={t("Close event preview")}
             icon="close"
             iconSize={18}
             onPress={onClose}
@@ -506,17 +518,17 @@ function EventCard({
           }
           size="md"
           style={styles.eventDetailsButton}
-          title="View details"
+          title={t("View details")}
           variant="ghost"
         />
         <NoxaButton
-          accessibilityLabel="Route to event"
+          accessibilityLabel={t("Route to event")}
           disabled={!canRoute}
           leadingIcon={<Ionicons name="navigate" size={15} color={colors.text} />}
           onPress={onRoute}
           size="md"
           style={styles.eventPrimaryButton}
-          title="Route"
+          title={t("Route")}
         />
       </View>
       </NoxaSurface>
@@ -553,6 +565,7 @@ function RouteCard({
   onRetry: () => void;
   onAddDriver: () => void;
 }) {
+  const { t } = useLanguage();
   const loading = status === "loading";
   return (
     <Animated.View
@@ -565,13 +578,13 @@ function RouteCard({
         style={styles.routeCard}>
       <View style={styles.routeHeader}>
         <View style={styles.routeTitleWrap}>
-          <Text style={styles.cardKicker}>NOXA route</Text>
+          <Text style={styles.cardKicker}>{t("NOXA route")}</Text>
           <Text style={styles.routeTitle} numberOfLines={1}>
             {event.title}
           </Text>
         </View>
         <NoxaIconButton
-          accessibilityLabel="Exit route mode"
+          accessibilityLabel={t("Exit route mode")}
           icon="close"
           iconSize={18}
           onPress={onClose}
@@ -586,7 +599,7 @@ function RouteCard({
             key="route-loading"
             style={styles.routeStatusRow}>
             <ActivityIndicator color={colors.primary} size="small" />
-            <Text style={styles.routeStatusTextInline}>Building road route…</Text>
+            <Text style={styles.routeStatusTextInline}>{t("Building road route…")}</Text>
           </Animated.View>
         ) : route ? (
           <Animated.View
@@ -604,7 +617,7 @@ function RouteCard({
         ) : (
           <Animated.View entering={ROUTE_STATE_ENTER} key="route-error">
             <Text style={styles.routeStatusText}>
-              {message ?? "Route unavailable. Keep exploring the NOXA map."}
+              {t(message ?? "Route unavailable. Keep exploring the NOXA map.")}
             </Text>
           </Animated.View>
         )}
@@ -612,7 +625,7 @@ function RouteCard({
       {route && canFollow ? (
         <NoxaButton
           accessibilityLabel={
-            following ? "Stop following current location" : "Follow route"
+            following ? t("Stop following current location") : t("Follow route")
           }
           leadingIcon={
             <Ionicons
@@ -624,18 +637,18 @@ function RouteCard({
           onPress={onFollowToggle}
           size="md"
           style={styles.routeFollowButton}
-          title={following ? "Following" : "Follow"}
-          variant={following ? "primary" : "secondary"}
+          title={following ? t("Following") : "Start navigation"}
+          variant="primary"
         />
       ) : null}
       {route ? (
         <NoxaButton
-          accessibilityLabel="Add a driver to this event route"
+          accessibilityLabel={t("Add a driver to this event route")}
           leadingIcon={<Ionicons name="people-outline" size={16} color={colors.text} />}
           onPress={onAddDriver}
           size="md"
           style={styles.routeFollowButton}
-          title="Add driver"
+          title={t("Add driver")}
           variant="secondary"
         />
       ) : null}
@@ -644,7 +657,7 @@ function RouteCard({
           onPress={onRetry}
           size="sm"
           style={styles.routeRetryButton}
-          title="Retry route"
+          title={t("Retry route")}
           variant="secondary"
         />
       ) : null}
@@ -670,6 +683,81 @@ function routeManeuverIcon(modifier: string | null | undefined): keyof typeof Io
   }
 }
 
+// Both solo and shared navigation use the same glanceable guidance and trip metrics.
+function DrivingGuidance({
+  instruction, distance, modifier, arrived = false,
+}: {
+  instruction: string;
+  distance: string | null;
+  modifier?: string | null;
+  arrived?: boolean;
+}) {
+  return (
+    <NoxaSurface level="overlay" style={styles.routeFocusInstruction}>
+      <View style={styles.routeFocusTurnIcon}>
+        <Ionicons name={arrived ? "checkmark" : routeManeuverIcon(modifier)}
+          size={36} color={arrived ? colors.success : colors.text} />
+      </View>
+      <View style={styles.routeFocusInstructionCopy}>
+        {distance ? <Text style={styles.routeFocusDistance}>{distance}</Text> : null}
+        <Text numberOfLines={2} style={styles.routeFocusInstructionText}>{instruction}</Text>
+      </View>
+    </NoxaSurface>
+  );
+}
+
+function DrivingTripMetrics({
+  destination, meters, seconds, participantCount,
+}: {
+  destination: string;
+  meters: number | null;
+  seconds: number | null;
+  participantCount?: number;
+}) {
+  const { t, locale } = useLanguage();
+  return (
+    <NoxaSurface level="overlay" style={styles.routeFocusMetrics}>
+      <Text numberOfLines={1} style={styles.routeFocusDestination}>{destination}</Text>
+      <View style={styles.routeFocusMetricRow}>
+        <View style={styles.drivingMetric}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatDuration(seconds)}</Text>
+          <Text style={styles.drivingMetricLabel}>{t("Remaining")}</Text>
+        </View>
+        <View style={styles.drivingMetric}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{meters === null ? "—" : formatDistance(meters)}</Text>
+          <Text style={styles.drivingMetricLabel}>{t("Distance")}</Text>
+        </View>
+        <View style={styles.drivingMetric}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={styles.routeFocusMetricStrong}>{seconds === null ? "—" : formatArrivalTime(seconds, locale)}</Text>
+          <Text style={styles.drivingMetricLabel}>{t("ETA")}</Text>
+        </View>
+      </View>
+      {participantCount !== undefined ? (
+        <View style={styles.drivingGroupStatus}>
+          <Ionicons name="people-outline" size={16} color={colors.textMuted} />
+          <Text style={styles.drivingGroupText}>{participantCount} {t("drivers · Drive Together")}</Text>
+        </View>
+      ) : null}
+    </NoxaSurface>
+  );
+}
+
+type NavigationVoiceControl = ReturnType<typeof useNavigationVoice>;
+function DrivingVoiceButton({ voice }: { voice: NavigationVoiceControl }) {
+  return (
+    <NoxaIconButton
+      accessibilityLabel={voice.enabled ? "Mute navigation voice" : "Unmute navigation voice"}
+      accessibilityHint={voice.enabled ? "Voice guidance is on" : "Voice guidance is off"}
+      disabled={!voice.ready}
+      icon={voice.enabled ? "volume-high" : "volume-mute"}
+      iconSize={22}
+      size={48}
+      variant="overlay"
+      onPress={voice.toggle}
+    />
+  );
+}
+
 function RouteFocusOverlay({
   event,
   remainingDistanceMeters,
@@ -681,6 +769,12 @@ function RouteFocusOverlay({
   bottomInset,
   onRecenter,
   onExit,
+  gpsUnavailable,
+  routeUnavailable,
+  routeUpdating,
+  routeOffCourse,
+  voice,
+  onBottomHeightChange,
 }: {
   event: EventMarkerRow;
   remainingDistanceMeters: number | null;
@@ -694,11 +788,19 @@ function RouteFocusOverlay({
   bottomInset: number;
   onRecenter: () => void;
   onExit: () => void;
+  gpsUnavailable: boolean;
+  routeUnavailable: boolean;
+  routeUpdating: boolean;
+  routeOffCourse: boolean;
+  voice: NavigationVoiceControl;
+  onBottomHeightChange: (height: number) => void;
 }) {
-  const instruction = arrived
+  const { t } = useLanguage();
+  const unavailable = gpsUnavailable || routeUnavailable || routeUpdating || routeOffCourse;
+  const instruction = gpsUnavailable ? "Waiting for GPS" : routeUpdating ? "Recalculating route" : routeUnavailable ? "Route unavailable" : routeOffCourse ? "Off route" : arrived
     ? "You have arrived"
     : nextManeuver?.maneuver.instruction || `Continue to ${event.title}`;
-  const instructionDistance = arrived
+  const instructionDistance = unavailable ? null : arrived
     ? "ARRIVED"
     : nextManeuver
       ? formatDistance(nextManeuver.distanceMeters)
@@ -707,69 +809,39 @@ function RouteFocusOverlay({
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
       <View style={[styles.routeFocusTop, { top: topInset + spacing.sm }]}>
-        <NoxaSurface level="overlay" style={styles.routeFocusInstruction}>
-          <View style={styles.routeFocusTurnIcon}>
-            <Ionicons
-              name={
-                arrived
-                  ? "checkmark"
-                  : routeManeuverIcon(nextManeuver?.maneuver.modifier)
-              }
-              size={24}
-              color={arrived ? colors.success : colors.text}
-            />
-          </View>
-          <View style={styles.routeFocusInstructionCopy}>
-            {instructionDistance ? (
-              <Text style={styles.routeFocusDistance}>{instructionDistance}</Text>
-            ) : null}
-            <Text numberOfLines={2} style={styles.routeFocusInstructionText}>
-              {instruction}
-            </Text>
-          </View>
-        </NoxaSurface>
+        <DrivingGuidance instruction={instruction} distance={instructionDistance}
+          modifier={unavailable ? null : nextManeuver?.maneuver.modifier} arrived={!unavailable && arrived} />
 
-        <NoxaIconButton
-          accessibilityLabel="End route navigation"
-          icon="close"
-          iconSize={20}
-          onPress={onExit}
-          size={44}
-          variant="overlay"
-        />
-      </View>
-
-      <View style={[styles.routeFocusBottom, { bottom: bottomInset + spacing.md }]}>
-        <NoxaSurface level="overlay" style={styles.routeFocusMetrics}>
-          <Text numberOfLines={1} style={styles.routeFocusDestination}>
-            {event.title}
-          </Text>
-          <View style={styles.routeFocusMetricRow}>
-            <Text style={styles.routeFocusMetricStrong}>
-              {formatDistance(remainingDistanceMeters ?? 0)}
-            </Text>
-            <View style={styles.routeFocusDot} />
-            <Text style={styles.routeFocusMetricStrong}>
-              {formatDuration(remainingDurationSeconds ?? 0)}
-            </Text>
-            <Text style={styles.routeFocusArrival}>
-              {remainingDurationSeconds === null
-                ? ""
-                : `ETA ${formatArrivalTime(remainingDurationSeconds)}`}
-            </Text>
-          </View>
-        </NoxaSurface>
-
-        {!following ? (
+        <View style={styles.drivingTopControls}>
           <NoxaIconButton
-            accessibilityLabel="Resume route following"
-            icon="locate"
+            accessibilityLabel={t("End route navigation")}
+            icon="close"
             iconSize={20}
-            onPress={onRecenter}
-            size={50}
+            onPress={onExit}
+            size={48}
             variant="overlay"
           />
+          <DrivingVoiceButton voice={voice} />
+        </View>
+      </View>
+
+      <View pointerEvents="box-none"
+        onLayout={({ nativeEvent }) => onBottomHeightChange(nativeEvent.layout.height)}
+        style={[styles.routeFocusBottom, { bottom: bottomInset + spacing.md }]}>
+        {!following ? (
+          <View pointerEvents="box-none" style={styles.drivingRecenterRow}>
+            <NoxaIconButton
+              accessibilityLabel={t("Resume route following")}
+              icon="locate"
+              iconSize={22}
+              onPress={onRecenter}
+              size={50}
+              variant="overlay"
+            />
+          </View>
         ) : null}
+        <DrivingTripMetrics destination={event.title} meters={unavailable ? null : remainingDistanceMeters}
+          seconds={unavailable ? null : remainingDurationSeconds} />
       </View>
     </View>
   );
@@ -783,6 +855,9 @@ function DriveTogetherNavigationChrome({
   bottomInset,
   onRecenter,
   onOpenPanel,
+  gpsUnavailable,
+  voice,
+  onBottomHeightChange,
 }: {
   navigation: DriveTogetherNavigationOverlay;
   following: boolean;
@@ -791,90 +866,81 @@ function DriveTogetherNavigationChrome({
   bottomInset: number;
   onRecenter: () => void;
   onOpenPanel: () => void;
+  gpsUnavailable: boolean;
+  voice: NavigationVoiceControl;
+  onBottomHeightChange: (height: number) => void;
 }) {
-  const instruction =
-    navigation.nextInstruction || `Continue to ${navigation.destinationTitle}`;
-  const instructionDistance =
-    navigation.distanceToNextManeuverMeters === null
-      ? null
-      : formatDistance(navigation.distanceToNextManeuverMeters);
+  const { t } = useLanguage();
+  const arrived = !gpsUnavailable && navigation.status === "arrived";
+  const waiting = gpsUnavailable || navigation.status === "locating" || navigation.status === "routing"
+    || navigation.status === "rerouting" || navigation.status === "error";
+  const instruction = arrived ? "You have arrived"
+    : gpsUnavailable || navigation.status === "locating" ? "Waiting for GPS"
+    : navigation.status === "routing" ? "Finding your route…"
+    : navigation.status === "rerouting" ? "Recalculating route…"
+    : navigation.status === "error" ? "Route unavailable"
+    : navigation.nextInstruction || `Continue to ${navigation.destinationTitle}`;
+  const instructionDistance = arrived ? "ARRIVED"
+    : waiting || navigation.distanceToNextManeuverMeters === null
+      ? null : formatDistance(navigation.distanceToNextManeuverMeters);
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
       <View style={[styles.driveNavigationTop, { top: topInset + spacing.sm }]}>
-        <NoxaSurface level="overlay" style={styles.driveNavigationInstruction}>
-          <View style={styles.routeFocusTurnIcon}>
-            <Ionicons name="navigate" size={24} color={colors.text} />
-          </View>
-          <View style={styles.routeFocusInstructionCopy}>
-            {instructionDistance ? (
-              <Text style={styles.routeFocusDistance}>{instructionDistance}</Text>
-            ) : null}
-            <Text numberOfLines={2} style={styles.routeFocusInstructionText}>
-              {instruction}
-            </Text>
-          </View>
-        </NoxaSurface>
+        <DrivingGuidance instruction={instruction} distance={instructionDistance}
+          modifier={waiting ? null : navigation.nextManeuverModifier} arrived={arrived} />
 
-        {panelVisible && !following ? (
-          <NoxaIconButton
-            accessibilityLabel="Recenter Drive Together navigation"
-            icon="locate"
-            iconSize={20}
-            onPress={onRecenter}
-            size={44}
-            variant="overlay"
-          />
-        ) : (
-          <NoxaIconButton
-            accessibilityLabel="Open Drive Together"
-            icon="people-outline"
-            iconSize={20}
-            onPress={onOpenPanel}
-            size={44}
-            variant="overlay"
-          />
-        )}
-      </View>
-
-      {!panelVisible ? (
-        <View style={[styles.driveNavigationBottom, { bottom: bottomInset + spacing.md }]}>
-          <TouchableOpacity
-            accessibilityLabel="Open Drive Together details"
-            accessibilityRole="button"
-            activeOpacity={0.82}
-            onPress={onOpenPanel}
-            style={styles.driveNavigationSummaryPressable}
-          >
-            <NoxaSurface level="overlay" style={styles.driveNavigationSummary}>
-              <Text numberOfLines={1} style={styles.routeFocusDestination}>
-                {navigation.destinationTitle}
-              </Text>
-              <View style={styles.routeFocusMetricRow}>
-                <Text style={styles.routeFocusMetricStrong}>
-                  {formatDistance(navigation.remainingDistanceMeters ?? 0)}
-                </Text>
-                <View style={styles.routeFocusDot} />
-                <Text style={styles.routeFocusMetricStrong}>
-                  {formatDuration(navigation.remainingDurationSeconds ?? 0)}
-                </Text>
-                <Text style={styles.driveNavigationDrivers}>
-                  {navigation.participantCount} drivers
-                </Text>
-              </View>
-            </NoxaSurface>
-          </TouchableOpacity>
-
-          {!following ? (
+        <View style={styles.drivingTopControls}>
+          {panelVisible && !following ? (
             <NoxaIconButton
-              accessibilityLabel="Recenter Drive Together navigation"
+              accessibilityLabel={t("Recenter Drive Together navigation")}
               icon="locate"
               iconSize={20}
               onPress={onRecenter}
-              size={50}
+              size={48}
               variant="overlay"
             />
+          ) : (
+            <NoxaIconButton
+              accessibilityLabel={t("Open Drive Together")}
+              icon="people-outline"
+              iconSize={20}
+              onPress={onOpenPanel}
+              size={48}
+              variant="overlay"
+            />
+          )}
+          <DrivingVoiceButton voice={voice} />
+        </View>
+      </View>
+
+      {!panelVisible ? (
+        <View pointerEvents="box-none"
+          onLayout={({ nativeEvent }) => onBottomHeightChange(nativeEvent.layout.height)}
+          style={[styles.driveNavigationBottom, { bottom: bottomInset + spacing.md }]}>
+          {!following ? (
+            <View pointerEvents="box-none" style={styles.drivingRecenterRow}>
+              <NoxaIconButton
+                accessibilityLabel={t("Recenter Drive Together navigation")}
+                icon="locate"
+                iconSize={22}
+                onPress={onRecenter}
+                size={50}
+                variant="overlay"
+              />
+            </View>
           ) : null}
+          <NoxaMotionPressable
+            accessibilityLabel={t("Open Drive Together details")}
+            accessibilityRole="button"
+            onPress={onOpenPanel}
+            style={styles.driveNavigationSummaryPressable}
+          >
+            <DrivingTripMetrics destination={navigation.destinationTitle}
+              meters={waiting ? null : navigation.remainingDistanceMeters}
+              seconds={waiting ? null : navigation.remainingDurationSeconds}
+              participantCount={navigation.participantCount} />
+          </NoxaMotionPressable>
         </View>
       ) : null}
     </View>
@@ -882,6 +948,7 @@ function DriveTogetherNavigationChrome({
 }
 
 export default function LiveMapScreen() {
+  const { t, locale } = useLanguage();
   const params = useLocalSearchParams<{
     focusEventId?: string | string[];
     mapMode?: string | string[];
@@ -903,9 +970,9 @@ export default function LiveMapScreen() {
   const [driveTogetherNavigation, setDriveTogetherNavigation] =
     useState<DriveTogetherNavigationOverlay | null>(null);
 
+  const hideRootTabs =
+    driveTogetherPanelVisible || Boolean(driveTogetherNavigation) || isRouteFocusMode;
   useEffect(() => {
-    const hideRootTabs =
-      driveTogetherPanelVisible || Boolean(driveTogetherNavigation) || isRouteFocusMode;
     navigation.setOptions({
       tabBarStyle: hideRootTabs ? { display: "none" } : undefined,
     });
@@ -913,12 +980,7 @@ export default function LiveMapScreen() {
     return () => {
       navigation.setOptions({ tabBarStyle: undefined });
     };
-  }, [
-    driveTogetherNavigation,
-    driveTogetherPanelVisible,
-    isRouteFocusMode,
-    navigation,
-  ]);
+  }, [hideRootTabs, navigation]);
   const [isDriveTogetherFollowing, setIsDriveTogetherFollowing] = useState(false);
   const [isDriveTogetherDestinationPicking, setIsDriveTogetherDestinationPicking] =
     useState(false);
@@ -935,10 +997,14 @@ export default function LiveMapScreen() {
   );
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [routeStatus, setRouteStatus] = useState<RouteStatus>("idle");
+  const [navigationClock, setNavigationClock] = useState(Date.now());
+  const [drivingBottomHeight, setDrivingBottomHeight] = useState(132);
   const [routeMessage, setRouteMessage] = useState<string | null>(null);
   const [isRouteFollowing, setIsRouteFollowing] = useState(false);
   const [isCameraAwayFromUser, setIsCameraAwayFromUser] = useState(false);
   const routeRequestKeyRef = useRef<string | null>(null);
+  const soloRerouteRef = useRef(emptyQuickRerouteState());
+  const soloProjectionHistoryRef = useRef<NavigationProjectionHistory | null>(null);
   const routeRequestIdRef = useRef(0);
   const routeAbortControllerRef = useRef<AbortController | null>(null);
   const eventRouteLiveActivityIdRef = useRef<string | null>(null);
@@ -1025,7 +1091,7 @@ export default function LiveMapScreen() {
     || isRouteFocusMode
     || driveTogetherPanelVisible
     || Boolean(driveTogetherNavigation);
-  driverLocationRef.current = driverLocation;
+  // The accepted location stream owns this ref. React renders must not roll it back.
   activeDriversRef.current = activeDrivers;
 
   const liveDriverBroadcastSignature = useMemo(() => {
@@ -1043,30 +1109,54 @@ export default function LiveMapScreen() {
       .join("|");
   }, [activeDrivers, driverLocation]);
 
+  // Age the navigation fix independently of native camera/puck visibility.
+  const navigationActive = isRouteMode || Boolean(driveTogetherNavigation);
+  useEffect(() => {
+    if (!navigationActive || !isAppForeground) return;
+    setNavigationClock(Date.now());
+    const interval = setInterval(() => setNavigationClock(Date.now()), 5_000);
+    return () => clearInterval(interval);
+  }, [navigationActive, isAppForeground]);
+  const navigationLocation = !permissionDenied && !locationError
+    && isReliableNavigationFix(driverLocation, Math.max(navigationClock, Date.now()))
+    ? driverLocation : null;
+
   const preparedEventRoute = useMemo(
     () => prepareEventRoute(route),
     [route],
   );
   const eventRouteProjection = useMemo(
     () =>
-      preparedEventRoute && driverLocation
-        ? projectDriveLocation(
-            preparedEventRoute,
-            driverLocation.latitude,
-            driverLocation.longitude,
+      preparedEventRoute && navigationLocation
+        ? projectContinuousNavigationLocation(
+            preparedEventRoute, navigationLocation, soloProjectionHistoryRef.current,
           )
         : null,
-    [driverLocation, preparedEventRoute],
+    [navigationLocation, preparedEventRoute],
   );
-  const routeRemainingDistanceMeters =
-    eventRouteProjection?.remainingMeters ?? route?.distanceMeters ?? null;
+  useEffect(() => {
+    if (!preparedEventRoute || !navigationLocation) {
+      soloProjectionHistoryRef.current = null;
+      return;
+    }
+    if (eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= 45) {
+      soloProjectionHistoryRef.current = {
+        route: preparedEventRoute, fix: navigationLocation,
+        progressFraction: eventRouteProjection.progressFraction,
+        distanceFromRouteMeters: eventRouteProjection.distanceFromRouteMeters,
+      };
+    }
+  }, [preparedEventRoute, navigationLocation, eventRouteProjection]);
+  const routeRemainingDistanceMeters = eventRouteProjection && navigationLocation && selectedEvent
+    ? Math.max(eventRouteProjection.remainingMeters, distanceBetweenMeters(navigationLocation, selectedEvent))
+    : isRouteFocusMode ? null : route?.distanceMeters ?? null;
   const routeRemainingDurationSeconds =
     route && eventRouteProjection
-      ? Math.max(
+      ? eventRouteProjection.distanceFromRouteMeters > 65 ? null : Math.max(
           0,
           route.durationSeconds * (1 - eventRouteProjection.progressFraction),
         )
-      : route?.durationSeconds ?? null;
+      : isRouteFocusMode ? null : route?.durationSeconds ?? null;
 
   useEffect(() => {
     const currentActivityId = eventRouteLiveActivityIdRef.current;
@@ -1115,9 +1205,32 @@ export default function LiveMapScreen() {
       ),
     [eventRouteProjection?.progressFraction, preparedEventRoute, route],
   );
-  const routeArrived =
-    routeRemainingDistanceMeters !== null
-    && routeRemainingDistanceMeters <= ROUTE_ARRIVAL_METERS;
+  const routeArrived = !!preparedEventRoute && !!eventRouteProjection && !!navigationLocation && !!selectedEvent
+    && isConfirmedNavigationArrival(preparedEventRoute, eventRouteProjection, navigationLocation, selectedEvent, ROUTE_ARRIVAL_METERS);
+
+  const voice = useNavigationVoice(driveTogetherNavigation ? {
+    sessionKey: "group:" + driveTogetherNavigation.voiceSessionKey,
+    available: isAppForeground && isMapFocused && Boolean(navigationLocation) && driveTogetherNavigation.voiceAvailable,
+    arrived: driveTogetherNavigation.status === "arrived",
+    maneuver: driveTogetherNavigation.voiceManeuverKey && driveTogetherNavigation.nextInstruction
+      && driveTogetherNavigation.distanceToNextManeuverMeters !== null ? {
+        key: driveTogetherNavigation.voiceManeuverKey,
+        instruction: driveTogetherNavigation.nextInstruction,
+        distanceMeters: driveTogetherNavigation.distanceToNextManeuverMeters,
+      } : null,
+  } : {
+    sessionKey: isRouteFocusMode && selectedEvent ? "solo:" + selectedEvent.id : null,
+    available: isAppForeground && isMapFocused && isRouteFocusMode && routeStatus === "ready"
+      && Boolean(navigationLocation) && Boolean(eventRouteProjection)
+      && (eventRouteProjection?.distanceFromRouteMeters ?? Infinity) <= QUICK_DRIVE_REROUTE_METERS,
+    arrived: routeArrived,
+    maneuver: routeNextManeuver ? {
+      key: [routeNextManeuver.maneuver.latitude, routeNextManeuver.maneuver.longitude,
+        routeNextManeuver.maneuver.type, routeNextManeuver.maneuver.instruction].join(":"),
+      instruction: routeNextManeuver.maneuver.instruction,
+      distanceMeters: routeNextManeuver.distanceMeters,
+    } : null,
+  });
 
   const initialRegion = useMemo(() => pointRegion(THESSALONIKI), []);
 
@@ -1147,6 +1260,12 @@ export default function LiveMapScreen() {
   const handleMapboxUserLocation = useCallback((point: LatLng) => {
     const now = Date.now();
     const previous = driverLocationRef.current;
+    const timestamp = point.timestamp;
+    if (!hasValidLatLng(point.latitude, point.longitude)) return;
+    if (timestamp !== undefined && (!Number.isFinite(timestamp) || now - timestamp > 30_000 || timestamp > now + 5_000)) return;
+    if (previous?.timestamp !== undefined && timestamp !== undefined && timestamp <= previous.timestamp) return;
+    if (point.accuracy != null && (!Number.isFinite(point.accuracy) || point.accuracy < 0)) return;
+    if (point.accuracy != null && point.accuracy > 100 && previous?.timestamp !== undefined && now - previous.timestamp < 15_000 && previous.accuracy != null && previous.accuracy <= 100) return;
     driverLocationRef.current = point;
 
     const movedMeters = previous
@@ -1186,6 +1305,16 @@ export default function LiveMapScreen() {
     [isRouteMode],
   );
 
+  const freshMapLocation = useCallback(() => {
+    const point = driverLocationRef.current;
+    if (!point || !hasValidLatLng(point.latitude, point.longitude)) return null;
+    const age = Date.now() - (point.timestamp ?? 0);
+    if (age < -5_000 || age > MAPBOX_FRESH_LOCATION_MS) return null;
+    if (point.accuracy == null || !Number.isFinite(point.accuracy)
+        || point.accuracy < 0 || point.accuracy > MAPBOX_FRESH_LOCATION_ACCURACY_METERS) return null;
+    return point;
+  }, []);
+
   const loadDriverLocation = useCallback(
     async ({
       requestPermission,
@@ -1218,10 +1347,19 @@ export default function LiveMapScreen() {
           return null;
         }
         if (isMountedRef.current) setPermissionDenied(false);
+        if (!(await Location.hasServicesEnabledAsync())) {
+          invalidateDriverLocation("Location Services are off. Enable GPS, then retry.");
+          if (isMountedRef.current) setLocationError("Location Services are off.");
+          return null;
+        }
+        // The native stream is authoritative. Avoid making a second provider
+        // compete with a current position just to focus or recenter the map.
+        const fresh = freshMapLocation();
+        if (fresh) return fresh;
         let positionRequest = locationPositionRequestRef.current;
         if (!positionRequest) {
           positionRequest = Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
+            accuracy: Location.Accuracy.High,
           });
           locationPositionRequestRef.current = positionRequest;
           void positionRequest.then(
@@ -1239,11 +1377,24 @@ export default function LiveMapScreen() {
         const point = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
+          timestamp: position.timestamp,
+          accuracy: position.coords.accuracy,
         };
-        driverLocationRef.current = point;
-        if (isMountedRef.current) setDriverLocation(point);
-        return point;
+        handleMapboxUserLocation(point);
+        return driverLocationRef.current;
       } catch {
+        // A one-shot request can fail even while the Mapbox stream is healthy.
+        // Retain a fresh sample only after revalidating OS permission/services.
+        if (freshMapLocation()) {
+          const canRetain = await Promise.all([
+            Location.getForegroundPermissionsAsync(),
+            Location.hasServicesEnabledAsync(),
+          ]).then(([permission, enabled]) =>
+            enabled && permission.status === Location.PermissionStatus.GRANTED,
+          ).catch(() => false);
+          const fresh = canRetain ? freshMapLocation() : null;
+          if (fresh) return fresh;
+        }
         invalidateDriverLocation(
           "Current location is unavailable. Check GPS, then retry.",
         );
@@ -1260,7 +1411,7 @@ export default function LiveMapScreen() {
         }
       }
     },
-    [invalidateDriverLocation],
+    [freshMapLocation, handleMapboxUserLocation, invalidateDriverLocation],
   );
 
   const deletePresence = useCallback(async (userId?: string | null) => {
@@ -1847,12 +1998,13 @@ export default function LiveMapScreen() {
           return lifecycle === "scheduled" || lifecycle === "live";
         });
 
-      eventsRef.current = rows;
+      const stableRows = retainEqualSnapshot(eventsRef.current, rows, equalScalarRows);
+      eventsRef.current = stableRows;
       if (isMountedRef.current) {
-        setEvents(rows);
+        setEvents(stableRows);
         setEventsRequestState("ready");
       }
-      return rows;
+      return stableRows;
     } catch (error) {
       logMapDataFailure("events", error);
       if (isMountedRef.current) setEventsRequestState("error");
@@ -1868,7 +2020,8 @@ export default function LiveMapScreen() {
     activeDriversRefreshInFlightRef.current = true;
     const requestId = activeDriversRequestIdRef.current + 1;
     activeDriversRequestIdRef.current = requestId;
-    if (isMountedRef.current) setActiveDriversRequestState("loading");
+    // A background reconciliation must not flash the initial loading state.
+    if (isMountedRef.current) setActiveDriversRequestState(current => current === "ready" ? current : "loading");
 
     try {
       const { data: sessionData, error: sessionError } =
@@ -1977,8 +2130,14 @@ export default function LiveMapScreen() {
           : driver;
       });
 
-      activeDriversRef.current = mergedDrivers;
-      setActiveDrivers(mergedDrivers);
+      const stableDrivers = retainEqualSnapshot(activeDriversRef.current, mergedDrivers, (a, b) => {
+        const { profile: aProfile, ...aPresence } = a;
+        const { profile: bProfile, ...bPresence } = b;
+        return equalScalarRows(aPresence, bPresence)
+          && (aProfile === bProfile || (aProfile !== null && bProfile !== null && equalScalarRows(aProfile, bProfile)));
+      });
+      activeDriversRef.current = stableDrivers;
+      setActiveDrivers(stableDrivers);
       setActiveDriversRequestState("ready");
     } catch (error) {
       logMapDataFailure("drivers", error);
@@ -2365,9 +2524,9 @@ export default function LiveMapScreen() {
           if (!isRouteMode) animateTo(eventRegion(focused));
           return;
         }
-        if (point) animateTo(pointRegion(point));
-        else if (rows[0]) animateTo(eventRegion(rows[0]));
-        else animateTo(pointRegion(THESSALONIKI));
+        // Native user-follow owns the initial user frame. Do not issue a competing one-shot camera move.
+        if (!point && rows[0]) animateTo(eventRegion(rows[0]));
+        else if (!point) animateTo(pointRegion(THESSALONIKI));
       })();
       return () => {
         isActive = false;
@@ -2395,9 +2554,10 @@ export default function LiveMapScreen() {
     setRouteMessage(null);
     setRouteStatus(isRouteMode && focusEventId ? "loading" : "idle");
     routeRequestKeyRef.current = null;
+    soloRerouteRef.current = emptyQuickRerouteState();
   }, [focusEventId, isRouteMode]);
 
-  const requestRoute = useCallback(async (retry = false) => {
+  const requestRoute = useCallback(async (retry = false, rerouting = false) => {
     if (!isRouteMode || !focusEventId || !selectedEvent) return;
     if (selectedEvent.id !== focusEventId) return;
     if (!hasValidCoordinates(selectedEvent)) {
@@ -2407,7 +2567,8 @@ export default function LiveMapScreen() {
       return;
     }
     const origin = driverLocationRef.current;
-    if (!origin || !hasValidLatLng(origin.latitude, origin.longitude)) {
+    if (!isReliableNavigationFix(origin)) {
+      if (rerouting) return;
       setRoute(null);
       setRouteStatus("error");
       setRouteMessage(
@@ -2420,6 +2581,7 @@ export default function LiveMapScreen() {
 
     const requestKey = `${focusEventId}:` +
       `${selectedEvent.latitude.toFixed(5)},${selectedEvent.longitude.toFixed(5)}`;
+    if (rerouting && routeAbortControllerRef.current) return;
     if (!retry && routeRequestKeyRef.current === requestKey) return;
 
     const requestId = routeRequestIdRef.current + 1;
@@ -2428,9 +2590,11 @@ export default function LiveMapScreen() {
     routeAbortControllerRef.current?.abort();
     const controller = new AbortController();
     routeAbortControllerRef.current = controller;
-    setIsRouteFollowing(false);
-    setRoute(null);
-    setRouteStatus("loading");
+    if (!rerouting) {
+      setIsRouteFollowing(false);
+      setRoute(null);
+    }
+    setRouteStatus(rerouting ? "rerouting" : "loading");
     setRouteMessage(null);
 
     let nextRoute: RouteResult | null = null;
@@ -2446,6 +2610,7 @@ export default function LiveMapScreen() {
         "event-route",
         {
           body: {
+            language: getLanguage(),
             origin,
             destination: {
               latitude: selectedEvent.latitude,
@@ -2491,8 +2656,8 @@ export default function LiveMapScreen() {
         data.coordinates.every((point) =>
           hasValidLatLng(point.latitude, point.longitude),
         ) &&
-        Number.isFinite(data.distanceMeters) &&
-        Number.isFinite(data.durationSeconds)
+        Number.isFinite(data.distanceMeters) && data.distanceMeters > 0 &&
+        Number.isFinite(data.durationSeconds) && data.durationSeconds >= 0
       ) {
         nextRoute = data;
       } else {
@@ -2531,12 +2696,19 @@ export default function LiveMapScreen() {
       ) {
         return;
       }
+      if (rerouting && !nextRoute) {
+        // Keep the previous road geometry; do not jump to overview on failure.
+        setRouteStatus("ready");
+        setRouteMessage(nextMessage);
+        return;
+      }
       setRoute(nextRoute);
       setRouteStatus(nextRoute ? "ready" : "error");
       setRouteMessage(nextRoute ? null : nextMessage);
-      if (nextRoute) {
+      if (nextRoute && !rerouting) {
         const readyRoute = nextRoute;
-        requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (routeRequestIdRef.current !== requestId || !isMountedRef.current) return;
           fitRouteToMap(
             readyRoute.coordinates,
             {
@@ -2544,8 +2716,8 @@ export default function LiveMapScreen() {
               longitude: selectedEvent.longitude,
             },
             origin,
-          ),
-        );
+          );
+        });
       }
     }
   }, [
@@ -2557,8 +2729,20 @@ export default function LiveMapScreen() {
   ]);
 
   useEffect(() => {
-    void requestRoute();
-  }, [driverLocation, requestRoute]);
+    if (navigationLocation) void requestRoute();
+  }, [navigationLocation, requestRoute]);
+
+  useEffect(() => {
+    if (!isRouteFocusMode || !navigationLocation || !eventRouteProjection || routeArrived) {
+      soloRerouteRef.current = { ...soloRerouteRef.current, offRouteConfirmations: 0 };
+      return;
+    }
+    if (routeStatus !== "ready" || routeAbortControllerRef.current || !isAppForeground) return;
+    const result = updateQuickRerouteState(soloRerouteRef.current,
+      eventRouteProjection.distanceFromRouteMeters, Date.now(), navigationLocation);
+    soloRerouteRef.current = result.state;
+    if (result.shouldReroute) void requestRoute(true, true);
+  }, [isRouteFocusMode, navigationLocation, eventRouteProjection, routeArrived, routeStatus, isAppForeground, requestRoute]);
 
   useEffect(() => {
     return () => {
@@ -2569,6 +2753,8 @@ export default function LiveMapScreen() {
   }, []);
 
   const closeRouteMode = useCallback(() => {
+    setSelectedEvent(null);
+    setIsCameraAwayFromUser(false);
     const activityId = eventRouteLiveActivityIdRef.current;
     if (activityId) {
       eventRouteLiveActivityIdRef.current = null;
@@ -2628,14 +2814,8 @@ export default function LiveMapScreen() {
     });
     if (point) {
       setIsCameraAwayFromUser(false);
-      if (isRouteFollowing) {
-        setIsRouteFollowing(false);
-        requestAnimationFrame(() => animateTo(pointRegion(point)));
-      } else {
-        animateTo(pointRegion(point));
-      }
     }
-  }, [animateTo, isRouteFollowing, loadDriverLocation]);
+  }, [loadDriverLocation]);
 
   const toggleRouteFollow = useCallback(() => {
     const point = driverLocationRef.current;
@@ -2667,13 +2847,12 @@ export default function LiveMapScreen() {
       !isRouteMode ||
       routeStatus !== "ready" ||
       !route ||
-      !point ||
-      !hasValidLatLng(point.latitude, point.longitude)
+      !isReliableNavigationFix(point)
     ) {
       return;
     }
 
-    mapRef.current?.animateToRegion(pointRegion(point), 250);
+    // The native follow camera performs the transition; do not race it with setCamera.
     setIsCameraAwayFromUser(false);
     setIsRouteFocusMode(true);
     setIsRouteFollowing(true);
@@ -2690,7 +2869,6 @@ export default function LiveMapScreen() {
     const point = driverLocationRef.current;
     if (!point || !hasValidLatLng(point.latitude, point.longitude)) return;
     setIsCameraAwayFromUser(false);
-    mapRef.current?.animateToRegion(pointRegion(point), 220);
     setIsRouteFollowing(true);
   }, []);
 
@@ -2698,7 +2876,6 @@ export default function LiveMapScreen() {
     const point = driverLocationRef.current;
     if (!point || !hasValidLatLng(point.latitude, point.longitude)) return;
     setIsCameraAwayFromUser(false);
-    mapRef.current?.animateToRegion(pointRegion(point), 220);
     setIsDriveTogetherFollowing(true);
   }, []);
 
@@ -2761,6 +2938,9 @@ export default function LiveMapScreen() {
         if (enteringDrive) {
           setIsCameraAwayFromUser(false);
           setIsDriveTogetherFollowing(true);
+        } else {
+          // GPS progress updates must not reset route state or root navigation.
+          return;
         }
 
         setIsRouteFollowing(false);
@@ -2774,8 +2954,10 @@ export default function LiveMapScreen() {
         setRouteMessage(null);
         router.setParams({ mapMode: undefined, focusEventId: undefined });
       } else {
+        const wasDriving = driveTogetherFollowSessionRef.current !== null;
         driveTogetherFollowSessionRef.current = null;
         setIsDriveTogetherFollowing(false);
+        if (wasDriving) setIsCameraAwayFromUser(false);
       }
     },
     [],
@@ -2910,13 +3092,13 @@ export default function LiveMapScreen() {
           longitude: event.longitude,
           label: event.title,
           subtitle: [
-            formatEventTime(event.starts_at),
+            formatEventTime(event.starts_at, locale),
             event.location_name ?? null,
           ]
             .filter(Boolean)
             .join(" • "),
         })),
-    [events],
+    [events, locale],
   );
   const openDriverCard = useCallback((driverId: string) => {
     if (mapObjectSelectionLocked) return;
@@ -2924,6 +3106,7 @@ export default function LiveMapScreen() {
     setVisibilityMenuOpen(false);
     setSelectedEvent(null);
     setSelectedDriverId(driverId);
+    setIsCameraAwayFromUser(true);
 
     const driver = mapboxDrivers.find((candidate) => candidate.user_id === driverId);
     if (driver) {
@@ -2968,6 +3151,10 @@ export default function LiveMapScreen() {
     },
     [events, mapObjectSelectionLocked, selectEvent],
   );
+
+  const handleHomeFollowChange = useCallback((following: boolean) => {
+    setIsCameraAwayFromUser(!following);
+  }, []);
 
   const handleUserPan = useCallback(() => {
     setIsCameraAwayFromUser(true);
@@ -3061,12 +3248,16 @@ export default function LiveMapScreen() {
         initialRegion={initialRegion}
         isDestinationPicking={isDriveTogetherDestinationPicking}
         isRouteMode={effectiveRouteMode}
-        followUserLocation={effectiveFollowing}
+        drivingMode={isRouteFocusMode || driveTogetherOwnsNavigation}
+        drivingOrnamentBottom={Math.ceil(drivingBottomHeight + insets.bottom + spacing.md + spacing.sm)}
+        followUserLocation={effectiveFollowing || cameraOwner === "recenter"}
         mapFilter="all"
         onFollowUserLocationChange={
           driveTogetherOwnsNavigation
             ? setIsDriveTogetherFollowing
-            : setIsRouteFollowing
+            : isRouteMode
+              ? setIsRouteFollowing
+              : handleHomeFollowChange
         }
         onMapPress={handleDriveTogetherMapPress}
         onUserLocationChange={handleMapboxUserLocation}
@@ -3093,10 +3284,10 @@ export default function LiveMapScreen() {
                   currentProfile?.display_name?.trim() ||
                   currentProfile?.username?.trim() ||
                   "Your identity"
-                }. Visibility: ${activeVisibilityMode.label}${
+                }. Visibility: ${t(activeVisibilityMode.label)}${
                   liveDriveRemaining ? `, ${liveDriveRemaining} remaining` : ""
                 }`}
-                accessibilityHint="Manage who can see your temporary live location"
+                accessibilityHint={t("Manage who can see your temporary live location")}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: visibilityMenuOpen }}
                 onPressIn={() => {
@@ -3120,9 +3311,9 @@ export default function LiveMapScreen() {
                   <Ionicons name={activeVisibilityMode.icon} size={20} color={colors.text} />
                 )}
                 <View style={styles.identityCopy}>
-                  <Text style={styles.identityLabel}>{activeVisibilityMode.label}</Text>
+                  <Text style={styles.identityLabel}>{t(activeVisibilityMode.label)}</Text>
                   {isVisibleOnMap && liveDriveRemaining ? (
-                    <Text style={styles.identityRemaining}>{liveDriveRemaining} left</Text>
+                    <Text style={styles.identityRemaining}>{t("{time} left", { time: liveDriveRemaining })}</Text>
                   ) : null}
                 </View>
                 <Ionicons
@@ -3135,8 +3326,8 @@ export default function LiveMapScreen() {
 
               <View style={styles.headerActions}>
                 <NoxaIconButton
-                  accessibilityHint="Find people, Crews and Events"
-                  accessibilityLabel="Search NOXA"
+                  accessibilityHint={t("Find people, Crews and Events")}
+                  accessibilityLabel={t("Search NOXA")}
                   icon="search-outline"
                   iconSize={19}
                   onPress={() => {
@@ -3147,8 +3338,8 @@ export default function LiveMapScreen() {
                   variant="overlay"
                 />
                 <NoxaIconButton
-                  accessibilityHint="Open notifications and invitations"
-                  accessibilityLabel="Notifications"
+                  accessibilityHint={t("Open notifications and invitations")}
+                  accessibilityLabel={t("Notifications")}
                   icon="notifications-outline"
                   iconSize={19}
                   onPress={() => {
@@ -3168,9 +3359,9 @@ export default function LiveMapScreen() {
                 size={14}
               />
               <Text style={styles.livingPulseLabel}>
-                {activeDriversRequestState === "loading" ? "Finding drivers…"
-                  : activeDriversRequestState === "error" ? "Drivers unavailable"
-                  : driverLocation ? `${nearbyDrivers.length} nearby` : `${nearbyDrivers.length} active`}
+                {activeDriversRequestState === "loading" ? t("Finding drivers…")
+                  : activeDriversRequestState === "error" ? t("Drivers unavailable")
+                  : driverLocation ? t("{count} nearby", { count: String(nearbyDrivers.length) }) : t("{count} active", { count: String(nearbyDrivers.length) })}
               </Text>
             </View>
           </Animated.View>
@@ -3185,15 +3376,14 @@ export default function LiveMapScreen() {
               { top: headerBottom + spacing.xs },
             ]}>
             <NoxaSurface level="overlay" style={styles.visibilityMenu}>
-              <Text style={styles.visibilityMenuEyebrow}>WHO CAN SEE YOU</Text>
+              <Text style={styles.visibilityMenuEyebrow}>{t("WHO CAN SEE YOU")}</Text>
               {VISIBILITY_MODES.map((mode) => {
                 const selected = visibilityMode === mode.id;
                 return (
-                  <TouchableOpacity
+                  <NoxaMotionPressable
                     accessibilityLabel={`${mode.label}. ${mode.description}`}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
-                    activeOpacity={0.76}
                     key={mode.id}
                     onPress={() => void changeVisibilityMode(mode.id)}
                     style={[
@@ -3220,10 +3410,10 @@ export default function LiveMapScreen() {
                           selected && styles.visibilityOptionLabelSelected,
                         ]}
                       >
-                        {mode.label}
+                        {t(mode.label)}
                       </Text>
                       <Text style={styles.visibilityOptionDescription}>
-                        {mode.description}
+                        {t(mode.description)}
                       </Text>
                     </View>
                     {selected ? (
@@ -3233,7 +3423,7 @@ export default function LiveMapScreen() {
                         color={colors.primaryHover}
                       />
                     ) : null}
-                  </TouchableOpacity>
+                  </NoxaMotionPressable>
                 );
               })}
             </NoxaSurface>
@@ -3249,8 +3439,8 @@ export default function LiveMapScreen() {
             ]}
           >
             <NoxaIconButton
-              accessibilityHint="Invite a friend to drive together"
-              accessibilityLabel="Drive Together"
+              accessibilityHint={t("Invite a friend to drive together")}
+              accessibilityLabel={t("Drive Together")}
               icon="navigate-outline"
               iconSize={19}
               onPress={() => setDriveTogetherOpen(true)}
@@ -3266,7 +3456,7 @@ export default function LiveMapScreen() {
             style={[styles.locationControlStack, { bottom: controlBottom }]}
           >
             <NoxaIconButton
-              accessibilityLabel="Recenter map"
+              accessibilityLabel={t("Recenter map")}
               disabled={locationLoading}
               icon="locate"
               loading={locationLoading}
@@ -3276,7 +3466,7 @@ export default function LiveMapScreen() {
           </View>
         ) : null}
 
-        {!isRouteFocusMode && ghostToastVisible ? (
+        {!isRouteFocusMode && !driveTogetherNavigation && ghostToastVisible ? (
           <Animated.View
             entering={VISIBILITY_MENU_ENTER}
             exiting={VISIBILITY_MENU_EXIT}
@@ -3294,13 +3484,13 @@ export default function LiveMapScreen() {
                 color={colors.primaryHover}
               />
               <Text style={styles.ghostToastText}>
-                Ghost mode · Location sharing off
+                {t("Ghost mode · Location sharing off")}
               </Text>
             </NoxaSurface>
           </Animated.View>
         ) : null}
 
-        {!isRouteFocusMode && activeNotice ? (
+        {!isRouteFocusMode && !driveTogetherNavigation && activeNotice ? (
           <NoxaSurface
             accessibilityLiveRegion="polite"
             level="overlay"
@@ -3311,11 +3501,11 @@ export default function LiveMapScreen() {
               size={15}
               color={colors.primaryHover}
             />
-            <Text style={styles.mapNoticeText}>{activeNotice.message}</Text>
+            <Text style={styles.mapNoticeText}>{t(activeNotice.message)}</Text>
           </NoxaSurface>
         ) : null}
 
-        {!isRouteFocusMode && mapDataHasError ? (
+        {!isRouteFocusMode && !driveTogetherNavigation && mapDataHasError ? (
           <NoxaSurface
             accessibilityLiveRegion="polite"
             level="overlay"
@@ -3327,15 +3517,15 @@ export default function LiveMapScreen() {
                 color={colors.primaryHover}
               />
               <Text style={styles.mapDataNoticeText}>
-                {mapDataNoticeMessage}
+                {t(mapDataNoticeMessage)}
               </Text>
             </View>
             <NoxaButton
-              accessibilityLabel="Retry map data"
+              accessibilityLabel={t("Retry map data")}
               onPress={retryMapData}
               size="sm"
               style={styles.mapDataRetryButton}
-              title="Retry"
+              title={t("Retry")}
               variant="secondary"
             />
           </NoxaSurface>
@@ -3349,7 +3539,7 @@ export default function LiveMapScreen() {
             message={routeMessage}
             bottomOffset={routeCardBottom}
             following={isRouteFollowing}
-            canFollow={routeStatus === "ready" && Boolean(driverLocation)}
+            canFollow={routeStatus === "ready" && Boolean(navigationLocation)}
             onClose={closeRouteMode}
             onFollowToggle={toggleRouteFollow}
             onRetry={retryRoute}
@@ -3385,21 +3575,30 @@ export default function LiveMapScreen() {
             bottomInset={insets.bottom}
             following={isDriveTogetherFollowing}
             navigation={driveTogetherNavigation}
+            voice={voice}
+            gpsUnavailable={!navigationLocation}
             onOpenPanel={() => setDriveTogetherOpen(true)}
+            onBottomHeightChange={setDrivingBottomHeight}
             onRecenter={recenterDriveTogether}
             panelVisible={driveTogetherPanelVisible}
             topInset={insets.top}
           />
         ) : null}
 
-        {isRouteFocusMode && selectedEvent && route ? (
+        {isRouteFocusMode && selectedEvent && !driveTogetherNavigation ? (
           <RouteFocusOverlay
             arrived={routeArrived}
             bottomInset={insets.bottom}
             event={selectedEvent}
+            voice={voice}
+            gpsUnavailable={!navigationLocation}
+            routeUnavailable={!route}
+            routeUpdating={routeStatus === "rerouting"}
+            routeOffCourse={(eventRouteProjection?.distanceFromRouteMeters ?? 0) > QUICK_DRIVE_REROUTE_METERS}
             following={isRouteFollowing}
             nextManeuver={routeNextManeuver}
             onExit={closeRouteMode}
+            onBottomHeightChange={setDrivingBottomHeight}
             onRecenter={recenterRouteFocus}
             remainingDistanceMeters={routeRemainingDistanceMeters}
             remainingDurationSeconds={routeRemainingDurationSeconds}
@@ -3413,8 +3612,8 @@ export default function LiveMapScreen() {
         initialFriendId={driveTogetherQuickStartFriendId}
         initialDestination={driveTogetherInitialDestination}
         eventDestinations={driveTogetherEventDestinations}
-        bottomOffset={driveTogetherPanelVisible ? 0 : eventCardBottom + spacing.sm}
-        currentLocation={driverLocation}
+        bottomOffset={0}
+        currentLocation={navigationLocation}
         following={isDriveTogetherFollowing}
         invitationId={normalizedDriveInvitationId ?? null}
         onBeginMapPick={beginDriveTogetherMapPick}
@@ -3426,51 +3625,50 @@ export default function LiveMapScreen() {
         onInitialDestinationConsumed={() => setDriveTogetherInitialDestination(null)}
         onPanelVisibilityChange={handleDriveTogetherPanelVisibilityChange}
         open={driveTogetherOpen}
-        topOffset={headerBottom + spacing.md}
+        topOffset={driveTogetherNavigation ? insets.top + 124 : headerBottom + spacing.md}
       />
 
       <LiveDrivePermissionRecoverySheet
         message={
-          pendingLiveDrivePermissionRecovery?.message
-          ?? "Live Drive needs background location access to keep you visible when NOXA is minimized."
+          t(pendingLiveDrivePermissionRecovery?.message ?? "Live Drive needs background location access to keep you visible when NOXA is minimized.")
         }
         onCancel={() => setPendingLiveDrivePermissionRecovery(null)}
         visible={pendingLiveDrivePermissionRecovery !== null}
       />
 
       <NoxaConfirmationSheet
-        body={`NOXA collects and shares your precise location with ${pendingVisibility?.label.toLowerCase() ?? "your selected audience"} while the app is in the background, so they can see you on the live map.`}
+        body={t("NOXA collects and shares your precise location with {audience} while the app is in the background, so they can see you on the live map.", { audience: t(pendingVisibility?.label ?? "your selected audience") })}
         busy={isStartingLiveDrive}
         confirmDisabled={!pendingVisibilityMode}
-        confirmTitle="Continue"
-        eyebrow="BACKGROUND LOCATION"
-        footnote="Sharing continues while NOXA is minimized. It stops after 4 hours, when you select Ghost, when you sign out, or after the app is fully closed and its live presence expires."
+        confirmTitle={t("Continue")}
+        eyebrow={t("BACKGROUND LOCATION")}
+        footnote={t("Sharing continues while NOXA is minimized. It stops after 4 hours, when you select Ghost, when you sign out, or after the app is fully closed and its live presence expires.")}
         icon="navigate"
         onCancel={() => setPendingVisibilityMode(null)}
         onConfirm={() => {
           if (pendingVisibilityMode) void startSharing(pendingVisibilityMode);
         }}
-        title="Stay visible while driving?"
+        title={t("Stay visible while driving?")}
         visible={pendingVisibilityMode !== null}
       />
 
       <NoxaConfirmationSheet
-        body={`Change who can see your precise location on the live map from ${pendingAudienceFromLabel ?? "your current audience"} to ${pendingAudienceToLabel ?? "the selected audience"}?`}
+        body={t("Change who can see your precise location on the live map from {from} to {to}?", { from: t(pendingAudienceFromLabel ?? "your current audience"), to: t(pendingAudienceToLabel ?? "the selected audience") })}
         busy={isChangingAudience}
         confirmDisabled={!pendingAudienceChange}
         confirmTitle={
           pendingAudienceToLabel
-            ? `Change to ${pendingAudienceToLabel}`
-            : "Change audience"
+            ? t("Change to {audience}", { audience: t(pendingAudienceToLabel) })
+            : t("Change audience")
         }
-        eyebrow="PRECISE LOCATION"
-        footnote={`This does not extend your Live Drive. Sharing keeps the current end time${liveDriveRemaining ? ` (${liveDriveRemaining} left)` : ""} and stops earlier if you select Ghost or sign out.`}
+        eyebrow={t("PRECISE LOCATION")}
+        footnote={t("This does not extend your Live Drive. Sharing keeps the current end time{remaining} and stops earlier if you select Ghost or sign out.", { remaining: liveDriveRemaining ? ` (${t("{time} left", { time: liveDriveRemaining })})` : "" })}
         icon="eye-outline"
         onCancel={() => setPendingAudienceChange(null)}
         onConfirm={() => {
           if (pendingAudienceChange) void applyAudienceChange(pendingAudienceChange.to);
         }}
-        title="Change Live Drive audience?"
+        title={t("Change Live Drive audience?")}
         visible={pendingAudienceChange !== null}
       />
     </View>
@@ -3876,12 +4074,10 @@ const styles = StyleSheet.create({
     elevation: 70,
     left: spacing.md,
     right: spacing.md,
-    flexDirection: "row",
-    alignItems: "flex-end",
     gap: spacing.sm,
   },
   driveNavigationSummaryPressable: {
-    flex: 1,
+    alignSelf: "stretch",
     minWidth: 0,
   },
   driveNavigationSummary: {
@@ -3905,17 +4101,17 @@ const styles = StyleSheet.create({
   },
   routeFocusInstruction: {
     flex: 1,
-    minHeight: 76,
+    minHeight: 96,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
+    gap: spacing.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     backgroundColor: "transparent",
   },
   routeFocusTurnIcon: {
-    width: 44,
-    height: 44,
+    width: 54,
+    height: 54,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.md,
@@ -3926,16 +4122,16 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   routeFocusDistance: {
-    color: colors.textAccent,
-    fontSize: 12,
+    color: colors.text,
+    fontSize: 28,
     fontWeight: "900",
     fontVariant: ["tabular-nums"],
   },
   routeFocusInstructionText: {
     marginTop: 2,
     color: colors.text,
-    fontSize: 17,
-    lineHeight: 21,
+    fontSize: 18,
+    lineHeight: 23,
     fontWeight: "800",
   },
   routeFocusClose: {
@@ -3953,12 +4149,12 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: spacing.md,
     right: spacing.md,
-    flexDirection: "row",
-    alignItems: "flex-end",
     gap: spacing.sm,
   },
+  drivingRecenterRow: { alignSelf: "flex-end" },
+  drivingTopControls: { alignItems: "center", gap: spacing.sm },
   routeFocusMetrics: {
-    flex: 1,
+    alignSelf: "stretch",
     minWidth: 0,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -3966,19 +4162,23 @@ const styles = StyleSheet.create({
   },
   routeFocusDestination: {
     color: colors.textMuted,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: "800",
     letterSpacing: 0.3,
   },
   routeFocusMetricRow: {
-    marginTop: 3,
+    marginTop: spacing.sm,
     flexDirection: "row",
-    alignItems: "baseline",
-    gap: spacing.xs,
+    alignItems: "flex-start",
+    gap: spacing.sm,
   },
+  drivingMetric: { flex: 1, minWidth: 0 },
+  drivingMetricLabel: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  drivingGroupStatus: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong },
+  drivingGroupText: { flex: 1, color: colors.text, fontSize: 13, fontWeight: "600" },
   routeFocusMetricStrong: {
     color: colors.text,
-    fontSize: 16,
+    fontSize: 21,
     fontWeight: "900",
     fontVariant: ["tabular-nums"],
   },

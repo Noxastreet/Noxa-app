@@ -1,3 +1,5 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -5,7 +7,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -29,6 +30,7 @@ function initials(name: string) {
 }
 
 export default function BlockedUsersScreen() {
+  const { t } = useLanguage();
   const [users, setUsers] = useState<BlockedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -54,19 +56,19 @@ export default function BlockedUsersScreen() {
 
   const confirmUnblock = (user: BlockedUser) => {
     Alert.alert(
-      `Unblock ${user.blocked_display_name}?`,
-      'They will be able to find your public NOXA content again. Previous follows are not restored.',
+      t("Unblock {name}?", { name: user.blocked_display_name }),
+      t("They will be able to find your public NOXA content again. Previous follows are not restored."),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('Cancel'), style: 'cancel' },
         {
-          text: 'Unblock',
+          text: t('Unblock'),
           onPress: async () => {
             setBusyId(user.blocked_id);
             try {
               await unblockUser(user.blocked_id);
               setUsers((current) => current.filter((item) => item.blocked_id !== user.blocked_id));
             } catch {
-              Alert.alert('Unblock failed', 'Please try again.');
+              Alert.alert(t('Unblock failed'), t('Please try again.'));
             } finally {
               setBusyId(null);
             }
@@ -81,37 +83,37 @@ export default function BlockedUsersScreen() {
       <View style={styles.shell}>
         <NoxaHeader
           left={
-            <Pressable
-              accessibilityLabel="Go back"
+            <NoxaMotionPressable
+              accessibilityLabel={t("Go back")}
               accessibilityRole="button"
               onPress={() => router.back()}
-              style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+              style={[styles.backButton]}>
               <Ionicons name="chevron-back" size={22} color={colors.text} />
-            </Pressable>
+            </NoxaMotionPressable>
           }
-          title="BLOCKED USERS"
-          subtitle="People hidden from your NOXA experience"
+          title={t("BLOCKED USERS")}
+          subtitle={t("People hidden from your NOXA experience")}
         />
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.explainer}>
             <Ionicons name="shield-checkmark-outline" size={20} color={colors.primaryHover} />
             <Text style={styles.explainerText}>
-              Blocking hides profiles, public content and Live Drive visibility in both directions. Unblocking does not restore old follows.
+              {t("Blocking hides profiles, public content and Live Drive visibility in both directions. Unblocking does not restore old follows.")}
             </Text>
           </View>
 
           {loading ? (
             <View style={styles.state}>
               <ActivityIndicator color={colors.primary} />
-              <Text style={styles.stateText}>Loading blocked users…</Text>
+              <Text style={styles.stateText}>{t("Loading blocked users…")}</Text>
             </View>
           ) : error ? (
-            <Pressable accessibilityRole="button" onPress={() => void load()} style={({ pressed }) => [styles.state, pressed && styles.pressed]}>
+            <NoxaMotionPressable accessibilityRole="button" onPress={() => void load()} style={[styles.state]}>
               <Ionicons name="cloud-offline-outline" size={25} color={colors.primaryHover} />
-              <Text style={styles.stateTitle}>Unable to load</Text>
-              <Text style={styles.stateText}>{error} Tap to retry.</Text>
-            </Pressable>
+              <Text style={styles.stateTitle}>{t("Unable to load")}</Text>
+              <Text style={styles.stateText}>{error} {t("Tap to retry.")}</Text>
+            </NoxaMotionPressable>
           ) : users.length ? (
             <View style={styles.list}>
               {users.map((user, index) => {
@@ -119,7 +121,7 @@ export default function BlockedUsersScreen() {
                   ? user.blocked_username.startsWith('@')
                     ? user.blocked_username
                     : `@${user.blocked_username}`
-                  : 'NOXA driver';
+                  : t("NOXA driver");
                 const busy = busyId === user.blocked_id;
 
                 return (
@@ -135,14 +137,14 @@ export default function BlockedUsersScreen() {
                       <Text numberOfLines={1} style={styles.userName}>{user.blocked_display_name}</Text>
                       <Text numberOfLines={1} style={styles.userHandle}>{handle}</Text>
                     </View>
-                    <Pressable
+                    <NoxaMotionPressable
                       accessibilityLabel={`Unblock ${user.blocked_display_name}`}
                       accessibilityRole="button"
                       disabled={busy}
                       onPress={() => confirmUnblock(user)}
-                      style={({ pressed }) => [styles.unblockButton, pressed && styles.pressed, busy && styles.disabled]}>
-                      {busy ? <ActivityIndicator color={colors.textMuted} size="small" /> : <Text style={styles.unblockText}>UNBLOCK</Text>}
-                    </Pressable>
+                      style={[styles.unblockButton, busy && styles.disabled]}>
+                      {busy ? <ActivityIndicator color={colors.textMuted} size="small" /> : <Text style={styles.unblockText}>{t("UNBLOCK")}</Text>}
+                    </NoxaMotionPressable>
                   </View>
                 );
               })}
@@ -150,8 +152,8 @@ export default function BlockedUsersScreen() {
           ) : (
             <View style={styles.state}>
               <Ionicons name="checkmark-circle-outline" size={30} color={colors.textMuted} />
-              <Text style={styles.stateTitle}>No blocked users</Text>
-              <Text style={styles.stateText}>People you block from profiles or content will appear here.</Text>
+              <Text style={styles.stateTitle}>{t("No blocked users")}</Text>
+              <Text style={styles.stateText}>{t("People you block from profiles or content will appear here.")}</Text>
             </View>
           )}
         </ScrollView>

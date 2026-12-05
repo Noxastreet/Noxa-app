@@ -28,6 +28,35 @@ const quickNavigation = compile('src/features/group-drive/runtime/quickNavigatio
   './routeProgress': routeProgress,
 });
 
+const navigationVoice = compile('src/features/group-drive/runtime/navigationVoice.ts');
+const guidance = {
+  sessionKey: 'solo:route-a', available: true, arrived: false,
+  maneuver: { key: 'left-at-main', instruction: 'Turn left onto Main Street', distanceMeters: 200 },
+};
+let voice = navigationVoice.selectVoicePrompt(navigationVoice.emptyVoiceHistory(), guidance, true);
+assert.equal(voice.prompt.stage, 'prepare');
+assert.match(voice.prompt.text, /^In 200 meters, Turn left/);
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, maneuver: { ...guidance.maneuver, distanceMeters: 180 } }, true);
+assert.equal(voice.prompt, null, 'Do not repeat a preparation prompt for each GPS fix');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, maneuver: { ...guidance.maneuver, distanceMeters: 40 } }, false);
+assert.equal(voice.prompt, null, 'Muted guidance is silent');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, maneuver: { ...guidance.maneuver, distanceMeters: 35 } }, true);
+assert.equal(voice.prompt, null, 'Unmuting must not replay a missed instruction');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, maneuver: { key: 'next-right', instruction: 'Turn right', distanceMeters: 200 } }, true);
+assert.equal(voice.prompt.stage, 'prepare', 'A new maneuver gets its own prompt');
+voice = navigationVoice.selectVoicePrompt(voice.history, guidance, true);
+assert.equal(voice.prompt, null, 'GPS jitter returning to an announced maneuver stays silent');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, available: false, arrived: true }, true);
+assert.equal(voice.prompt, null, 'Do not announce arrival without trustworthy route guidance');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, arrived: true }, true);
+assert.equal(voice.prompt.stage, 'arrival');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, arrived: true }, true);
+assert.equal(voice.prompt, null, 'Announce arrival once');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, sessionKey: 'group:room:2' }, true);
+assert.equal(voice.prompt.stage, 'prepare', 'New destination/session resets speech history');
+voice = navigationVoice.selectVoicePrompt(voice.history, { ...guidance, sessionKey: null }, true);
+assert.equal(voice.history.sessionKey, null);
+
 const geometry = {
   type: 'LineString',
   coordinates: [[0, 0], [0.01, 0], [0.02, 0]],
@@ -69,13 +98,90 @@ assert.ok(
 const physicallyAtDestination = quickNavigation.projectQuickNavigation(
   route,
   [],
-  { latitude: 0, longitude: 0.02, heading: null },
+  { latitude: 0, longitude: 0.02, heading: null, accuracy: 5, timestamp: Date.now() },
 );
 assert.equal(
   physicallyAtDestination.arrived,
   true,
   'arrival is allowed when the device is physically at the route destination',
 );
+
+const accurateFix = { latitude: 0, longitude: 0.02, heading: null, accuracy: 5, timestamp: Date.now() };
+for (const fix of [
+  { ...accurateFix, accuracy: 150 },
+  { ...accurateFix, accuracy: null },
+  { ...accurateFix, timestamp: Date.now() - 60_000 },
+  { ...accurateFix, timestamp: Date.now() + 60_000 },
+]) {
+  assert.equal(quickNavigation.projectQuickNavigation(route, [], fix).arrived, false,
+    'Uncertain, stale or future GPS must never confirm arrival');
+}
+const offsetTarget = { latitude: 0.002, longitude: 0.02 };
+const offsetProjection = quickNavigation.projectQuickNavigation(route, [], accurateFix, offsetTarget);
+assert.equal(offsetProjection.arrived, false, 'Snapped route endpoint must not substitute for actual destination');
+assert.ok(offsetProjection.remainingDistanceMeters > 200);
+const loopRoute = routeProgress.prepareDriveRoute({
+  type: 'LineString', coordinates: [[0, 0], [0.01, 0], [0.01, 0.01], [0, 0]],
+}, 3_500);
+assert.equal(quickNavigation.projectQuickNavigation(loopRoute, [], {
+  ...accurateFix, latitude: 0, longitude: 0,
+}).arrived, false, 'A loop that starts at its destination must not complete immediately');
+assert.equal(routeProgress.isReliableNavigationFix(accurateFix), true);
+assert.equal(routeProgress.isReliableNavigationFix({ ...accurateFix, accuracy: 101 }), false);
+assert.equal(routeProgress.isReliableNavigationFix({ ...accurateFix, latitude: 91 }), false);
+
+const rerouteNow = Date.now();
+const rerouteFix = { latitude: 0, longitude: 0.01, accuracy: 10, timestamp: rerouteNow };
+let reroute = quickNavigation.updateQuickRerouteState(
+  quickNavigation.emptyQuickRerouteState(), 100, rerouteNow, rerouteFix,
+);
+assert.equal(reroute.shouldReroute, false, 'One off-route fix is not enough');
+reroute = quickNavigation.updateQuickRerouteState(reroute.state, 100, rerouteNow + 100, rerouteFix);
+assert.equal(reroute.shouldReroute, false, 'Duplicate GPS sample must not count twice');
+assert.equal(reroute.state.offRouteConfirmations, 1);
+reroute = quickNavigation.updateQuickRerouteState(reroute.state, 100, rerouteNow + 1000, {
+  ...rerouteFix, timestamp: rerouteNow + 1000,
+});
+assert.equal(reroute.shouldReroute, true, 'Second distinct accurate off-route fix triggers reroute');
+for (const delta of [2000, 3000]) {
+  reroute = quickNavigation.updateQuickRerouteState(reroute.state, 100, rerouteNow + delta, {
+    ...rerouteFix, timestamp: rerouteNow + delta,
+  });
+  assert.equal(reroute.shouldReroute, false, 'Cooldown prevents request storms');
+}
+const uncertain = quickNavigation.updateQuickRerouteState(
+  quickNavigation.emptyQuickRerouteState(), 100, rerouteNow, { ...rerouteFix, accuracy: 60 },
+);
+assert.equal(uncertain.state.offRouteConfirmations, 0, 'Distance within GPS uncertainty must not trigger reroute');
+
+// Out-and-back route: two nearly parallel roads, about 11 m apart.
+const parallelRoute = routeProgress.prepareDriveRoute({
+  type: 'LineString', coordinates: [[0, 0], [0.01, 0], [0.01, 0.0001], [0, 0.0001]],
+}, 2_250);
+const continuityNow = Date.now();
+const earlyFix = { latitude: 0, longitude: 0.004, accuracy: 10, timestamp: continuityNow };
+const earlyProjection = routeProgress.projectDriveLocation(parallelRoute, earlyFix.latitude, earlyFix.longitude);
+const history = { route: parallelRoute, fix: earlyFix, ...earlyProjection };
+const noisyFix = { ...earlyFix, latitude: 0.000065, timestamp: continuityNow + 1000 };
+const nearestNoisy = routeProgress.projectDriveLocation(parallelRoute, noisyFix.latitude, noisyFix.longitude);
+assert.ok(nearestNoisy.progressFraction > 0.7, 'Nearest geometry alone jumps to the return leg');
+const stableNoisy = routeProgress.projectContinuousNavigationLocation(parallelRoute, noisyFix, history, continuityNow + 1000);
+assert.ok(stableNoisy.progressFraction < 0.3, 'Nearby parallel roads must not jump progress');
+const genuineDeviation = { ...noisyFix, latitude: 0.002, timestamp: continuityNow + 2000 };
+const deviation = routeProgress.projectContinuousNavigationLocation(parallelRoute, genuineDeviation, history, continuityNow + 2000);
+assert.ok(deviation.distanceFromRouteMeters > 100, 'Continuity must not conceal a real deviation');
+const resetProjection = routeProgress.projectContinuousNavigationLocation(parallelRoute, noisyFix, null, continuityNow + 1000);
+assert.equal(resetProjection.progressFraction, nearestNoisy.progressFraction, 'No route history must preserve normal nearest projection');
+const staleProjection = routeProgress.projectContinuousNavigationLocation(parallelRoute, {
+  ...noisyFix, timestamp: continuityNow + 60_000,
+}, history, continuityNow + 60_000);
+assert.equal(staleProjection.progressFraction, nearestNoisy.progressFraction, 'Old history cannot lock navigation onto an outdated segment');
+const returnFix = { ...noisyFix, latitude: 0.0001, longitude: 0.004, timestamp: continuityNow + 2000 };
+const returnProjection = routeProgress.projectDriveLocation(parallelRoute, returnFix.latitude, returnFix.longitude);
+const returnHistory = { route: parallelRoute, fix: returnFix, ...returnProjection };
+const reverseNoise = { ...returnFix, latitude: 0.000035, timestamp: continuityNow + 3000 };
+assert.ok(routeProgress.projectContinuousNavigationLocation(parallelRoute, reverseNoise, returnHistory, continuityNow + 3000).progressFraction > 0.7,
+  'Return-leg progress must remain stable in the opposite direction');
 
 const row = (id, userId, longitude, latitude, updatedAt, status = 'moving') => ({
   id,
@@ -233,4 +339,4 @@ assert.deepEqual(window.visibleUserIds, ['user-1', 'user-2', 'user-7']);
 assert.equal(window.hiddenCount, 4);
 assert.equal(window.currentUserReserved, true);
 
-console.log('Group Drive Phase 4A route progress/stack smoke: PASS (48 checks)');
+console.log('Group Drive Phase 4A route progress/stack smoke: PASS (arrival confidence and route progress checks)');

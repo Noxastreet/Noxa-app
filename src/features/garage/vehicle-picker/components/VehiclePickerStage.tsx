@@ -1,6 +1,8 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { geometry, colors, spacing, typography } from '@/src/theme';
@@ -9,6 +11,7 @@ import { pickerMotion } from '../motion';
 
 type VehiclePickerStageProps = {
   children: ReactNode;
+  direction?: 'forward' | 'back';
   eyebrow: string;
   onBack?: () => void;
   subtitle: string;
@@ -17,31 +20,33 @@ type VehiclePickerStageProps = {
 
 export function VehiclePickerStage({
   children,
+  direction = 'forward',
   eyebrow,
   onBack,
   subtitle,
   title,
 }: VehiclePickerStageProps) {
+  const { t } = useLanguage();
   return (
     <Animated.View
       collapsable={false}
-      entering={pickerMotion.stageEnter}
+      entering={direction === 'back' ? pickerMotion.stageBackEnter : pickerMotion.stageEnter}
       exiting={pickerMotion.stageExit}
       layout={pickerMotion.layout}
       style={styles.root}>
       <View style={styles.headerRow}>
         {onBack ? (
-          <Pressable
-            accessibilityLabel="Go back"
+          <NoxaMotionPressable
+            accessibilityLabel={t("Go back")}
             accessibilityRole="button"
             onPress={onBack}
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+            style={[styles.backButton]}>
             <Ionicons name="chevron-back" size={22} color={colors.text} />
-          </Pressable>
+          </NoxaMotionPressable>
         ) : <View style={styles.backSpacer} />}
         <View style={styles.heading}>
           <Text style={styles.eyebrow}>{eyebrow}</Text>
-          <Text style={styles.title}>{title}</Text>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
       </View>
@@ -80,17 +85,17 @@ const styles = StyleSheet.create({
   eyebrow: {
     color: colors.textAccent,
     fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.2,
+    fontWeight: '700',
+    letterSpacing: 0.6,
   },
   title: {
     marginTop: spacing.xxs,
     color: colors.text,
     fontFamily: typography.fontFamily.display,
     fontSize: 30,
-    fontWeight: '900',
-    lineHeight: 34,
-    textTransform: 'uppercase',
+    fontWeight: '700',
+    lineHeight: 35,
+    letterSpacing: -0.6,
   },
   subtitle: {
     marginTop: spacing.xs,

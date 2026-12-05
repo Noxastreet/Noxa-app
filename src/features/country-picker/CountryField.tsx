@@ -1,6 +1,8 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { flagEmojiForCountryCode, getCountryByCode } from '@/src/data/countryCatalog';
 import { colors, radius, spacing, typography } from '@/src/theme';
@@ -15,18 +17,19 @@ type CountryFieldProps = {
 };
 
 export function CountryField({ disabled = false, label = 'Country · optional', onChange, value }: CountryFieldProps) {
+  const { t } = useLanguage();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const country = getCountryByCode(value);
 
   return (
     <View style={styles.wrap}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <Pressable
+      <NoxaMotionPressable
         accessibilityLabel={country ? `Country, ${country.name}` : 'Choose your country'}
         accessibilityRole="button"
         disabled={disabled}
         onPress={() => setIsPickerOpen(true)}
-        style={({ pressed }) => [styles.shell, pressed && !disabled && styles.shellPressed]}>
+        style={[styles.shell]}>
         {country ? (
           <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.flag}>
             {flagEmojiForCountryCode(country.code)}
@@ -38,19 +41,19 @@ export function CountryField({ disabled = false, label = 'Country · optional', 
           {country ? country.name : 'Add your country'}
         </Text>
         {country ? (
-          <Pressable
-            accessibilityLabel="Clear country"
+          <NoxaMotionPressable
+            accessibilityLabel={t("Clear country")}
             accessibilityRole="button"
             disabled={disabled}
             hitSlop={8}
             onPress={() => onChange(null)}
             style={styles.clearButton}>
             <Ionicons color={colors.textQuiet} name="close-circle" size={18} />
-          </Pressable>
+          </NoxaMotionPressable>
         ) : (
           <Ionicons color={colors.textQuiet} name="chevron-forward" size={16} />
         )}
-      </Pressable>
+      </NoxaMotionPressable>
 
       <CountryPicker
         onClose={() => setIsPickerOpen(false)}
