@@ -5252,6 +5252,18 @@ export const translations = {
   "the crew": {
     "ru": "команда",
     "el": "η ομάδα"
+  },
+  "Expo Go does not include the native Mapbox module. Open NOXA in a development or production build to use the map.": {
+    "ru": "Expo Go не содержит нативный модуль Mapbox. Откройте NOXA в тестовой или рабочей сборке, чтобы использовать карту.",
+    "el": "Το Expo Go δεν περιλαμβάνει την εγγενή μονάδα Mapbox. Ανοίξτε το NOXA σε έκδοση ανάπτυξης ή παραγωγής για να χρησιμοποιήσετε τον χάρτη."
+  },
+  "The native NOXA map is available in the iOS and Android app.": {
+    "ru": "Карта NOXA доступна в приложении iOS и Android.",
+    "el": "Ο εγγενής χάρτης NOXA είναι διαθέσιμος στην εφαρμογή iOS και Android."
+  },
+  "The native Mapbox module could not be initialized in this build. Restart NOXA and try again.": {
+    "ru": "Не удалось запустить модуль Mapbox в этой сборке. Перезапустите NOXA и повторите попытку.",
+    "el": "Δεν ήταν δυνατή η αρχικοποίηση της εγγενούς μονάδας Mapbox σε αυτή την έκδοση. Επανεκκινήστε το NOXA και δοκιμάστε ξανά."
   }
 } as const;
 export type TranslationKey = keyof typeof translations;
