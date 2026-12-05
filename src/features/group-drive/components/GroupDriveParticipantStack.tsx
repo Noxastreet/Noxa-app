@@ -88,9 +88,10 @@ export const GroupDriveParticipantStack = memo(function GroupDriveParticipantSta
   style,
   testID = 'group-drive-participant-stack',
 }: GroupDriveParticipantStackProps) {
+  const { t } = useLanguage();
 
   return (
-    <View accessibilityLabel="Group Drive participants" style={[styles.stack, style]} testID={testID}>
+    <View accessibilityLabel={t("Group Drive participants")} style={[styles.stack, style]} testID={testID}>
       {presentation.rows.map((row) => (
         <ParticipantOrb
           key={row.userId}
