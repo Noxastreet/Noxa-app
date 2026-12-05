@@ -226,7 +226,7 @@ assert(
 );
 assert(
   !/return 'ARRIVED'/.test(quickNavigationRuntime.slice(quickNavigationRuntime.indexOf('export function formatQuickRemainingDistance')))
-    && /navigation\.projection\?\.arrived \? 'ARRIVED' : formatQuickRemainingDistance\(myDistance\)/.test(layer),
+    && /navigation\.projection\?\.arrived \? t\("ARRIVED"\) : formatQuickRemainingDistance\(myDistance\)/.test(layer),
   'Only confirmed arrival may display ARRIVED; turn distance is always numeric.',
 );
 assert(
