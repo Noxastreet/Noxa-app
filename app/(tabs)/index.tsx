@@ -1263,7 +1263,13 @@ export default function LiveMapScreen() {
     const timestamp = point.timestamp;
     if (!hasValidLatLng(point.latitude, point.longitude)) return;
     if (timestamp !== undefined && (!Number.isFinite(timestamp) || now - timestamp > 30_000 || timestamp > now + 5_000)) return;
-    if (previous?.timestamp !== undefined && timestamp !== undefined && timestamp <= previous.timestamp) return;
+    const reliable = isReliableNavigationFix(point, now);
+    const previousReliable = isReliableNavigationFix(previous, now);
+    // A coordinate-only or coarse native callback must not displace a usable
+    // fix. A complete sample may upgrade an incomplete sample of the same age.
+    if (previousReliable && !reliable) return;
+    if (previous?.timestamp !== undefined && timestamp !== undefined &&
+      (timestamp < previous.timestamp || (timestamp === previous.timestamp && (previousReliable || !reliable)))) return;
     if (point.accuracy != null && (!Number.isFinite(point.accuracy) || point.accuracy < 0)) return;
     if (point.accuracy != null && point.accuracy > 100 && previous?.timestamp !== undefined && now - previous.timestamp < 15_000 && previous.accuracy != null && previous.accuracy <= 100) return;
     driverLocationRef.current = point;
@@ -1273,6 +1279,7 @@ export default function LiveMapScreen() {
       : Infinity;
     if (
       previous
+      && !(reliable && !previousReliable)
       && now - lastMapboxLocationCommitRef.current < MAPBOX_LOCATION_STATE_MIN_MS
       && movedMeters < 2
     ) {
@@ -1355,7 +1362,29 @@ export default function LiveMapScreen() {
         // The native stream is authoritative. Avoid making a second provider
         // compete with a current position just to focus or recenter the map.
         const fresh = freshMapLocation();
-        if (fresh) return fresh;
+        if (fresh) {
+          if (isMountedRef.current) setDriverLocation(fresh);
+          return fresh;
+        }
+        // An OS-cached fix is useful only if it meets the same freshness and
+        // accuracy checks as the native stream. Never invent GPS metadata.
+        const cached = await Location.getLastKnownPositionAsync({
+          maxAge: MAPBOX_FRESH_LOCATION_MS,
+          requiredAccuracy: MAPBOX_FRESH_LOCATION_ACCURACY_METERS,
+        }).catch(() => null);
+        if (cached) {
+          handleMapboxUserLocation({
+            latitude: cached.coords.latitude,
+            longitude: cached.coords.longitude,
+            timestamp: cached.timestamp,
+            accuracy: cached.coords.accuracy,
+          });
+          const accepted = freshMapLocation();
+          if (accepted) {
+            if (isMountedRef.current) setDriverLocation(accepted);
+            return accepted;
+          }
+        }
         let positionRequest = locationPositionRequestRef.current;
         if (!positionRequest) {
           positionRequest = Location.getCurrentPositionAsync({
@@ -1413,6 +1442,30 @@ export default function LiveMapScreen() {
     },
     [freshMapLocation, handleMapboxUserLocation, invalidateDriverLocation],
   );
+
+  // If navigation starts without a fix, recover in the foreground without
+  // requiring the driver to reopen the map or request permissions again.
+  const navigationNeedsFix = navigationActive && !navigationLocation;
+  useEffect(() => {
+    if (!navigationNeedsFix || !isAppForeground || !isMapFocused || permissionDenied) return;
+    let cancelled = false;
+    let recovering = false;
+    const recover = async () => {
+      if (cancelled || recovering || locationRequestInFlightRef.current || locationPositionRequestRef.current) return;
+      recovering = true;
+      try {
+        await loadDriverLocation({ requestPermission: false });
+      } finally {
+        recovering = false;
+      }
+    };
+    void recover();
+    const timer = setInterval(() => void recover(), 10_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [navigationNeedsFix, isAppForeground, isMapFocused, permissionDenied, loadDriverLocation]);
 
   const deletePresence = useCallback(async (userId?: string | null) => {
     const id = userId ?? sharingUserIdRef.current;
