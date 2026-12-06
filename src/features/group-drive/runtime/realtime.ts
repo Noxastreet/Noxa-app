@@ -186,6 +186,7 @@ export async function subscribeToActiveDriveRealtime(
   let lifecycleInterval: ReturnType<typeof setInterval> | null = null;
   const pendingLocationEvents: GroupDriveLocationEvent[] = [];
   let needsFullReconcile = true;
+  let channelSubscribed = false;
   let reopenChannel = false;
   let openingChannel = false;
   let channelGeneration = 0;
@@ -194,6 +195,7 @@ export async function subscribeToActiveDriveRealtime(
   const teardown = async () => {
     if (closed) return;
     closed = true;
+    channelSubscribed = false;
     channelGeneration += 1;
     pendingLocationEvents.length = 0;
     callbacks.onConnectionChange?.('closed');
@@ -344,6 +346,7 @@ export async function subscribeToActiveDriveRealtime(
       if (!isCurrent()) return;
       if (status === 'SUBSCRIBED') {
         reopenChannel = false;
+        channelSubscribed = true;
         callbacks.onConnectionChange?.('subscribed');
         // Close the gap between the initial snapshot and the moment Realtime
         // actually became subscribed. This is the only recurring path that
@@ -352,9 +355,11 @@ export async function subscribeToActiveDriveRealtime(
         if (fullReconcilePromise) needsFullReconcile = true;
         else void reconcileFull();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        channelSubscribed = false;
         needsFullReconcile = true;
         callbacks.onConnectionChange?.('reconnecting');
       } else if (status === 'CLOSED') {
+        channelSubscribed = false;
         needsFullReconcile = true;
         reopenChannel = true;
         callbacks.onConnectionChange?.('reconnecting');
@@ -390,12 +395,11 @@ export async function subscribeToActiveDriveRealtime(
   });
   unsubscribeAuth = () => authListener.subscription.unsubscribe();
   lifecycleInterval = setInterval(() => {
-    // Re-publish locally so freshness ages even with no network. The network
-    // safety check intentionally excludes drive_location_state: location rows
-    // arrive through Realtime and are fully reconciled on (re)subscription.
+    // Age peer markers locally. Healthy connections poll lifecycle only;
+    // degraded connections temporarily reconcile location rows until recovery.
     publish();
     if (reopenChannel) void recoverChannel();
-    if (!current || needsFullReconcile) {
+    if (!current || needsFullReconcile || !channelSubscribed) {
       if (!lifecycleReconcilePromise) void reconcileFull();
     } else {
       void reconcileLifecycle();
