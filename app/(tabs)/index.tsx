@@ -953,6 +953,7 @@ export default function LiveMapScreen() {
     focusEventId?: string | string[];
     mapMode?: string | string[];
     driveInvitationId?: string | string[];
+    driveFriendId?: string | string[];
   }>();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -1080,6 +1081,7 @@ export default function LiveMapScreen() {
   const normalizedFocusEventId = normalizeParam(params.focusEventId);
   const normalizedMapMode = normalizeParam(params.mapMode);
   const normalizedDriveInvitationId = normalizeParam(params.driveInvitationId);
+  const normalizedDriveFriendId = normalizeParam(params.driveFriendId);
   const focusEventId =
     typeof normalizedFocusEventId === "string" &&
     uuidPattern.test(normalizedFocusEventId)
@@ -3117,6 +3119,15 @@ export default function LiveMapScreen() {
     selectedDriverId
     && driveTogetherDrivers.some((driver) => driver.user_id === selectedDriverId),
   );
+  // Do not expose public presence metadata for anonymous markers or use it
+  // as a substitute for private group-drive coordinates.
+  const selectedPresence = selectedDriver?.is_relevant && !selectedDriverIsInDrive
+    ? activeDrivers.find((driver) => driver.user_id === selectedDriverId)
+    : undefined;
+  const ownFreshLocation = selectedPresence ? freshMapLocation() : null;
+  const selectedDistance = selectedPresence && ownFreshLocation
+    ? distanceBetweenMeters(ownFreshLocation, selectedPresence)
+    : null;
 
   const mapboxEvents = useMemo<MapboxEvent[]>(
     () =>
@@ -3182,6 +3193,15 @@ export default function LiveMapScreen() {
     setDriveTogetherQuickStartFriendId(driverId);
     setDriveTogetherOpen(true);
   }, []);
+
+  useFocusEffect(useCallback(() => {
+    if (!normalizedDriveFriendId) return;
+    router.setParams({ driveFriendId: undefined });
+    // The existing group-drive composer validates mutual friends server-side.
+    // Do not interrupt an active route or an already open drive.
+    if (!uuidPattern.test(normalizedDriveFriendId) || mapObjectSelectionLocked) return;
+    inviteDriverToDriveTogether(normalizedDriveFriendId);
+  }, [normalizedDriveFriendId, mapObjectSelectionLocked, inviteDriverToDriveTogether]));
 
   const startDriveTogetherForEvent = useCallback((event: EventMarkerRow) => {
     if (!hasValidCoordinates(event)) return;
@@ -3615,6 +3635,8 @@ export default function LiveMapScreen() {
             bottomOffset={eventCardBottom}
             driverId={selectedDriverId}
             fallbackProfile={selectedDriverProfile}
+            lastUpdatedAt={selectedPresence?.updated_at}
+            distanceLabel={selectedDistance !== null && Number.isFinite(selectedDistance) ? formatDistance(selectedDistance) : null}
             isInDrive={selectedDriverIsInDrive}
             isRelevant={Boolean(selectedDriver.is_relevant)}
             onClose={() => setSelectedDriverId(null)}
