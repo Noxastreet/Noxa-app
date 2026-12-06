@@ -4,6 +4,7 @@ import * as TaskManager from 'expo-task-manager';
 import { supabase } from '@/src/lib/supabase';
 
 import { loadActiveDriveRealtimeSnapshot } from './realtime';
+import { getPendingGroupDriveServerAction, stagePendingGroupDriveServerAction, clearPendingGroupDriveServerAction } from './pendingServerAction';
 
 export const GROUP_DRIVE_LOCATION_TASK_NAME = 'noxa-group-drive-location-v1';
 
@@ -124,10 +125,17 @@ async function clearRemoteLocationAndRuntime(
   return true;
 }
 
+function ownsStoredSession(session: GroupDriveLocationSession) {
+  const stored = readStoredSession();
+  return stored?.driveSessionId === session.driveSessionId && stored.userId === session.userId
+    && stored.consentedAt === session.consentedAt;
+}
+
 async function publishLocation(
   session: GroupDriveLocationSession,
   location: Location.LocationObject,
 ): Promise<GroupDriveLocationPublishResult> {
+  if (!ownsStoredSession(session)) return 'revoked';
   if (Date.now() >= Date.parse(session.activeExpiresAt)) {
     await clearLocalRuntime();
     return 'revoked';
@@ -136,6 +144,7 @@ async function publishLocation(
   if (!hasPreciseLocationSample(location.coords)) return 'retry';
 
   const { data: authData, error: authError } = await supabase.auth.getSession();
+  if (!ownsStoredSession(session)) return 'revoked';
   if (authError) return 'retry';
   if (authData.session?.user.id !== session.userId) {
     await clearLocalRuntime();
@@ -162,8 +171,7 @@ async function publishLocation(
 
   // A background callback can outlive Stop or sign-out. Recheck ownership
   // after asynchronous auth before allowing it to publish.
-  const stored = readStoredSession();
-  if (!stored || stored.driveSessionId !== session.driveSessionId || stored.userId !== session.userId || stored.consentedAt !== session.consentedAt) return 'revoked';
+  if (!ownsStoredSession(session)) return 'revoked';
   const { error } = await supabase.rpc('noxa_upsert_drive_location', {
     target_drive_session_id: session.driveSessionId,
     location_latitude: latitude,
@@ -172,6 +180,7 @@ async function publishLocation(
     location_status: 'moving',
   });
 
+  if (!ownsStoredSession(session)) return 'revoked';
   if (!error) return 'published';
   if (isAuthorizationFailure(error)) {
     await clearLocalRuntime();
@@ -288,30 +297,31 @@ export async function startGroupDriveLocationSession(consent: GroupDriveLocation
   };
   let ownedSession: GroupDriveLocationSession | null = null;
   try {
-  assertCurrent();
-  if (!validConsent(consent)) {
-    throw new Error('Confirm Group Drive location sharing before starting it.');
-  }
-  await assertPermissionsAlreadyGranted();
-  assertCurrent();
+    assertCurrent();
+    if (!validConsent(consent)) {
+      throw new Error('Confirm Group Drive location sharing before starting it.');
+    }
+    await assertPermissionsAlreadyGranted();
+    assertCurrent();
 
-  const [{ data: authData, error: authError }, snapshot] = await Promise.all([
-    supabase.auth.getUser(),
-    loadActiveDriveRealtimeSnapshot(consent.driveSessionId),
-  ]);
-  assertCurrent();
-  if (authError || !authData.user) throw new Error('Sign in again to share Group Drive location.');
-  if (expectedUserId && authData.user.id !== expectedUserId) throw new Error('Location sharing was cancelled.');
-  if (!snapshot.activeExpiresAt || Date.now() >= Date.parse(snapshot.activeExpiresAt)) {
-    throw new Error('This Group Drive is no longer active.');
-  }
+    const [{ data: authData, error: authError }, snapshot] = await Promise.all([
+      supabase.auth.getUser(),
+      loadActiveDriveRealtimeSnapshot(consent.driveSessionId),
+    ]);
+    assertCurrent();
+    if (authError || !authData.user) throw new Error('Sign in again to share Group Drive location.');
+    if (expectedUserId && authData.user.id !== expectedUserId) throw new Error('Location sharing was cancelled.');
+    if (snapshot.sessionStatus !== 'active' || !snapshot.participants.some(participant => participant.userId === authData.user!.id && participant.status === 'active')
+      || !snapshot.activeExpiresAt || Date.now() >= Date.parse(snapshot.activeExpiresAt)) {
+      throw new Error('This Group Drive is no longer active.');
+    }
 
-  const session: GroupDriveLocationSession = {
-    driveSessionId: consent.driveSessionId,
-    userId: authData.user.id,
-    activeExpiresAt: snapshot.activeExpiresAt,
-    consentedAt: consent.acceptedAt,
-  };
+    const session: GroupDriveLocationSession = {
+      driveSessionId: consent.driveSessionId,
+      userId: authData.user.id,
+      activeExpiresAt: snapshot.activeExpiresAt,
+      consentedAt: consent.acceptedAt,
+    };
 
     const current = await Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.High,
@@ -364,7 +374,14 @@ export async function startGroupDriveLocationSession(consent: GroupDriveLocation
       await clearLocalRuntime();
       const { data: auth } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
       if (auth.session?.user.id === ownedSession.userId) {
-        await Promise.resolve(supabase.rpc('noxa_clear_my_drive_location', { target_drive_session_id: ownedSession.driveSessionId })).catch(() => undefined);
+        const prior = getPendingGroupDriveServerAction(ownedSession.userId);
+        if (!prior || (prior.kind === 'clear_location' && prior.driveSessionId === ownedSession.driveSessionId)) {
+          await stagePendingGroupDriveServerAction('clear_location', ownedSession.driveSessionId, ownedSession.userId).catch(() => undefined);
+        }
+        try {
+          const { data, error: clearError } = await supabase.rpc('noxa_clear_my_drive_location', { target_drive_session_id: ownedSession.driveSessionId });
+          if (!clearError && data === true) clearPendingGroupDriveServerAction(ownedSession.userId, 'clear_location', ownedSession.driveSessionId);
+        } catch { /* The staged cleanup remains available for retry. */ }
       }
     }
     throw error;
