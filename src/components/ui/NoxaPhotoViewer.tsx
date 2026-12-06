@@ -50,7 +50,7 @@ function ZoomablePhoto({ photo, width, height, onStep }: {
       x.value = Math.max(-bx, Math.min(bx, x.value));
       y.value = Math.max(-by, Math.min(by, y.value));
     })
-    .onFinalize(() => { if (scale.value <= 1.01) reset(); });
+    .onEnd(() => { if (scale.value <= 1.01) reset(); });
   const pan = Gesture.Pan().maxPointers(1).minDistance(10)
     .onStart(() => { cancelAnimation(x); cancelAnimation(y); startX.value = x.value; startY.value = y.value; panScale.value = scale.value; })
     .onUpdate(event => {
@@ -85,14 +85,25 @@ function ZoomablePhoto({ photo, width, height, onStep }: {
           </NoxaMotionPressable>
         </View>
       ) : (
-        <GestureDetector gesture={Gesture.Simultaneous(zoom, pan, doubleTap)}>
-          <Animated.View style={[styles.canvas, motion]}>
-            <Image key={attempt} source={{ uri: photo.uri }} contentFit="contain"
-              cachePolicy={remoteImageCachePolicy(photo.uri)} recyclingKey={photo.uri}
-              transition={reduced ? 0 : animations.fast}
-              onError={() => setFailed(true)} style={styles.photo} />
-          </Animated.View>
-        </GestureDetector>
+        <>
+          <GestureDetector gesture={Gesture.Simultaneous(zoom, pan, doubleTap)}>
+            <View collapsable={false} style={[styles.canvas, { width, height }]}>
+              <Animated.View style={[styles.imageFrame, motion]}>
+                <Image key={attempt} source={{ uri: photo.uri }} contentFit="contain"
+                  cachePolicy={remoteImageCachePolicy(photo.uri)} recyclingKey={photo.uri}
+                  transition={reduced ? 0 : animations.fast}
+                  onError={() => setFailed(true)} style={styles.photo} />
+              </Animated.View>
+            </View>
+          </GestureDetector>
+          <View style={styles.zoomActions}>
+            <NoxaMotionPressable accessibilityRole="button" accessibilityLabel={t('Zoom in')} onPress={() => {
+              scale.value = withTiming(Math.min(4, scale.value + 0.75), { duration });
+            }} style={styles.control}><Ionicons name="add" size={23} color="white" /></NoxaMotionPressable>
+            <NoxaMotionPressable accessibilityRole="button" accessibilityLabel={t('Reset zoom')} onPress={reset}
+              style={styles.control}><Ionicons name="contract-outline" size={22} color="white" /></NoxaMotionPressable>
+          </View>
+        </>
       )}
     </View>
   );
@@ -150,6 +161,8 @@ const styles = StyleSheet.create({
   footer: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
   stage: { flex: 1, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
   canvas: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  imageFrame: { width: '100%', height: '100%' },
+  zoomActions: { position: 'absolute', right: 12, bottom: 12, flexDirection: 'row', gap: 8 },
   photo: { width: '100%', height: '100%' },
   failure: { alignItems: 'center', gap: 12 },
   label: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', textAlign: 'center' },
