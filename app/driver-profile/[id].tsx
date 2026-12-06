@@ -171,6 +171,7 @@ function IdentityBlock({
             onPress={onFollow}
             size="md"
             title={isMutual ? t("FRIEND") : isFollowing ? t("Following") : t("Follow")}
+            accessibilityHint={isFollowing ? t("Stop following this driver") : undefined}
             variant={isFollowing ? 'secondary' : 'primary'}
           />
         </View>
@@ -493,6 +494,7 @@ export default function PublicDriverProfileScreen() {
 
     if (followersResult.error || followingResult.error || relationshipResult.error || reverseResult.error) {
       setSocialAvailable(false);
+      setErrorMessage("Unable to refresh follow details.");
       Alert.alert(t("Social update failed"), t("Unable to refresh follow details."));
       return;
     }
@@ -520,6 +522,7 @@ export default function PublicDriverProfileScreen() {
     } catch {
       if (version === requestVersion.current) {
         setSocialAvailable(false);
+        setErrorMessage("NOXA could not update this follow relationship. Please try again.");
         Alert.alert(t("Social update failed"), t("NOXA could not update this follow relationship. Please try again."));
       }
     } finally {
@@ -560,7 +563,7 @@ export default function PublicDriverProfileScreen() {
 
   const displayName = profile?.display_name?.trim() || "NOXA Driver";
   const username = formatUsername(profile?.username ?? null);
-  const canFollow = Boolean(currentUserId && profile && currentUserId !== profile.id);
+  const canFollow = Boolean(currentUserId && profile && profile.id === driverId && currentUserId !== profile.id);
   const isMutual = socialAvailable && isFollowing && followsBack;
   const featuredVehicle = vehicles.find((vehicle) => vehicle.is_primary)
     ?? vehicles.find((vehicle) => Boolean(vehicle.cover_image_url)) ?? vehicles[0] ?? null;
@@ -605,7 +608,7 @@ export default function PublicDriverProfileScreen() {
           ) : undefined}
         />
 
-        {isLoading ? (
+        {isLoading || (profile && profile.id !== driverId) ? (
           <NoxaLoadingState label={t("Loading driver profile…")} />
         ) : errorMessage && !profile ? (
           <StateCard title={t("Profile unavailable")} message={t(errorMessage)} onRetry={isValidDriverId ? loadDriverProfile : undefined} />
