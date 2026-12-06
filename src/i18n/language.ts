@@ -9,6 +9,7 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Stop following this driver": { "ru": "Отписаться от водителя", "el": "Διακοπή ακολούθησης οδηγού" },
   "GPS updated at {time}": {"ru":"GPS обновлён в {time}","el":"GPS ενημερώθηκε στις {time}"},
   "Photos": {"ru":"Фотографии","el":"Φωτογραφίες"},
   "Recent shared photos": {"ru":"Недавние фотографии","el":"Πρόσφατες φωτογραφίες"},
