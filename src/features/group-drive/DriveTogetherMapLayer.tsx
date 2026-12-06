@@ -49,7 +49,6 @@ import {
   listDriveTogetherFriends,
   loadActiveDriveRealtimeSnapshot,
   loadGroupDriveDetails,
-  loadQuickDriveRoomState,
   proposeQuickDriveDestination,
   requestRequiredGroupDriveLocationPermissions,
   retryGroupDriveLocationCleanup,
@@ -668,15 +667,13 @@ export function DriveTogetherMapLayer({
 
     let disposed = false;
     let teardown: (() => Promise<void>) | null = null;
-    void Promise.all([
-      refreshDetails(roomId),
-      loadQuickDriveRoomState(roomId),
-    ])
-      .then(([nextDetails, nextRoom]) => {
-        if (disposed) return;
-        if (nextDetails) setDetails(nextDetails);
-        if (nextRoom) setRoomState(nextRoom);
-        return subscribeToQuickDriveRoomState(roomId, {
+    let connecting = false;
+    const connect = () => {
+      if (disposed || connecting || teardown) return;
+      connecting = true;
+      // Room subscription performs its own initial read and reconciliation.
+      // A failed details request must not prevent receiving room updates.
+      void subscribeToQuickDriveRoomState(roomId, {
           onState: (state) => {
             if (!disposed) setRoomState(state);
           },
@@ -686,25 +683,27 @@ export function DriveTogetherMapLayer({
           onError: (syncError) => {
             if (!disposed) setError(syncError.message);
           },
-        });
-      })
-      .then((nextTeardown) => {
-        if (!nextTeardown) return;
-        if (disposed) void nextTeardown();
-        else teardown = nextTeardown;
-      })
-      .catch((loadError) => {
-        if (!disposed) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : 'Drive Together room could not be opened.',
-          );
-        }
-      });
-
+        })
+        .then((nextTeardown) => {
+          if (disposed) void nextTeardown();
+          else teardown = nextTeardown;
+        })
+        .catch((loadError) => {
+          if (!disposed) setError(loadError instanceof Error ? loadError.message : 'Drive Together room could not be opened.');
+        })
+        .finally(() => { connecting = false; });
+    };
+    connect();
+    let refreshing = false;
+    const reconcileDetails = () => {
+      if (disposed || refreshing) return;
+      refreshing = true;
+      void refreshDetails(roomId).finally(() => { refreshing = false; });
+    };
+    reconcileDetails();
     const reconcile = setInterval(() => {
-      if (!disposed) void refreshDetails(roomId);
+      connect();
+      reconcileDetails();
     }, ROOM_DETAILS_RECONCILE_MS);
 
     return () => {
@@ -725,9 +724,13 @@ export function DriveTogetherMapLayer({
 
     let disposed = false;
     let teardown: (() => Promise<void>) | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryDelay = 1000;
     setConnection('connecting');
 
-    void loadActiveDriveRealtimeSnapshot(roomId)
+    const connect = () => {
+      if (disposed) return;
+      void loadActiveDriveRealtimeSnapshot(roomId)
       .then((initial) => {
         if (disposed) return;
         setSnapshot(initial);
@@ -760,17 +763,24 @@ export function DriveTogetherMapLayer({
         else teardown = nextTeardown;
       })
       .catch((loadError) => {
-        if (!disposed) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : 'Drive Together realtime could not be opened.',
-          );
+        if (disposed) return;
+        const message = loadError instanceof Error ? loadError.message : 'Drive Together realtime could not be opened.';
+        if (/access is no longer available/i.test(message)) {
+          clearRoom();
+          return;
         }
+        setConnection('reconnecting');
+        setError(message);
+        // Retry transient startup failures without requiring a new tap.
+        retryTimer = setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 15000);
       });
+    };
+    connect();
 
     return () => {
       disposed = true;
+      if (retryTimer) clearTimeout(retryTimer);
       if (teardown) void teardown();
     };
   }, [clearRoom, details?.currentUserId, onDriversChange, roomActive, roomId]);
