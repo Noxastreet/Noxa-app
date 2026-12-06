@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -14,13 +15,14 @@ type ColorCardProps = {
 };
 
 export function ColorCard({ color, onPress, selected }: ColorCardProps) {
+  const { t } = useLanguage();
   const motionKey = `vehicle-picker:color:${color.id}`;
   return (
     <Animated.View
       entering={pickerMotion.cardEnter}
       layout={pickerMotion.layout}>
       <NoxaMotionPressable
-        accessibilityLabel={`Select ${color.name}`}
+        accessibilityLabel={t('Select color {color}', { color: t(color.name) })}
         accessibilityRole="radio"
         accessibilityState={{ checked: selected }}
         onPress={onPress}
@@ -29,7 +31,7 @@ export function ColorCard({ color, onPress, selected }: ColorCardProps) {
         <View style={[styles.swatchRing, selected && styles.swatchRingSelected]}>
           <View style={[styles.swatch, { backgroundColor: color.hex }]} />
         </View>
-        <Text numberOfLines={1} style={[styles.label, selected && styles.labelSelected]}>{color.name}</Text>
+        <Text numberOfLines={1} style={[styles.label, selected && styles.labelSelected]}>{t(color.name)}</Text>
         {selected ? <Ionicons name="checkmark-circle" size={18} color={colors.primaryHover} /> : null}
       </NoxaMotionPressable>
     </Animated.View>
