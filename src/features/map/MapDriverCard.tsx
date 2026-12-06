@@ -64,6 +64,8 @@ type Props = {
     avatarUrl?: string | null;
   } | null;
   bottomOffset: number;
+  lastUpdatedAt?: string | null;
+  distanceLabel?: string | null;
   isInDrive: boolean;
   isRelevant: boolean;
   onRelationshipChange: () => void;
@@ -112,13 +114,15 @@ function initials(value: string) {
 export function MapDriverCard({
   driverId,
   bottomOffset,
+  lastUpdatedAt,
+  distanceLabel,
   isInDrive,
   isRelevant,
   onClose,
   onRelationshipChange,
   onInviteToDrive,
 }: Props) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [profile, setProfile] = useState<DriverProfile | null>(null);
   const [vehicle, setVehicle] = useState<VehiclePreview | null>(null);
   const [relationship, setRelationship] = useState<Relationship>('none');
@@ -317,6 +321,15 @@ export function MapDriverCard({
   const username = mapIdentityAllowed ? usernameLabel(profile?.username) : null;
   const avatarUrl = mapIdentityAllowed ? profile?.avatarUrl ?? null : null;
   const car = mapIdentityAllowed ? vehicleLabel(vehicle) : null;
+  // A published GPS timestamp is not an online or movement indicator.
+  // Never infer that a driver is moving or stopped from presence alone.
+  const updatedMs = lastUpdatedAt ? Date.parse(lastUpdatedAt) : NaN;
+  const locationAge = Date.now() - updatedMs;
+  const hasLocationTimestamp = mapIdentityAllowed && Number.isFinite(updatedMs) && locationAge >= -5000;
+  const locationFresh = hasLocationTimestamp && locationAge <= 45000;
+  const locationCaption = hasLocationTimestamp
+    ? t("GPS updated at {time}", { time: new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(updatedMs) })
+    : null;
 
   const primaryAction: {
     title: string;
@@ -406,6 +419,14 @@ export function MapDriverCard({
               ) : null}
               {sharedCrew ? <Text style={styles.username}>{t("Shared Crew")}</Text> : null}
             </View>
+            {mapIdentityAllowed && (locationCaption || (locationFresh && distanceLabel)) ? (
+              <View style={styles.locationMeta}>
+                <Ionicons name="location-outline" size={13} color={locationFresh ? colors.success : colors.textMuted} />
+                <Text numberOfLines={1} style={styles.locationText}>
+                  {[locationFresh ? distanceLabel : null, locationCaption].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </View>
 
@@ -508,13 +529,13 @@ const styles = StyleSheet.create({
     zIndex: 52,
   },
   card: {
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingTop: 8,
-    paddingBottom: spacing.md,
+    paddingTop: 4,
+    paddingBottom: spacing.sm,
     backgroundColor: 'transparent',
   },
-  dragArea: { minHeight: geometry.controlHeight.compact, justifyContent: 'center', alignItems: 'center' },
+  dragArea: { minHeight: Math.max(24, geometry.controlHeight.compact / 2), justifyContent: 'center', alignItems: 'center' },
   handle: {
     width: 36,
     height: 4,
@@ -583,6 +604,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
+  locationMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  locationText: { flexShrink: 1, color: colors.textMuted, fontSize: typography.caption, fontWeight: '600' },
   username: {
     flexShrink: 1,
     color: colors.textMuted,
@@ -651,14 +674,14 @@ const styles = StyleSheet.create({
   },
   vehicleEyebrow: {
     color: colors.textQuiet,
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   vehicleName: {
     marginTop: 2,
     color: colors.text,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '800',
   },
   error: {
@@ -681,7 +704,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   secondaryAction: {
-    minWidth: 104,
+    flex: 0.65,
+    minWidth: 0,
   },
   secondaryActionText: {
     color: colors.text,

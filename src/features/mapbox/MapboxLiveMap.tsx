@@ -303,7 +303,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
                   <MarkerView
                     allowOverlap
                     allowOverlapWithPuck
-                    anchor={{ x: 0.27, y: 0.5 }}
+                    anchor={{ x: 0.2, y: 0.5 }}
                     coordinate={toPosition(driver)}
                     isSelected={selectedDriverId === driver.user_id}
                     key={driver.user_id}
@@ -820,10 +820,10 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
 MapboxLiveMap.displayName = "MapboxLiveMap";
 
 const styles = StyleSheet.create({
-  driverHitTarget: { width: 82, height: geometry.controlHeight.compact, alignItems: 'flex-start', justifyContent: 'center' },
-  driverMarkerShell: { width: 82, height: geometry.controlHeight.compact, alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 4 },
-  driverDistancePill: { position: 'absolute', left: 27, top: 10, minWidth: 44, height: 24, justifyContent: 'center', paddingLeft: 13, paddingRight: 8, borderRadius: radius.pill, backgroundColor: 'rgba(6,6,10,0.94)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
-  driverDistanceText: { color: colors.text, fontSize: 9, fontWeight: '900', letterSpacing: 0.1 },
+  driverHitTarget: { width: 110, height: geometry.controlHeight.compact, alignItems: 'flex-start', justifyContent: 'center' },
+  driverMarkerShell: { width: 110, height: geometry.controlHeight.compact, alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 4 },
+  driverDistancePill: { position: 'absolute', left: 47, top: 10, minWidth: 44, maxWidth: 63, height: 24, justifyContent: 'center', paddingHorizontal: 6, borderRadius: radius.pill, backgroundColor: 'rgba(6,6,10,0.94)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  driverDistanceText: { color: colors.text, fontSize: 10, fontWeight: '900', letterSpacing: 0.1 },
   stateView: {
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
