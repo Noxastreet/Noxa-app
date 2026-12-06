@@ -218,7 +218,7 @@ export default function GroupDriveLocationSharingScreen() {
       <Text style={styles.eyebrow}>{t("ACTIVE DRIVE")}</Text>
       <Text style={styles.title}>{t("Group Drive location sharing")}</Text>
       <Text style={styles.body}>
-        {t("NOXA shares your precise location only with participants of this active Group Drive.\n        Join and Ready never enable sharing. You can stop Group Drive sharing at any time and stay in the drive.")}</Text>
+        {t("NOXA shares your precise location only with participants of this active Group Drive. Join and Ready never enable sharing. You can stop Group Drive sharing at any time and stay in the drive.")}</Text>
 
       <View style={styles.card}>
         <View style={styles.row}>
@@ -261,7 +261,7 @@ export default function GroupDriveLocationSharingScreen() {
         </View>
       )}
 
-      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+      {error ? <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text> : null}
 
       {sharing ? (
         <NoxaButton
