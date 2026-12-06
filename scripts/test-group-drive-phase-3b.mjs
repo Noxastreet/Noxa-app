@@ -119,6 +119,7 @@ const native = compile('src/features/group-drive/runtime/nativeLocation.ts', {
   'expo-task-manager': TaskManager,
   '@/src/lib/supabase': { supabase },
   './realtime': realtime,
+  './pendingServerAction': compile('src/features/group-drive/runtime/pendingServerAction.ts', { '@/src/lib/supabase': { supabase } }),
 });
 
 assert.equal(typeof taskHandler, 'function', 'background task must be defined at module load');
@@ -259,5 +260,7 @@ rpcError = { message: 'Network request failed' };
 await assert.rejects(native.startGroupDriveLocationSession(native.acceptGroupDriveLocationDisclosure('drive-a')), /could not be started/);
 assert.equal(native.getGroupDriveLocationSession(), null);
 assert.equal(taskStarted, false);
+const pending = compile('src/features/group-drive/runtime/pendingServerAction.ts', { '@/src/lib/supabase': { supabase } });
+assert.equal(pending.getPendingGroupDriveServerAction('user-a', 'drive-a')?.kind, 'clear_location');
 rpcError = null;
 console.log('Scoped auto-share eligibility, cancellation and initial network failure: PASS');
