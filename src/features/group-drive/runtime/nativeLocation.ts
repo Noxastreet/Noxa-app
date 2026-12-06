@@ -4,6 +4,7 @@ import * as TaskManager from 'expo-task-manager';
 import { supabase } from '@/src/lib/supabase';
 
 import { loadActiveDriveRealtimeSnapshot } from './realtime';
+import { getPendingGroupDriveServerAction, stagePendingGroupDriveServerAction, clearPendingGroupDriveServerAction } from './pendingServerAction';
 
 export const GROUP_DRIVE_LOCATION_TASK_NAME = 'noxa-group-drive-location-v1';
 
@@ -11,6 +12,8 @@ const GROUP_DRIVE_LOCATION_SESSION_KEY = 'noxa.group-drive-location-session.v1';
 const GROUP_DRIVE_CONSENT_SCOPE = 'group-drive-precise-location-v1' as const;
 const CONSENT_MAX_AGE_MS = 10 * 60 * 1000;
 const PRECISE_LOCATION_MAX_ACCURACY_METERS = 1000;
+let locationGeneration = 0;
+let startInProgress = false;
 
 type GroupDriveTaskData = {
   locations?: Location.LocationObject[];
@@ -106,6 +109,7 @@ async function stopNativeLocationUpdates() {
 }
 
 async function clearLocalRuntime() {
+  locationGeneration += 1;
   storeSession(null);
   await stopNativeLocationUpdates().catch(() => undefined);
 }
@@ -121,10 +125,17 @@ async function clearRemoteLocationAndRuntime(
   return true;
 }
 
+function ownsStoredSession(session: GroupDriveLocationSession) {
+  const stored = readStoredSession();
+  return stored?.driveSessionId === session.driveSessionId && stored.userId === session.userId
+    && stored.consentedAt === session.consentedAt;
+}
+
 async function publishLocation(
   session: GroupDriveLocationSession,
   location: Location.LocationObject,
 ): Promise<GroupDriveLocationPublishResult> {
+  if (!ownsStoredSession(session)) return 'revoked';
   if (Date.now() >= Date.parse(session.activeExpiresAt)) {
     await clearLocalRuntime();
     return 'revoked';
@@ -133,6 +144,7 @@ async function publishLocation(
   if (!hasPreciseLocationSample(location.coords)) return 'retry';
 
   const { data: authData, error: authError } = await supabase.auth.getSession();
+  if (!ownsStoredSession(session)) return 'revoked';
   if (authError) return 'retry';
   if (authData.session?.user.id !== session.userId) {
     await clearLocalRuntime();
@@ -157,6 +169,9 @@ async function publishLocation(
     ? rawHeading
     : null;
 
+  // A background callback can outlive Stop or sign-out. Recheck ownership
+  // after asynchronous auth before allowing it to publish.
+  if (!ownsStoredSession(session)) return 'revoked';
   const { error } = await supabase.rpc('noxa_upsert_drive_location', {
     target_drive_session_id: session.driveSessionId,
     location_latitude: latitude,
@@ -165,6 +180,7 @@ async function publishLocation(
     location_status: 'moving',
   });
 
+  if (!ownsStoredSession(session)) return 'revoked';
   if (!error) return 'published';
   if (isAuthorizationFailure(error)) {
     await clearLocalRuntime();
@@ -272,46 +288,67 @@ async function assertPermissionsAlreadyGranted() {
   }
 }
 
-export async function startGroupDriveLocationSession(consent: GroupDriveLocationConsent) {
-  if (!validConsent(consent)) {
-    throw new Error('Confirm Group Drive location sharing before starting it.');
-  }
-  await assertPermissionsAlreadyGranted();
-
-  const [{ data: authData, error: authError }, snapshot] = await Promise.all([
-    supabase.auth.getUser(),
-    loadActiveDriveRealtimeSnapshot(consent.driveSessionId),
-  ]);
-  if (authError || !authData.user) throw new Error('Sign in again to share Group Drive location.');
-  if (!snapshot.activeExpiresAt || Date.now() >= Date.parse(snapshot.activeExpiresAt)) {
-    throw new Error('This Group Drive is no longer active.');
-  }
-
-  const session: GroupDriveLocationSession = {
-    driveSessionId: consent.driveSessionId,
-    userId: authData.user.id,
-    activeExpiresAt: snapshot.activeExpiresAt,
-    consentedAt: consent.acceptedAt,
+export async function startGroupDriveLocationSession(consent: GroupDriveLocationConsent, isCurrent: () => boolean = () => true, expectedUserId?: string) {
+  if (startInProgress) throw new Error('Location sharing is already starting.');
+  startInProgress = true;
+  const generation = locationGeneration;
+  const assertCurrent = () => {
+    if (!isCurrent() || generation !== locationGeneration) throw new Error('Location sharing was cancelled.');
   };
-
+  let ownedSession: GroupDriveLocationSession | null = null;
   try {
+    assertCurrent();
+    if (!validConsent(consent)) {
+      throw new Error('Confirm Group Drive location sharing before starting it.');
+    }
+    await assertPermissionsAlreadyGranted();
+    assertCurrent();
+
+    const [{ data: authData, error: authError }, snapshot] = await Promise.all([
+      supabase.auth.getUser(),
+      loadActiveDriveRealtimeSnapshot(consent.driveSessionId),
+    ]);
+    assertCurrent();
+    if (authError || !authData.user) throw new Error('Sign in again to share Group Drive location.');
+    if (expectedUserId && authData.user.id !== expectedUserId) throw new Error('Location sharing was cancelled.');
+    if (snapshot.sessionStatus !== 'active' || !snapshot.participants.some(participant => participant.userId === authData.user!.id && participant.status === 'active')
+      || !snapshot.activeExpiresAt || Date.now() >= Date.parse(snapshot.activeExpiresAt)) {
+      throw new Error('This Group Drive is no longer active.');
+    }
+
+    const session: GroupDriveLocationSession = {
+      driveSessionId: consent.driveSessionId,
+      userId: authData.user.id,
+      activeExpiresAt: snapshot.activeExpiresAt,
+      consentedAt: consent.acceptedAt,
+    };
+
     const current = await Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.High,
     });
+    assertCurrent();
     if (!hasPreciseLocationSample(current.coords)) {
       throw new Error('Group Drive needs a precise GPS fix before location sharing can start.');
     }
 
-    storeSession(session);
+    const previous = readStoredSession();
+    if (previous && (previous.driveSessionId !== session.driveSessionId || previous.userId !== session.userId)) {
+      throw new Error('Stop the previous Group Drive location session first.');
+    }
     if (await Location.hasStartedLocationUpdatesAsync(GROUP_DRIVE_LOCATION_TASK_NAME)) {
       await Location.stopLocationUpdatesAsync(GROUP_DRIVE_LOCATION_TASK_NAME);
     }
 
+    assertCurrent();
+    ownedSession = session;
+    storeSession(session);
     const initialPublish = await publishLocation(session, current);
     if (initialPublish === 'revoked') {
       throw new Error('Group Drive location access is no longer available.');
     }
 
+    assertCurrent();
+    if (initialPublish !== 'published') throw new Error('Location sharing could not be started.');
     await Location.startLocationUpdatesAsync(GROUP_DRIVE_LOCATION_TASK_NAME, {
       accuracy: Location.Accuracy.High,
       timeInterval: 10_000,
@@ -328,10 +365,28 @@ export async function startGroupDriveLocationSession(consent: GroupDriveLocation
         killServiceOnDestroy: true,
       },
     });
+    assertCurrent();
     return session;
   } catch (error) {
-    await clearLocalRuntime();
+    // Only tear down the session owned by this attempt. A cancelled start
+    // must not erase a different room's already-running location task.
+    if (ownedSession) {
+      await clearLocalRuntime();
+      const { data: auth } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      if (auth.session?.user.id === ownedSession.userId) {
+        const prior = getPendingGroupDriveServerAction(ownedSession.userId);
+        if (!prior || (prior.kind === 'clear_location' && prior.driveSessionId === ownedSession.driveSessionId)) {
+          await stagePendingGroupDriveServerAction('clear_location', ownedSession.driveSessionId, ownedSession.userId).catch(() => undefined);
+        }
+        try {
+          const { data, error: clearError } = await supabase.rpc('noxa_clear_my_drive_location', { target_drive_session_id: ownedSession.driveSessionId });
+          if (!clearError && data === true) clearPendingGroupDriveServerAction(ownedSession.userId, 'clear_location', ownedSession.driveSessionId);
+        } catch { /* The staged cleanup remains available for retry. */ }
+      }
+    }
     throw error;
+  } finally {
+    startInProgress = false;
   }
 }
 

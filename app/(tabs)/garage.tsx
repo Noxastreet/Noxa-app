@@ -7,6 +7,7 @@ import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import {
   ActivityIndicator,
   ScrollView,
@@ -25,7 +26,9 @@ import {
 } from '@/src/components/ui';
 import { useResponsive } from '@/src/hooks/useResponsive';
 import { getCurrentSessionUser, supabase } from '@/src/lib/supabase';
-import { colors, radius, spacing, typography } from '@/src/theme';
+import { animations, colors, radius, spacing, typography } from '@/src/theme';
+
+const GARAGE_REORDER = LinearTransition.duration(animations.step).reduceMotion(ReduceMotion.System);
 
 type GarageVehicle = {
   id: string;
@@ -69,11 +72,11 @@ const vehicleSelect = `
   updated_at
 `;
 
-function vehicleMeta(vehicle: GarageVehicle) {
+function vehicleMeta(vehicle: GarageVehicle, t: (key: string) => string) {
   const items = [
-    vehicle.color?.trim() || null,
+    vehicle.color?.trim() ? t(vehicle.color.trim()) : null,
     vehicle.horsepower === null ? null : `${vehicle.horsepower} HP`,
-    vehicle.tuning_stage?.trim() || null,
+    vehicle.tuning_stage?.trim() ? t(vehicle.tuning_stage.trim()) : null,
     vehicle.zero_to_hundred === null ? null : `${vehicle.zero_to_hundred}s 0–100`,
   ].filter((value): value is string => Boolean(value));
 
@@ -134,14 +137,16 @@ function VehicleArtwork({ vehicle }: { vehicle: GarageVehicle }) {
 function VehicleCard({
   vehicle,
   busy,
+  primaryPending,
   onMakePrimary,
 }: {
   vehicle: GarageVehicle;
   busy: boolean;
+  primaryPending: boolean;
   onMakePrimary: (vehicle: GarageVehicle) => void;
 }) {
   const { t } = useLanguage();
-  const meta = vehicleMeta(vehicle);
+  const meta = vehicleMeta(vehicle, t);
   const modelName = [vehicle.brand, vehicle.model].filter(Boolean).join(' ');
 
 
@@ -173,6 +178,7 @@ function VehicleCard({
             accessibilityLabel={`Make ${modelName || 'vehicle'} primary`}
             leadingIcon={<Ionicons name="star-outline" size={16} color={colors.text} />}
             loading={busy}
+            disabled={primaryPending && !busy}
             onPress={() => onMakePrimary(vehicle)}
             size="sm"
             style={styles.primaryAction}
@@ -229,6 +235,7 @@ export default function GarageScreen() {
   const [isLoadingVehicles, setIsLoadingVehicles] = useState(true);
   const [hasVehicleError, setHasVehicleError] = useState(false);
   const [primaryBusyId, setPrimaryBusyId] = useState<string | null>(null);
+  const primaryPendingRef = useRef(false);
   const hasLoadedVehiclesRef = useRef(false);
   const focusedRef = useRef(false);
   const loadedUserIdRef = useRef<string | null>(null);
@@ -297,21 +304,23 @@ export default function GarageScreen() {
   );
 
   const makePrimary = useCallback(async (vehicle: GarageVehicle) => {
-    if (primaryBusyId || vehicle.is_primary) return;
+    if (primaryPendingRef.current || vehicle.is_primary || !focusedRef.current) return;
+    primaryPendingRef.current = true;
     setPrimaryBusyId(vehicle.id);
     setHasVehicleError(false);
-
-    const { data, error } = await supabase.rpc('noxa_set_primary_vehicle', {
-      target_vehicle_id: vehicle.id,
-    });
-
-    if (error || data !== true) {
-      setHasVehicleError(true);
-    } else {
+    try {
+      const { data, error } = await supabase.rpc('noxa_set_primary_vehicle', {
+        target_vehicle_id: vehicle.id,
+      });
+      if (error || data !== true) throw new Error('Primary vehicle update failed.');
       await loadVehicles();
+    } catch {
+      if (focusedRef.current) setHasVehicleError(true);
+    } finally {
+      primaryPendingRef.current = false;
+      setPrimaryBusyId(null);
     }
-    setPrimaryBusyId(null);
-  }, [loadVehicles, primaryBusyId]);
+  }, [loadVehicles]);
 
   return (
     <NoxaScreen padded={false}>
@@ -337,19 +346,22 @@ export default function GarageScreen() {
           title={t("GARAGE")}
         />
 
-        {isLoadingVehicles || hasVehicleError || vehicles.length === 0 ? (
+        {isLoadingVehicles || vehicles.length === 0 ? (
           <NoxaDetailReveal key={isLoadingVehicles ? "loading" : hasVehicleError ? "error" : "empty"}>
             <GarageState error={hasVehicleError} isLoading={isLoadingVehicles} onRetry={loadVehicles} />
           </NoxaDetailReveal>
         ) : (
           <View style={styles.vehicleList}>
+            {hasVehicleError ? <NoxaButton variant="secondary" size="sm" title={t("Retry")} onPress={loadVehicles} /> : null}
             {vehicles.map((vehicle) => (
-              <VehicleCard
-                key={vehicle.id}
-                vehicle={vehicle}
-                busy={primaryBusyId === vehicle.id}
-                onMakePrimary={makePrimary}
-              />
+              <Animated.View key={vehicle.id} layout={GARAGE_REORDER}>
+                <VehicleCard
+                  vehicle={vehicle}
+                  busy={primaryBusyId === vehicle.id}
+                  primaryPending={primaryBusyId !== null}
+                  onMakePrimary={makePrimary}
+                />
+              </Animated.View>
             ))}
           </View>
         )}

@@ -10,17 +10,17 @@ const migration = fs.readFileSync(
 
 assert.match(
   runtime,
-  /DRIVER_BROADCAST_SEND_MS = 2_000/,
-  'Foreground live movement must publish at a two-second cadence.',
+  /DRIVER_BROADCAST_SEND_MS = 5_000/,
+  'Foreground live movement must publish at a five-second public-map cadence.',
 );
 assert.match(
   runtime,
-  /DRIVER_BROADCAST_ANIMATION_MS = 1_850/,
+  /DRIVER_BROADCAST_ANIMATION_MS = 4_850/,
   'Remote markers must interpolate between network samples.',
 );
 assert.match(
   runtime,
-  /MAX_LIVE_DRIVER_CHANNELS = 80/,
+  /MAX_LIVE_DRIVER_CHANNELS = 8/,
   'Home Map must cap private live subscriptions.',
 );
 assert.match(
@@ -102,3 +102,11 @@ assert.match(
 );
 
 console.log('Private live driver Broadcast contract: PASS');
+
+assert.match(home, /selectLiveDriverPeers\(candidates,/);
+assert.match(home, /if \(channels\.has\(key\)\) continue;/);
+assert.match(home, /channels\.get\(key\) !== channel/);
+assert.match(home, /current\.broadcast_key !== broadcastKey/);
+assert.match(home, /payloadUpdatedAt <= Date\.parse\(current\.updated_at\)/);
+assert.match(home, /current\.broadcast_key !== driver\.broadcast_key/);
+assert.match(home, /updated_at: new Date\(fresh\.timestamp \?\? now\)\.toISOString\(\)/);

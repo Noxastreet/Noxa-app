@@ -289,19 +289,19 @@ function ColorSelector({ disabled, error, onSelect, selectedColor }: { disabled:
             <NoxaMotionPressable
               key={option.name}
               accessibilityRole="radio"
-              accessibilityLabel={`Select ${option.name}`}
+              accessibilityLabel={t('Select color {color}', { color: t(option.name) })}
               accessibilityState={{ checked: isSelected }}
               disabled={disabled}
               onPress={() => onSelect(option.name)}
               style={[styles.colorChip, isSelected && styles.colorChipSelected, disabled && styles.disabled]}
             >
               <View style={[styles.swatch, { backgroundColor: option.value }]} />
-              <Text style={styles.colorName}>{option.name}</Text>
+              <Text style={styles.colorName}>{t(option.name)}</Text>
             </NoxaMotionPressable>
           );
         })}
       </View>
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error ? <Text style={styles.errorText}>{t(error)}</Text> : null}
     </View>
   );
 }
@@ -422,10 +422,11 @@ function getParamId(id: string | string[] | undefined) {
 }
 
 function FieldError({ children, message }: { children: ReactNode; message?: string }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.fieldWrap}>
       {children}
-      {message ? <Text style={styles.errorText}>{message}</Text> : null}
+      {message ? <Text style={styles.errorText}>{t(message)}</Text> : null}
     </View>
   );
 }
@@ -786,7 +787,7 @@ export default function VehicleEditorScreen() {
             year={form.year}
           />
 
-          {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
+          {errors.form ? <Text style={styles.formError}>{t(errors.form)}</Text> : null}
 
           <FormSection eyebrow={t("01 / VEHICLE")} title={t("Vehicle identity")}>
             <FieldError message={errors.brand}>
@@ -801,7 +802,7 @@ export default function VehicleEditorScreen() {
             <ColorSelector disabled={isSubmitting} error={errors.color} onSelect={(value) => setField('color', value)} selectedColor={form.color} />
           </FormSection>
 
-          {errors.coverImageUrl ? <Text style={styles.formError}>{errors.coverImageUrl}</Text> : null}
+          {errors.coverImageUrl ? <Text style={styles.formError}>{t(errors.coverImageUrl)}</Text> : null}
 
           <FormSection eyebrow={t("02 / PERFORMANCE")} title={t("Performance details")}>
             <FieldError message={errors.horsepower}>

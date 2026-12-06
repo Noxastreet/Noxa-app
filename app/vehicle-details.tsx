@@ -1,5 +1,8 @@
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
+import { NoxaPhotoViewer, type ViewerPhoto } from '@/src/components/ui/NoxaPhotoViewer';
+import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
+import { Image } from 'expo-image';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -132,7 +135,7 @@ function VehicleFallback({ vehicleType }: { vehicleType: VehicleDetails['vehicle
   return <Ionicons name="car-sport" size={96} color={colors.primaryMuted} />;
 }
 
-function VehicleHero({ vehicle }: { vehicle: VehicleDetails }) {
+function VehicleHero({ vehicle, onOpenPhoto }: { vehicle: VehicleDetails; onOpenPhoto?: () => void }) {
   const { t } = useLanguage();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const content = (
@@ -152,10 +155,14 @@ function VehicleHero({ vehicle }: { vehicle: VehicleDetails }) {
   return (
     <NoxaSurface maskChildren style={styles.heroCard}>
       {vehicle.cover_image_url && vehicle.cover_image_url !== failedCoverUrl ? (
-        <ImageBackground
-          onError={() => setFailedCoverUrl(vehicle.cover_image_url)} source={{ uri: vehicle.cover_image_url }} resizeMode="cover" style={styles.heroImage} imageStyle={styles.heroImageRadius as ImageStyle}>
-          {content}
-        </ImageBackground>
+        <NoxaMotionPressable accessibilityRole="button" accessibilityLabel={t('Open photo')}
+          onPress={onOpenPhoto} feedback="opacity" style={styles.heroImage}>
+          <ImageBackground
+            onError={() => setFailedCoverUrl(vehicle.cover_image_url)} source={{ uri: vehicle.cover_image_url }} resizeMode="cover" style={styles.heroImage} imageStyle={styles.heroImageRadius as ImageStyle}>
+            {content}
+            <View pointerEvents="none" style={styles.photoExpand}><Ionicons name="expand-outline" size={20} color={colors.text} /></View>
+          </ImageBackground>
+        </NoxaMotionPressable>
       ) : (
         <View style={[styles.heroImage, styles.vehiclePlaceholder]}>
           <VehicleFallback vehicleType={vehicle.vehicle_type} />
@@ -253,6 +260,53 @@ export default function VehicleDetailsScreen() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [actionsVisible, setActionsVisible] = useState(false);
+  const [gallery, setGallery] = useState<{ vehicleId: string; viewerId: string | null; photos: ViewerPhoto[]; error: boolean } | null>(null);
+  const [galleryAttempt, setGalleryAttempt] = useState(0);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+  const [failedPhotos, setFailedPhotos] = useState<Record<string, string>>({});
+
+  const galleryVehicleId = vehicle?.id;
+  const galleryOwnerId = vehicle?.owner_id;
+  useEffect(() => {
+    setSelectedPhotoId(null);
+    setFailedPhotos({});
+    setGallery(null);
+    if (!galleryVehicleId || galleryVehicleId !== vehicleId || !galleryOwnerId) return;
+    let cancelled = false;
+    const loadGallery = async () => {
+      try {
+        // Use existing vehicle-linked posts only, respecting RLS and the
+        // owner's chosen visibility. Do not query or expose storage objects.
+        let query = supabase.from('posts').select('id,image_url')
+          .eq('vehicle_id', galleryVehicleId).eq('author_id', galleryOwnerId);
+        if (currentUserId !== galleryOwnerId) query = query.eq('is_public', true);
+        const { data, error: galleryError } = await query.order('created_at', { ascending: false }).limit(24);
+        if (cancelled) return;
+        setGallery({
+          vehicleId: galleryVehicleId, viewerId: currentUserId, error: Boolean(galleryError),
+          photos: galleryError ? [] : (data ?? []).filter(post => Boolean(post.image_url))
+            .map(post => ({ id: post.id, uri: post.image_url, postId: post.id })),
+        });
+      } catch {
+        if (!cancelled) setGallery({ vehicleId: galleryVehicleId, viewerId: currentUserId, photos: [], error: true });
+      }
+    };
+    void loadGallery();
+    return () => { cancelled = true; };
+  }, [galleryVehicleId, galleryOwnerId, vehicleId, currentUserId, galleryAttempt]);
+
+  const galleryMatches = gallery?.vehicleId === vehicleId && gallery?.viewerId === currentUserId;
+  const photos = useMemo<ViewerPhoto[]>(() => {
+    if (!vehicle || vehicle.id !== vehicleId) return [];
+    const cover = vehicle.cover_image_url ? [{ id: 'cover:' + vehicle.id, uri: vehicle.cover_image_url }] : [];
+    const linked = galleryMatches ? gallery?.photos ?? [] : [];
+    const seen = new Set(cover.map(photo => photo.uri));
+    return [...cover, ...linked.filter(photo => {
+      if (seen.has(photo.uri)) return false;
+      seen.add(photo.uri);
+      return true;
+    })];
+  }, [vehicle, vehicleId, galleryMatches, gallery]);
 
   const informationRows = useMemo<VehicleInfoRow[]>(() => {
     if (!vehicle) {
@@ -264,10 +318,10 @@ export default function VehicleDetailsScreen() {
       { label: 'Year', value: vehicle.year },
       { label: 'Power', value: vehicle.horsepower === null ? null : `${vehicle.horsepower} HP` },
       { label: '0–100 km/h', value: vehicle.zero_to_hundred === null ? null : `${vehicle.zero_to_hundred} s` },
-      { label: 'Color', value: vehicle.color },
-      { label: 'Transmission', value: vehicle.transmission },
-      { label: 'Drivetrain', value: vehicle.drivetrain },
-      { label: 'Tuning', value: vehicle.tuning_stage },
+      { label: 'Color', value: vehicle.color ? t(vehicle.color) : null },
+      { label: 'Transmission', value: vehicle.transmission ? t(vehicle.transmission) : null },
+      { label: 'Drivetrain', value: vehicle.drivetrain ? t(vehicle.drivetrain) : null },
+      { label: 'Tuning', value: vehicle.tuning_stage ? t(vehicle.tuning_stage) : null },
       { label: 'Visibility', value: typeof vehicle.is_public === 'boolean' ? (vehicle.is_public ? t('Public') : t('Private')) : null },
     ].filter((row) => isPresent(row.value));
   }, [vehicle, t]);
@@ -413,13 +467,42 @@ export default function VehicleDetailsScreen() {
         {!isLoading && error ? <StateCard title={t(error)} onRetry={loadVehicle} /> : null}
         {!isLoading && !error && vehicle ? (
           <NoxaDetailReveal style={styles.loadedContent}>
-            <VehicleHero vehicle={vehicle} />
+            <VehicleHero vehicle={vehicle} onOpenPhoto={() => setSelectedPhotoId('cover:' + vehicle.id)} />
             {owner ? <OwnerCard owner={owner} /> : null}
-            <Information rows={informationRows} />
+            {photos.length > 0 || (galleryMatches && gallery?.error) ? (
+               <View style={styles.gallerySection}>
+                 <Text style={styles.galleryTitle}>{t('Photos')}</Text>
+                 {photos.length ? (
+                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.galleryList}>
+                     {photos.map(photo => (
+                       <NoxaMotionPressable key={photo.id} accessibilityRole="button" accessibilityLabel={t('Open photo')}
+                         onPress={() => setSelectedPhotoId(photo.id)} style={styles.galleryTile}>
+                         {failedPhotos[photo.id] !== photo.uri ? (
+                           <Image source={{ uri: photo.uri }} contentFit="cover" style={styles.galleryImage}
+                             cachePolicy={remoteImageCachePolicy(photo.uri)} recyclingKey={photo.uri}
+                             onError={() => setFailedPhotos(previous => ({ ...previous, [photo.id]: photo.uri }))} />
+                         ) : <Ionicons name="image-outline" size={25} color={colors.textMuted} />}
+                       </NoxaMotionPressable>
+                     ))}
+                   </ScrollView>
+                 ) : null}
+                 {galleryMatches && gallery?.error ? (
+                   <NoxaButton size="sm" variant="secondary" title={t('Retry loading photos')}
+                     onPress={() => setGalleryAttempt(value => value + 1)} />
+                 ) : null}
+               </View>
+             ) : null}
+             <Information rows={informationRows} />
             <About description={vehicle.description} />
           </NoxaDetailReveal>
         ) : null}
       </ScrollView>
+      <NoxaPhotoViewer photos={!isLoading && !error ? photos : []} selectedId={selectedPhotoId}
+        onSelect={setSelectedPhotoId} onClose={() => setSelectedPhotoId(null)}
+        onOpenPost={(id) => {
+          setSelectedPhotoId(null);
+          router.push({ pathname: '/post-details', params: { id } });
+        }} />
       <EntityActionSheet
         actions={ownerActions}
         onClose={() => setActionsVisible(false)}
@@ -457,6 +540,12 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.82, transform: [{ translateY: 1 }, { scale: 0.98 }] },
   heroCard: { height: 330, overflow: 'hidden', backgroundColor: 'transparent' },
   heroImage: { flex: 1 },
+  photoExpand: { position: 'absolute', right: spacing.lg, bottom: spacing.lg, width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.64)' },
+  gallerySection: { paddingHorizontal: spacing.lg, gap: spacing.sm },
+  galleryTitle: { color: colors.text, fontSize: typography.body, fontWeight: '800' },
+  galleryList: { gap: spacing.sm },
+  galleryTile: { width: 92, height: 92, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surfaceSoft, alignItems: 'center', justifyContent: 'center' },
+  galleryImage: { width: '100%', height: '100%' },
   heroImageRadius: { borderRadius: 0 },
   vehiclePlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSoft },
   heroContent: { ...StyleSheet.absoluteFillObject, justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingTop: 68, paddingBottom: spacing.lg },

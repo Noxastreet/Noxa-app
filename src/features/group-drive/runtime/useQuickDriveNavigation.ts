@@ -76,6 +76,7 @@ export function useQuickDriveNavigation({
   const routeGenerationRef = useRef(0);
   const lastRouteAttemptAtRef = useRef(0);
   const rerouteStateRef = useRef<QuickRerouteState>(emptyQuickRerouteState());
+  const progressInFlightRef = useRef(false);
   const lastPublishedAtRef = useRef(0);
   const lastPublishedDistanceRef = useRef<number | null>(null);
   const lastPublishedArrivedRef = useRef(false);
@@ -102,6 +103,8 @@ export function useQuickDriveNavigation({
   ) => {
     const target = destinationRef.current;
     if (!active || !publishProgressEnabled || !driveSessionId || !target || !locationRef.current || !isReliableNavigationFix(currentLocation)) return;
+    // At most one request at a time; the next fresh GPS tick supplies the latest fix.
+    if (progressInFlightRef.current) return;
     const generation = routeGenerationRef.current;
 
     const now = Date.now();
@@ -123,6 +126,7 @@ export function useQuickDriveNavigation({
       return;
     }
 
+    progressInFlightRef.current = true;
     lastPublishedAtRef.current = now;
     lastPublishedDistanceRef.current = currentProjection.remainingDistanceMeters;
     lastPublishedArrivedRef.current = currentProjection.arrived;
@@ -147,6 +151,8 @@ export function useQuickDriveNavigation({
       if (/destination changed/i.test(message)) {
         resetRoute();
       }
+    } finally {
+      progressInFlightRef.current = false;
     }
   }, [
     active,
@@ -329,6 +335,27 @@ export function useQuickDriveNavigation({
     handleLocation,
     location,
   ]);
+
+  useEffect(() => {
+    if (!active || !driveSessionId || !routeTarget) return;
+    // Native location callbacks may stop entirely when GPS is lost. Age the
+    // last fix even without a render or a new callback; never retain turn
+    // instructions or arrival progress from an expired fix.
+    const timer = setInterval(() => {
+      const current = locationRef.current;
+      if (!isReliableNavigationFix(current)) {
+        setProjection(null);
+        setStatus('locating');
+        rerouteStateRef.current = emptyQuickRerouteState();
+        return;
+      }
+      if (!routeRef.current && !routingPromiseRef.current
+        && Date.now() - lastRouteAttemptAtRef.current >= QUICK_DRIVE_REROUTE_COOLDOWN_MS) {
+        void buildRoute(current, false);
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [active, driveSessionId, routeTarget, buildRoute]);
 
   const retry = useCallback(() => {
     const current = locationRef.current;

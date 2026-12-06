@@ -46,7 +46,7 @@ import {
   DRIVER_BROADCAST_LEAVE_EVENT,
   DRIVER_BROADCAST_SEND_MS,
   interpolateDriverPoint,
-  MAX_LIVE_DRIVER_CHANNELS,
+  selectLiveDriverPeers,
   parseDriverBroadcastPayload,
 } from "@/src/features/map/liveDriverBroadcast";
 import {
@@ -953,6 +953,7 @@ export default function LiveMapScreen() {
     focusEventId?: string | string[];
     mapMode?: string | string[];
     driveInvitationId?: string | string[];
+    driveFriendId?: string | string[];
   }>();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -1035,6 +1036,8 @@ export default function LiveMapScreen() {
     useState<string | null>(null);
   const ownDriverBroadcastChannelRef = useRef<RealtimeChannel | null>(null);
   const lastDriverBroadcastSentRef = useRef(0);
+  const livePeerChannelsRef = useRef(new Map<string, RealtimeChannel>());
+  const [liveDriverBroadcastSignature, setLiveDriverBroadcastSignature] = useState('');
   const driverBroadcastTargetsRef = useRef<
     Map<string, DriverBroadcastAnimationTarget>
   >(new Map());
@@ -1080,6 +1083,7 @@ export default function LiveMapScreen() {
   const normalizedFocusEventId = normalizeParam(params.focusEventId);
   const normalizedMapMode = normalizeParam(params.mapMode);
   const normalizedDriveInvitationId = normalizeParam(params.driveInvitationId);
+  const normalizedDriveFriendId = normalizeParam(params.driveFriendId);
   const focusEventId =
     typeof normalizedFocusEventId === "string" &&
     uuidPattern.test(normalizedFocusEventId)
@@ -1094,20 +1098,26 @@ export default function LiveMapScreen() {
   // The accepted location stream owns this ref. React renders must not roll it back.
   activeDriversRef.current = activeDrivers;
 
-  const liveDriverBroadcastSignature = useMemo(() => {
-    if (!driverLocation) return "";
-    return activeDrivers
-      .filter((driver) => uuidPattern.test(driver.broadcast_key))
-      .map((driver) => ({
-        driver,
-        distance: distanceBetweenMeters(driverLocation, driver),
-      }))
-      .sort((first, second) => first.distance - second.distance)
-      .slice(0, MAX_LIVE_DRIVER_CHANNELS)
-      .map(({ driver }) => `${driver.user_id},${driver.broadcast_key}`)
-      .sort()
-      .join("|");
-  }, [activeDrivers, driverLocation]);
+  useEffect(() => {
+    if (!isMapFocused || !isAppForeground) {
+      setLiveDriverBroadcastSignature('');
+      return;
+    }
+    const reconcilePeers = () => {
+      const origin = driverLocationRef.current;
+      if (!origin) { setLiveDriverBroadcastSignature(''); return; }
+      const candidates = activeDriversRef.current.map(driver => ({
+        userId: driver.user_id,
+        key: driver.broadcast_key,
+        distance: distanceBetweenMeters(origin, driver),
+        trusted: myDriverIds.has(driver.user_id),
+      }));
+      setLiveDriverBroadcastSignature(previous => selectLiveDriverPeers(candidates, new Set(previous.split('|')), selectedDriverId));
+    };
+    reconcilePeers();
+    const timer = setInterval(reconcilePeers, DRIVER_BROADCAST_SEND_MS);
+    return () => clearInterval(timer);
+  }, [isMapFocused, isAppForeground, myDriverIds, selectedDriverId]);
 
   // Age the navigation fix independently of native camera/puck visibility.
   const navigationActive = isRouteMode || Boolean(driveTogetherNavigation);
@@ -1263,7 +1273,13 @@ export default function LiveMapScreen() {
     const timestamp = point.timestamp;
     if (!hasValidLatLng(point.latitude, point.longitude)) return;
     if (timestamp !== undefined && (!Number.isFinite(timestamp) || now - timestamp > 30_000 || timestamp > now + 5_000)) return;
-    if (previous?.timestamp !== undefined && timestamp !== undefined && timestamp <= previous.timestamp) return;
+    const reliable = isReliableNavigationFix(point, now);
+    const previousReliable = isReliableNavigationFix(previous, now);
+    // A coordinate-only or coarse native callback must not displace a usable
+    // fix. A complete sample may upgrade an incomplete sample of the same age.
+    if (previousReliable && !reliable) return;
+    if (previous?.timestamp !== undefined && timestamp !== undefined &&
+      (timestamp < previous.timestamp || (timestamp === previous.timestamp && (previousReliable || !reliable)))) return;
     if (point.accuracy != null && (!Number.isFinite(point.accuracy) || point.accuracy < 0)) return;
     if (point.accuracy != null && point.accuracy > 100 && previous?.timestamp !== undefined && now - previous.timestamp < 15_000 && previous.accuracy != null && previous.accuracy <= 100) return;
     driverLocationRef.current = point;
@@ -1273,6 +1289,7 @@ export default function LiveMapScreen() {
       : Infinity;
     if (
       previous
+      && !(reliable && !previousReliable)
       && now - lastMapboxLocationCommitRef.current < MAPBOX_LOCATION_STATE_MIN_MS
       && movedMeters < 2
     ) {
@@ -1355,7 +1372,29 @@ export default function LiveMapScreen() {
         // The native stream is authoritative. Avoid making a second provider
         // compete with a current position just to focus or recenter the map.
         const fresh = freshMapLocation();
-        if (fresh) return fresh;
+        if (fresh) {
+          if (isMountedRef.current) setDriverLocation(fresh);
+          return fresh;
+        }
+        // An OS-cached fix is useful only if it meets the same freshness and
+        // accuracy checks as the native stream. Never invent GPS metadata.
+        const cached = await Location.getLastKnownPositionAsync({
+          maxAge: MAPBOX_FRESH_LOCATION_MS,
+          requiredAccuracy: MAPBOX_FRESH_LOCATION_ACCURACY_METERS,
+        }).catch(() => null);
+        if (cached) {
+          handleMapboxUserLocation({
+            latitude: cached.coords.latitude,
+            longitude: cached.coords.longitude,
+            timestamp: cached.timestamp,
+            accuracy: cached.coords.accuracy,
+          });
+          const accepted = freshMapLocation();
+          if (accepted) {
+            if (isMountedRef.current) setDriverLocation(accepted);
+            return accepted;
+          }
+        }
         let positionRequest = locationPositionRequestRef.current;
         if (!positionRequest) {
           positionRequest = Location.getCurrentPositionAsync({
@@ -1413,6 +1452,30 @@ export default function LiveMapScreen() {
     },
     [freshMapLocation, handleMapboxUserLocation, invalidateDriverLocation],
   );
+
+  // If navigation starts without a fix, recover in the foreground without
+  // requiring the driver to reopen the map or request permissions again.
+  const navigationNeedsFix = navigationActive && !navigationLocation;
+  useEffect(() => {
+    if (!navigationNeedsFix || !isAppForeground || !isMapFocused || permissionDenied) return;
+    let cancelled = false;
+    let recovering = false;
+    const recover = async () => {
+      if (cancelled || recovering || locationRequestInFlightRef.current || locationPositionRequestRef.current) return;
+      recovering = true;
+      try {
+        await loadDriverLocation({ requestPermission: false });
+      } finally {
+        recovering = false;
+      }
+    };
+    void recover();
+    const timer = setInterval(() => void recover(), 10_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [navigationNeedsFix, isAppForeground, isMapFocused, permissionDenied, loadDriverLocation]);
 
   const deletePresence = useCallback(async (userId?: string | null) => {
     const id = userId ?? sharingUserIdRef.current;
@@ -1601,6 +1664,8 @@ export default function LiveMapScreen() {
       return;
     }
 
+    const fresh = freshMapLocation();
+    if (!fresh) return;
     const now = Date.now();
     if (now - lastDriverBroadcastSentRef.current < DRIVER_BROADCAST_SEND_MS) {
       return;
@@ -1613,22 +1678,18 @@ export default function LiveMapScreen() {
         event: DRIVER_BROADCAST_EVENT,
         payload: {
           user_id: userId,
-          latitude: driverLocation.latitude,
-          longitude: driverLocation.longitude,
-          updated_at: new Date(now).toISOString(),
+          latitude: fresh.latitude,
+          longitude: fresh.longitude,
+          updated_at: new Date(fresh.timestamp ?? now).toISOString(),
         },
       })
-      .then((status) => {
-        if (status !== "ok") lastDriverBroadcastSentRef.current = 0;
-      })
-      .catch(() => {
-        lastDriverBroadcastSentRef.current = 0;
-      });
+      .catch(() => undefined); // Keep the rate limit even during network errors.
   }, [
     driverLocation,
     isAppForeground,
     isVisibleOnMap,
     ownDriverBroadcastKey,
+    freshMapLocation,
   ]);
 
   const startSharing = useCallback(
@@ -2104,7 +2165,10 @@ export default function LiveMapScreen() {
       );
       const mergedDrivers = drivers.map((driver) => {
         const current = currentByUserId.get(driver.user_id);
-        if (!current) return driver;
+        if (!current || current.broadcast_key !== driver.broadcast_key) {
+          driverBroadcastTargetsRef.current.delete(driver.user_id);
+          return driver;
+        }
         const currentUpdatedAt = Date.parse(current.updated_at);
         const fetchedUpdatedAt = Date.parse(driver.updated_at);
         const target = driverBroadcastTargetsRef.current.get(driver.user_id);
@@ -2312,13 +2376,9 @@ export default function LiveMapScreen() {
   ]);
 
   useEffect(() => {
-    if (!isMapFocused || !isAppForeground || !liveDriverBroadcastSignature) {
-      driverBroadcastTargetsRef.current.clear();
-      return;
-    }
-
-    const channels: RealtimeChannel[] = [];
-    const subscriptions = liveDriverBroadcastSignature
+    const channels = livePeerChannelsRef.current;
+    const desired = isMapFocused && isAppForeground ? liveDriverBroadcastSignature : '';
+    const subscriptions = desired
       .split("|")
       .map((entry) => entry.split(","))
       .filter(
@@ -2328,7 +2388,17 @@ export default function LiveMapScreen() {
           uuidPattern.test(parts[1]),
       );
 
+    const desiredKeys = new Set(subscriptions.map(parts => parts.join(',')));
+    for (const [key, channel] of channels) {
+      if (!desiredKeys.has(key)) {
+        channels.delete(key);
+        driverBroadcastTargetsRef.current.delete(key.split(',')[0]);
+        void supabase.removeChannel(channel);
+      }
+    }
     for (const [expectedUserId, broadcastKey] of subscriptions) {
+      const key = expectedUserId + ',' + broadcastKey;
+      if (channels.has(key)) continue;
       const topic = createDriverBroadcastTopic(expectedUserId, broadcastKey);
       if (!topic) continue;
 
@@ -2343,16 +2413,18 @@ export default function LiveMapScreen() {
           const payload = parseDriverBroadcastPayload(
             (message as { payload?: unknown }).payload,
           );
-          if (!payload || payload.user_id !== expectedUserId) return;
+          if (!payload || payload.user_id !== expectedUserId || channels.get(key) !== channel) return;
 
           const current = activeDriversRef.current.find(
             (driver) => driver.user_id === expectedUserId,
           );
-          if (!current) return;
+          if (!current || current.broadcast_key !== broadcastKey) return;
 
           const existingTarget =
             driverBroadcastTargetsRef.current.get(expectedUserId);
           const payloadUpdatedAt = Date.parse(payload.updated_at);
+          const now = Date.now();
+          if (payloadUpdatedAt <= Date.parse(current.updated_at) || payloadUpdatedAt > now + 5_000 || now - payloadUpdatedAt > ACTIVE_DRIVER_WINDOW_MS) return;
           const targetUpdatedAt = existingTarget
             ? Date.parse(existingTarget.updatedAt)
             : Number.NaN;
@@ -2387,7 +2459,8 @@ export default function LiveMapScreen() {
           const payload = (message as { payload?: unknown }).payload;
           if (!payload || typeof payload !== "object") return;
           const userId = (payload as { user_id?: unknown }).user_id;
-          if (userId !== expectedUserId) return;
+          if (userId !== expectedUserId || channels.get(key) !== channel) return;
+          if (!activeDriversRef.current.some(driver => driver.user_id === expectedUserId && driver.broadcast_key === broadcastKey)) return;
 
           driverBroadcastTargetsRef.current.delete(expectedUserId);
           const nextDrivers = activeDriversRef.current.filter(
@@ -2399,21 +2472,21 @@ export default function LiveMapScreen() {
         },
       );
 
+      channels.set(key, channel);
       channel.subscribe();
-      channels.push(channel);
     }
-
-    return () => {
-      driverBroadcastTargetsRef.current.clear();
-      for (const channel of channels) {
-        void supabase.removeChannel(channel);
-      }
-    };
   }, [
     isAppForeground,
     isMapFocused,
     liveDriverBroadcastSignature,
   ]);
+
+  useEffect(() => () => {
+    const channels = livePeerChannelsRef.current;
+    for (const channel of channels.values()) void supabase.removeChannel(channel);
+    channels.clear();
+    driverBroadcastTargetsRef.current.clear();
+  }, []);
 
   useEffect(() => {
     if (!isMapFocused || !isAppForeground) {
@@ -3064,6 +3137,15 @@ export default function LiveMapScreen() {
     selectedDriverId
     && driveTogetherDrivers.some((driver) => driver.user_id === selectedDriverId),
   );
+  // Do not expose public presence metadata for anonymous markers or use it
+  // as a substitute for private group-drive coordinates.
+  const selectedPresence = selectedDriver?.is_relevant && !selectedDriverIsInDrive
+    ? activeDrivers.find((driver) => driver.user_id === selectedDriverId)
+    : undefined;
+  const ownFreshLocation = selectedPresence ? freshMapLocation() : null;
+  const selectedDistance = selectedPresence && ownFreshLocation
+    ? distanceBetweenMeters(ownFreshLocation, selectedPresence)
+    : null;
 
   const mapboxEvents = useMemo<MapboxEvent[]>(
     () =>
@@ -3129,6 +3211,15 @@ export default function LiveMapScreen() {
     setDriveTogetherQuickStartFriendId(driverId);
     setDriveTogetherOpen(true);
   }, []);
+
+  useFocusEffect(useCallback(() => {
+    if (!normalizedDriveFriendId) return;
+    router.setParams({ driveFriendId: undefined });
+    // The existing group-drive composer validates mutual friends server-side.
+    // Do not interrupt an active route or an already open drive.
+    if (!uuidPattern.test(normalizedDriveFriendId) || mapObjectSelectionLocked) return;
+    inviteDriverToDriveTogether(normalizedDriveFriendId);
+  }, [normalizedDriveFriendId, mapObjectSelectionLocked, inviteDriverToDriveTogether]));
 
   const startDriveTogetherForEvent = useCallback((event: EventMarkerRow) => {
     if (!hasValidCoordinates(event)) return;
@@ -3562,6 +3653,8 @@ export default function LiveMapScreen() {
             bottomOffset={eventCardBottom}
             driverId={selectedDriverId}
             fallbackProfile={selectedDriverProfile}
+            lastUpdatedAt={selectedPresence?.updated_at}
+            distanceLabel={selectedDistance !== null && Number.isFinite(selectedDistance) ? formatDistance(selectedDistance) : null}
             isInDrive={selectedDriverIsInDrive}
             isRelevant={Boolean(selectedDriver.is_relevant)}
             onClose={() => setSelectedDriverId(null)}

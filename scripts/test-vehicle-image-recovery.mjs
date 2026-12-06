@@ -22,7 +22,7 @@ function subject(path, name) {
     if (module === 'react-native') return native;
     if (module === 'expo-image') return { ImageBackground: 'ImageBackground', Image: 'Image' };
     if (module === '@/src/components/ui/remoteImageCachePolicy') return { remoteImageCachePolicy: () => 'none' };
-    if (module === 'react-native-reanimated') return { __esModule: true, default: { View: 'Animated.View', Image: 'Animated.Image' }, useReducedMotion: () => false };
+    if (module === 'react-native-reanimated') return { __esModule: true, default: { View: 'Animated.View', Image: 'Animated.Image' }, useReducedMotion: () => false, LinearTransition: { duration() { return this; }, reduceMotion() { return this; } }, ReduceMotion: { System: 0 } };
     return new Proxy({}, { get: () => token });
   } });
   return (props) => { cursor = 0; return exports.subject(props); };

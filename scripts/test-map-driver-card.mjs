@@ -13,7 +13,7 @@ const defer = () => {
   return { promise, resolve };
 };
 
-function harness({ relevant = true, result = () => ({ data: null, error: null }) } = {}) {
+function harness({ relevant = true, presence = {}, result = () => ({ data: null, error: null }) } = {}) {
   const states = [];
   const refs = [];
   const effects = [];
@@ -83,7 +83,7 @@ function harness({ relevant = true, result = () => ({ data: null, error: null })
     callbacks.length = 0;
     effects.length = 0;
     return exports.MapDriverCard({
-      driverId: 'driver', isRelevant: relevant, isInDrive: false, bottomOffset: 0,
+      driverId: 'driver', isRelevant: relevant, isInDrive: false, bottomOffset: 0, ...presence,
       onClose() {}, onInviteToDrive() {}, onRelationshipChange() {},
     });
   }
@@ -206,3 +206,29 @@ await connectPending;
 assert.equal(focusRecovery.states[4], false);
 assert.equal(focusRecovery.states[2], 'none', 'An old connection response must not overwrite the fresh relationship.');
 console.log('Map card connection/focus recovery smoke passed.');
+
+function textContent(node) {
+  if (typeof node === 'string') return node;
+  if (!node || typeof node !== 'object') return '';
+  return [node.props?.children].flat().map(textContent).join(' ');
+}
+const liveFriend = harness({
+  presence: { lastUpdatedAt: new Date().toISOString(), distanceLabel: '690 m' },
+  result: (query) => ({ data: query.table === 'profiles' ? { id: 'driver', display_name: 'Friend' }
+    : query.table === 'follows' ? { follower_id: 'driver', following_id: 'driver' }
+    : query.table === 'crew_members' ? [] : null, error: null }),
+});
+await liveFriend.callbacks[0]();
+assert.match(textContent(liveFriend.render()), /690 m/);
+assert.match(textContent(liveFriend.render()), /GPS updated at/);
+const hiddenPresence = harness({ relevant: false, presence: { lastUpdatedAt: new Date().toISOString(), distanceLabel: '690 m' },
+  result: (query) => ({ data: query.table === 'profiles' ? { id: 'driver' } : query.table === 'crew_members' ? [] : null, error: null }) });
+await hiddenPresence.callbacks[0]();
+assert.doesNotMatch(textContent(hiddenPresence.render()), /690 m|GPS updated at/);
+const stalePresence = harness({ presence: { lastUpdatedAt: new Date(Date.now() - 60000).toISOString(), distanceLabel: '690 m' },
+  result: (query) => ({ data: query.table === 'profiles' ? { id: 'driver', display_name: 'Friend' }
+    : query.table === 'follows' ? { follower_id: 'driver', following_id: 'driver' } : query.table === 'crew_members' ? [] : null, error: null }) });
+await stalePresence.callbacks[0]();
+assert.doesNotMatch(textContent(stalePresence.render()), /690 m/);
+assert.match(textContent(stalePresence.render()), /GPS updated at/);
+console.log('Map card GPS freshness and privacy smoke passed.');
