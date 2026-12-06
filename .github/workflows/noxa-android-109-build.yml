@@ -1,0 +1,88 @@
+name: NOXA Android AAB from TestFlight 109
+
+on:
+  push:
+    branches: [integration/noxa-android-109-build]
+    paths: [.github/workflows/noxa-android-109-build.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noxa-android-build-109
+  cancel-in-progress: false
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      SOURCE_SHA: d416525bba0d18c6dea0b67eff0770fd626a07db
+      IOS_BUILD_ID: 53ce49c5-1e3b-4602-bfb2-a56c117f690c
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify source and app configuration
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          npm ci
+          npx tsc --noEmit
+          npm run verify:drive-together-quickflow
+          npx expo config --type public --json > "$RUNNER_TEMP/noxa-android-config.json"
+          node -e 'const c=require(process.argv[1]); if(c.android?.package!=="com.karaketidis.noxa") throw Error("Unexpected Android package");' "$RUNNER_TEMP/noxa-android-config.json"
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: 25.3.0
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+      - name: Verify TestFlight source and check for duplicate Android builds
+        run: |
+          set -euo pipefail
+          eas build:list --platform ios --limit 50 --json --non-interactive > "$RUNNER_TEMP/ios-builds.json"
+          eas build:list --platform android --limit 50 --json --non-interactive > "$RUNNER_TEMP/android-builds.json"
+          node - "$RUNNER_TEMP/ios-builds.json" "$RUNNER_TEMP/android-builds.json" <<'NODE'
+          const fs=require('node:fs');
+          function entries(path) {
+            const result=JSON.parse(fs.readFileSync(path,'utf8'));
+            const list=Array.isArray(result)?result:(result.builds??result.data);
+            if(!Array.isArray(list)) throw Error('Unexpected Expo build response');
+            return list;
+          }
+          const sha=process.env.SOURCE_SHA;
+          const ios=entries(process.argv[2]).find(b=>b.id===process.env.IOS_BUILD_ID);
+          if(!ios || ios.platform!=='IOS' || ios.gitCommitHash!==sha || String(ios.appBuildVersion)!=='109' || ios.status!=='FINISHED') throw Error('TestFlight 109 exact source could not be verified');
+          if(entries(process.argv[3]).some(b=>b.platform==='ANDROID' && b.buildProfile==='production' && b.gitCommitHash===sha && !['ERRORED','CANCELED'].includes(b.status))) throw Error('Android candidate already exists; do not build a duplicate');
+          NODE
+      - name: Build signed Android bundle only (no Play submission)
+        run: |
+          set -euo pipefail
+          eas build --platform android --profile production --non-interactive --wait --json > "$RUNNER_TEMP/android-result.json"
+          node - "$RUNNER_TEMP/android-result.json" <<'NODE'
+          const fs=require('node:fs');
+          const result=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          const b=Array.isArray(result)?result[0]:result;
+          if(b.platform!=='ANDROID' || b.gitCommitHash!==process.env.SOURCE_SHA || b.status!=='FINISHED' || Number(b.appBuildVersion)<=6 || !b.artifacts?.buildUrl) throw Error('Invalid Android build identity, version, status or artifact');
+          fs.appendFileSync(process.env.GITHUB_ENV,'ARTIFACT_URL='+b.artifacts.buildUrl+'\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Signed Android build: '+b.id+'; versionCode '+b.appBuildVersion+'; source '+b.gitCommitHash+'\n');
+          NODE
+      - name: Verify signed AAB structure
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 3 "$ARTIFACT_URL" --output "$RUNNER_TEMP/NOXA-android.aab"
+          unzip -tq "$RUNNER_TEMP/NOXA-android.aab"
+          unzip -l "$RUNNER_TEMP/NOXA-android.aab" 'base/manifest/AndroidManifest.xml' | grep -F 'base/manifest/AndroidManifest.xml'
+          jarsigner -verify "$RUNNER_TEMP/NOXA-android.aab" | tee "$RUNNER_TEMP/signature-verification.txt"
+          grep -F 'jar verified.' "$RUNNER_TEMP/signature-verification.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NOXA-signed-Android-AAB
+          path: ${{ runner.temp }}/NOXA-android.aab
+          if-no-files-found: error
+          retention-days: 7
