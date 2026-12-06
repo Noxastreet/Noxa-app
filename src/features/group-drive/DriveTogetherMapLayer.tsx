@@ -1094,8 +1094,8 @@ export function DriveTogetherMapLayer({
           userId: participant.userId,
           displayName: profileName(participant.profile),
           avatarUrl: participant.profile?.avatarUrl ?? null,
-          distanceLabel: stale ? 'No signal' : arrived
-            ? 'ARRIVED'
+          distanceLabel: stale ? t('No signal') : arrived
+            ? t('ARRIVED')
             : formatQuickRemainingDistance(displayDistance),
           stale,
           self,
@@ -1107,6 +1107,7 @@ export function DriveTogetherMapLayer({
     navigation.projection,
     roomActive,
     snapshot,
+    t,
   ]);
 
   const availableInviteFriends = useMemo(() => {
@@ -1984,7 +1985,7 @@ export function DriveTogetherMapLayer({
             <View style={styles.roomKickerRow}>
               <Text style={styles.eyebrow}>
                 {roomActive
-                  ? `DRIVE TOGETHER · ${connectionLabel(connection)}`
+                  ? `${t('DRIVE TOGETHER')} · ${t(connectionLabel(connection))}`
                   : t("DRIVE TOGETHER · WAITING")}
               </Text>
               {roomActive && myDistance !== null ? (
@@ -2249,12 +2250,12 @@ export function DriveTogetherMapLayer({
                       <View style={styles.flexCopy}>
                         <Text numberOfLines={1} style={styles.participantName}>
                           {profileName(participant.profile)}
-                          {participant.role === 'host' ? ' · Host' : ''}
+                          {participant.role === 'host' ? ` · ${t('Host')}` : ''}
                         </Text>
                         <Text style={styles.participantMeta}>
                           {participant.status === 'active'
                             ? t("In drive")
-                            : participant.status}
+                            : t(participant.status)}
                         </Text>
                       </View>
                       {metric ? (
