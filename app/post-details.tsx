@@ -1,5 +1,6 @@
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
+import { NoxaPhotoViewer } from '@/src/components/ui/NoxaPhotoViewer';
 import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
@@ -239,6 +240,8 @@ export default function PostDetailsScreen() {
   const [deleting, setDeleting] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [blockingUserId, setBlockingUserId] = useState<string | null>(null);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+  useEffect(() => { setSelectedPhotoId(null); }, [postId]);
 
   const isAuthor = useMemo(
     () => Boolean(post && currentUserId === post.author_id),
@@ -654,7 +657,11 @@ export default function PostDetailsScreen() {
                 <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
               </NoxaMotionPressable>
 
-              <Image source={{ uri: post.image_url }} style={styles.postImage} />
+              <NoxaMotionPressable accessibilityRole="button" accessibilityLabel={t("Open photo")}
+                 onPress={() => setSelectedPhotoId(post.id)} feedback="opacity">
+                 <Image source={{ uri: post.image_url }} style={styles.postImage} />
+                 <View pointerEvents="none" style={styles.photoExpand}><Ionicons name="expand-outline" size={20} color={colors.text} /></View>
+               </NoxaMotionPressable>
 
               <View style={styles.actionRow}>
                 <View style={styles.actionLeft}>
@@ -787,6 +794,8 @@ export default function PostDetailsScreen() {
           </View>
         ) : null}
       </KeyboardAvoidingView>
+      <NoxaPhotoViewer photos={post && post.id === postId && !loading && !notFound && post.image_url ? [{ id: post.id, uri: post.image_url }] : []}
+        selectedId={selectedPhotoId} onSelect={setSelectedPhotoId} onClose={() => setSelectedPhotoId(null)} />
       <ReportModal
         onClose={() => setReportTarget(null)}
         targetId={reportTarget?.id ?? null}
@@ -986,6 +995,7 @@ const styles = StyleSheet.create({
   },
   avatarInitials: { color: colors.text, fontWeight: "900" },
   postImage: { width: "100%", aspectRatio: 1, backgroundColor: colors.surfaceSoft },
+  photoExpand: { position: "absolute", bottom: 12, right: 12, width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.64)" },
   actionRow: {
     minHeight: 58,
     flexDirection: "row",
