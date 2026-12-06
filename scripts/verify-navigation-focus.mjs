@@ -101,7 +101,7 @@ assert(
 assert(
   /compactActiveRoomRef\.current === roomId/.test(groupLayer)
     && /compactActiveRoomRef\.current = roomId;[\s\S]{0,100}setPanelOpen\(false\)/.test(groupLayer)
-    && /distanceLabel: stale \? 'No signal'/.test(groupLayer),
+    && /distanceLabel: stale \? t\('No signal'\)/.test(groupLayer),
   'An active shared drive opens the full map once and labels stale participants honestly.',
 );
 
