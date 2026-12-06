@@ -759,8 +759,8 @@ export function DriveTogetherMapLayer({
         setSnapshot(initial);
         const localSession = getGroupDriveLocationSession();
         const sharingNow = localSession?.driveSessionId === roomId;
-        setIsSharingLocation(sharingNow);
-        setCleanupPending(
+        if (!shareBusyRef.current) setIsSharingLocation(sharingNow);
+        if (!shareBusyRef.current) setCleanupPending(
           !sharingNow
           && Boolean(details?.currentUserId)
           && getPendingGroupDriveServerAction(details!.currentUserId, roomId)?.kind === 'clear_location',
@@ -1368,10 +1368,21 @@ export function DriveTogetherMapLayer({
     }
   }, [invite, working]);
 
+  // The native runtime may stop after revoked permissions or sign-out. Reconcile
+  // the indicator on existing server heartbeats and foreground transitions.
+  useEffect(() => {
+    if (!roomId || !roomActive || !details?.currentUserId || shareBusyRef.current || sharingLocation) return;
+    const local = getGroupDriveLocationSession();
+    const sharingNow = local?.driveSessionId === roomId && local.userId === details.currentUserId;
+    setIsSharingLocation(sharingNow);
+    setCleanupPending(!sharingNow && getPendingGroupDriveServerAction(details.currentUserId, roomId)?.kind === 'clear_location');
+  }, [roomId, roomActive, details?.currentUserId, snapshot, foreground, sharingLocation]);
+
   const enableSharing = useCallback(async (automatic?: QuickDriveAutoShareIntent) => {
     const userId = details?.currentUserId;
     if (!roomId || !userId || !verifiedActive || shareBusyRef.current || sharingLocation || isSharingLocation || cleanupPending) return;
     if (automatic && (automatic.roomId !== roomId || automatic.userId !== userId)) return;
+    if (getPendingGroupDriveServerAction(userId, roomId)) return;
     autoShareIntentRef.current = null; // consume before any asynchronous work
     const operation = ++shareOperationRef.current;
     const isCurrent = () => {
@@ -1398,6 +1409,7 @@ export function DriveTogetherMapLayer({
     } catch (shareError) {
       if (isCurrent()) {
         setError(shareError instanceof Error ? shareError.message : 'Location sharing could not be started.');
+        setCleanupPending(getPendingGroupDriveServerAction(userId, roomId)?.kind === 'clear_location');
         // No misleading success indicator. The user can retry in the room.
         setSheetSnap('medium');
       }
@@ -1436,8 +1448,10 @@ export function DriveTogetherMapLayer({
     if (!roomId || sharingLocation || shareBusyRef.current || !isSharingLocation) return;
     autoShareIntentRef.current = null;
     shareOperationRef.current += 1;
+    shareBusyRef.current = true;
     setSharingLocation(true);
     setError(null);
+    setIsSharingLocation(false);
     try {
       const result = await stopGroupDriveLocationSharing(roomId);
       setIsSharingLocation(false);
@@ -1454,12 +1468,14 @@ export function DriveTogetherMapLayer({
           : 'Location sharing stopped locally; server cleanup still needs confirmation.',
       );
     } finally {
+      shareBusyRef.current = false;
       setSharingLocation(false);
     }
   }, [isSharingLocation, roomId, sharingLocation]);
 
   const retryCleanup = useCallback(async () => {
-    if (!roomId || sharingLocation || !cleanupPending) return;
+    if (!roomId || sharingLocation || shareBusyRef.current || !cleanupPending) return;
+    shareBusyRef.current = true;
     setSharingLocation(true);
     setError(null);
     try {
@@ -1475,6 +1491,7 @@ export function DriveTogetherMapLayer({
           : 'Server cleanup could not be confirmed.',
       );
     } finally {
+      shareBusyRef.current = false;
       setSharingLocation(false);
     }
   }, [cleanupPending, roomId, sharingLocation]);
