@@ -241,8 +241,14 @@ export async function subscribeToActiveDriveRealtime(
           };
         }
         publish();
+        if (channelSubscribed && !needsFullReconcile) callbacks.onConnectionChange?.('subscribed');
       })
       .catch((error) => {
+        if (error instanceof Error && /access is no longer available/i.test(error.message)) {
+          pendingLocationEvents.length = 0;
+          handleSyncError(error);
+          return;
+        }
         // Keep the latest known rows and apply buffered events even if the
         // HTTP request failed. The next recovery snapshot is authoritative.
         if (!closed && current && pendingLocationEvents.length) {
