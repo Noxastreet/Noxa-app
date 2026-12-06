@@ -7,6 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   ScrollView,
   StyleSheet,
   Text,
@@ -71,6 +72,8 @@ import {
 } from '@/src/features/group-drive';
 import { hasPeerMarkerMotion, reconcilePeerMarkers, samplePeerMarkers, PEER_MARKER_TICK_MS, type PeerMarkerMotion } from '@/src/features/group-drive/runtime/peerMarkerMotion';
 import { QUICK_DRIVE_REROUTE_METERS } from '@/src/features/group-drive/runtime/quickNavigation';
+import { getCurrentSessionUser } from '@/src/lib/supabase';
+import { canStartQuickDriveAutoShare, type QuickDriveAutoShareIntent } from '@/src/features/group-drive/runtime/quickDriveAutoShare';
 import { driveTogetherRouteChangedMessage } from '@/src/features/group-drive/driveTogetherCopy';
 import {
   searchMapboxPlaces,
@@ -400,6 +403,16 @@ export function DriveTogetherMapLayer({
   const [sharingLocation, setSharingLocation] = useState(false);
   const [isSharingLocation, setIsSharingLocation] = useState(false);
   const [cleanupPending, setCleanupPending] = useState(false);
+  const [autoShareChoice, setAutoShareChoice] = useState<string | null>(null);
+  const autoShareIntentRef = useRef<QuickDriveAutoShareIntent | null>(null);
+  const shareOperationRef = useRef(0);
+  const shareBusyRef = useRef(false);
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => setForeground(state === 'active'));
+    return () => { subscription.remove(); };
+  }, []);
+  useEffect(() => () => { autoShareIntentRef.current = null; shareOperationRef.current += 1; }, []);
 
   const explicitInvitationRef = useRef<string | null>(null);
   const previousDestinationVersionRef = useRef<number | null>(null);
@@ -410,6 +423,11 @@ export function DriveTogetherMapLayer({
 
   const roomActive =
     roomState?.status === 'active' || details?.status === 'active';
+  const sharingContext = useRef<{ roomId: string | null; userId: string | null; active: boolean }>({ roomId: null, userId: null, active: false });
+  const verifiedActive = Boolean(roomId && details?.id === roomId
+    && snapshot?.locations.driveSessionId === roomId && snapshot.sessionStatus === 'active'
+    && snapshot.participants.some(participant => participant.userId === details.currentUserId && participant.status === 'active'));
+  sharingContext.current = { roomId, userId: details?.id === roomId ? details?.currentUserId ?? null : null, active: roomActive && verifiedActive };
   const destination = roomState?.destination ?? details?.destination ?? null;
   const destinationProposal =
     roomState?.proposal ?? details?.destinationProposal ?? null;
@@ -452,6 +470,10 @@ export function DriveTogetherMapLayer({
   }, [friendsLoading]);
 
   const clearRoom = useCallback(() => {
+    autoShareIntentRef.current = null;
+    shareOperationRef.current += 1;
+    setAutoShareChoice(null);
+    setSharingLocation(false);
     peerMotionRef.current = { roomId: null, motions: new Map() };
     previousDestinationVersionRef.current = null;
     autoFollowDestinationVersionRef.current = null;
@@ -607,6 +629,7 @@ export function DriveTogetherMapLayer({
       return;
     }
 
+    setAutoShareChoice(null);
     setDraftDestination(nextDestination);
     setComposerMode('create-friends');
     setSelectedFriendIds(
@@ -976,6 +999,7 @@ export function DriveTogetherMapLayer({
       return;
     }
 
+    setAutoShareChoice(null);
     setComposerMode('create-destination');
     setDraftDestination(null);
     setSelectedFriendIds(initialFriendId ? new Set([initialFriendId]) : new Set());
@@ -1168,6 +1192,7 @@ export function DriveTogetherMapLayer({
     };
 
     if (composerMode === 'create-destination') {
+      setAutoShareChoice(null);
       setDraftDestination(next);
       transitionComposerMode('create-friends', 'forward');
       setSelectedFriendIds((current) =>
@@ -1248,12 +1273,15 @@ export function DriveTogetherMapLayer({
     setWorking(true);
     setError(null);
     try {
-      // Creating a room does not grant consent to share precise location.
-      // The host explicitly opts in from the active room controls.
+      // Only the separate optional checkbox grants advance consent.
+      const user = autoShareChoice === 'create' ? await getCurrentSessionUser() : null;
+      const acceptedAt = new Date().toISOString();
       const created = await createQuickDriveRoom(
         [...selectedFriendIds],
         draftDestination,
       );
+      autoShareIntentRef.current = user ? { roomId: created.driveSessionId, userId: user.id, acceptedAt } : null;
+      setAutoShareChoice(null);
       setRoomId(created.driveSessionId);
       setInvite(null);
       setComposerMode('room');
@@ -1272,6 +1300,7 @@ export function DriveTogetherMapLayer({
       setWorking(false);
     }
   }, [
+    autoShareChoice,
     draftDestination,
     refreshDetails,
     selectedFriendIds,
@@ -1283,7 +1312,9 @@ export function DriveTogetherMapLayer({
     setWorking(true);
     setError(null);
     try {
-      // Accepting an invitation is separate from consenting to share.
+      // Joining without the optional checkbox never grants location consent.
+      const user = autoShareChoice === invite.invitationId ? await getCurrentSessionUser() : null;
+      const acceptedAt = new Date().toISOString();
       const changed = await respondToDriveInvitation(
         invite.invitationId,
         true,
@@ -1292,10 +1323,12 @@ export function DriveTogetherMapLayer({
         throw new Error('This invitation is no longer available.');
       }
 
+      autoShareIntentRef.current = user ? { roomId: invite.driveSessionId, userId: user.id, acceptedAt } : null;
+      setAutoShareChoice(null);
       setRoomId(invite.driveSessionId);
       setInvite(null);
       setSheetSnap('collapsed');
-      // Do not auto-publish on join. Sharing is a separate manual action.
+      // Only a verified active room can consume the separately accepted intent.
       await refreshDetails(invite.driveSessionId);
     } catch (joinError) {
       setError(
@@ -1306,7 +1339,7 @@ export function DriveTogetherMapLayer({
     } finally {
       setWorking(false);
     }
-  }, [invite, refreshDetails, working]);
+  }, [autoShareChoice, invite, refreshDetails, working]);
 
   const declineInvite = useCallback(async () => {
     if (!invite || working) return;
@@ -1320,6 +1353,7 @@ export function DriveTogetherMapLayer({
       if (!changed) {
         throw new Error('This invitation is no longer available.');
       }
+      setAutoShareChoice(null);
       setInvite(null);
       setPanelOpen(false);
       setSheetSnap('medium');
@@ -1334,37 +1368,74 @@ export function DriveTogetherMapLayer({
     }
   }, [invite, working]);
 
-  const enableSharing = useCallback(async () => {
-    if (!roomId || sharingLocation || isSharingLocation) return;
+  const enableSharing = useCallback(async (automatic?: QuickDriveAutoShareIntent) => {
+    const userId = details?.currentUserId;
+    if (!roomId || !userId || !verifiedActive || shareBusyRef.current || sharingLocation || isSharingLocation || cleanupPending) return;
+    if (automatic && (automatic.roomId !== roomId || automatic.userId !== userId)) return;
+    autoShareIntentRef.current = null; // consume before any asynchronous work
+    const operation = ++shareOperationRef.current;
+    const isCurrent = () => {
+      const current = sharingContext.current;
+      return shareOperationRef.current === operation && current.roomId === roomId
+        && current.userId === userId && current.active;
+    };
+    shareBusyRef.current = true;
     setSharingLocation(true);
     setError(null);
     try {
       const consent = acceptGroupDriveLocationDisclosure(roomId);
+      if (automatic) consent.acceptedAt = automatic.acceptedAt;
       await requestRequiredGroupDriveLocationPermissions();
-      await startGroupDriveLocationSession(consent);
-      if (details?.currentUserId) {
-        clearPendingGroupDriveServerAction(details.currentUserId, 'clear_location', roomId);
-      }
+      if (!isCurrent()) return;
+      await startGroupDriveLocationSession(consent, isCurrent, userId);
+      if (!isCurrent()) return;
+      clearPendingGroupDriveServerAction(userId, 'clear_location', roomId);
       setCleanupPending(false);
       setIsSharingLocation(true);
+      setToast(t('Group participants can see your GPS location'));
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null; }, 4000);
     } catch (shareError) {
-      setError(
-        shareError instanceof Error
-          ? shareError.message
-          : 'Location sharing could not be started.',
-      );
+      if (isCurrent()) {
+        setError(shareError instanceof Error ? shareError.message : 'Location sharing could not be started.');
+        // No misleading success indicator. The user can retry in the room.
+        setSheetSnap('medium');
+      }
     } finally {
+      shareBusyRef.current = false;
       setSharingLocation(false);
     }
-  }, [
-    details?.currentUserId,
-    isSharingLocation,
-    roomId,
-    sharingLocation,
-  ]);
+  }, [details?.currentUserId, isSharingLocation, roomId, sharingLocation, verifiedActive, cleanupPending, t]);
+
+  useEffect(() => {
+    const intent = autoShareIntentRef.current;
+    if (!intent || !roomId) return;
+    if (intent.roomId !== roomId || (details?.id === roomId && details.currentUserId !== intent.userId)) {
+      autoShareIntentRef.current = null;
+      return;
+    }
+    const localSession = getGroupDriveLocationSession();
+    const alreadySharing = isSharingLocation || localSession?.driveSessionId === roomId;
+    const pendingCleanup = cleanupPending || getPendingGroupDriveServerAction(intent.userId, roomId)?.kind === 'clear_location';
+    if (alreadySharing || pendingCleanup) { autoShareIntentRef.current = null; return; }
+    if (!canStartQuickDriveAutoShare(intent, {
+      roomId, userId: details?.id === roomId ? details.currentUserId : null,
+      active: roomActive && verifiedActive, activeParticipant: verifiedActive,
+      foreground, busy: shareBusyRef.current || sharingLocation || working,
+      alreadySharing, cleanupPending: pendingCleanup,
+    })) {
+      if (Date.now() - Date.parse(intent.acceptedAt) > 10 * 60 * 1000) autoShareIntentRef.current = null;
+      return;
+    }
+    autoShareIntentRef.current = null;
+    void enableSharing(intent);
+  }, [roomId, roomActive, verifiedActive, details?.id, details?.currentUserId, foreground,
+      sharingLocation, isSharingLocation, cleanupPending, working, enableSharing]);
 
   const stopSharing = useCallback(async () => {
-    if (!roomId || sharingLocation || !isSharingLocation) return;
+    if (!roomId || sharingLocation || shareBusyRef.current || !isSharingLocation) return;
+    autoShareIntentRef.current = null;
+    shareOperationRef.current += 1;
     setSharingLocation(true);
     setError(null);
     try {
@@ -1482,6 +1553,8 @@ export function DriveTogetherMapLayer({
 
   const confirmDestructiveAction = useCallback(() => {
     if (!pendingDestructiveAction || !roomId || working) return;
+    autoShareIntentRef.current = null;
+    shareOperationRef.current += 1;
 
     if (pendingDestructiveAction === 'cancel-room') {
       setWorking(true);
@@ -1880,11 +1953,7 @@ export function DriveTogetherMapLayer({
         )}
 
         <View style={styles.stickyActions}>
-          {composerMode === 'create-friends' ? (
-            <Text style={styles.privacyNote}>
-              {t("Creating or joining a Drive Together room does not share your location. After the drive becomes active, you can choose Share to enable precise location sharing with active participants.")}
-            </Text>
-          ) : null}
+          {composerMode === 'create-friends' ? renderAutoShareChoice('create') : null}
           <PrimaryAction
             disabled={selectedFriendIds.size < 1}
             icon="paper-plane-outline"
@@ -1907,6 +1976,20 @@ export function DriveTogetherMapLayer({
     );
   };
 
+  const renderAutoShareChoice = (key: string) => (
+    <NoxaMotionPressable accessibilityRole="checkbox" accessibilityState={{ checked: autoShareChoice === key, disabled: working }}
+      disabled={working} onPress={() => setAutoShareChoice(current => current === key ? null : key)}
+      style={styles.autoShareChoice}>
+      <View style={[styles.checkCircle, autoShareChoice === key && styles.checkCircleSelected]}>
+        {autoShareChoice === key ? <Ionicons name="checkmark" size={16} color={colors.text} /> : null}
+      </View>
+      <View style={styles.flexCopy}>
+        <Text style={styles.noticeTitle}>{t('Automatically share GPS during this drive')}</Text>
+        <Text style={styles.privacyNote}>{t('Only active participants can see your precise location, including in the background. Stop sharing at any time.')}</Text>
+      </View>
+    </NoxaMotionPressable>
+  );
+
   const renderInvite = () => (
     <View style={styles.roomContent}>
       <View style={styles.roomHeadline}>
@@ -1924,6 +2007,7 @@ export function DriveTogetherMapLayer({
         </View>
       </View>
 
+      {invite ? renderAutoShareChoice(invite.invitationId) : null}
       <View style={styles.actionRow}>
         <SecondaryAction
           disabled={working}
@@ -1988,6 +2072,9 @@ export function DriveTogetherMapLayer({
                   ? `${t('DRIVE TOGETHER')} · ${t(connectionLabel(connection))}`
                   : t("DRIVE TOGETHER · WAITING")}
               </Text>
+              {roomActive && isSharingLocation ? (
+                <Ionicons name="location" size={14} color={colors.success} accessibilityLabel={t('Group participants can see your GPS location')} />
+              ) : null}
               {roomActive && myDistance !== null ? (
                 <Text style={styles.myDistance}>
                   {navigation.projection?.arrived ? t("ARRIVED") : formatQuickRemainingDistance(myDistance)}
@@ -2837,6 +2924,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255,255,255,0.08)',
   },
+  autoShareChoice: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48, paddingVertical: spacing.xs },
   privacyNote: {
     color: colors.textMuted,
     fontSize: 10.5,
