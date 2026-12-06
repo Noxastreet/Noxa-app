@@ -9,6 +9,14 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Open photo": {"ru":"Открыть фотографию","el":"Άνοιγμα φωτογραφίας"},
+  "Previous photo": {"ru":"Предыдущая фотография","el":"Προηγούμενη φωτογραφία"},
+  "Next photo": {"ru":"Следующая фотография","el":"Επόμενη φωτογραφία"},
+  "Photo unavailable": {"ru":"Фотография недоступна","el":"Η φωτογραφία δεν είναι διαθέσιμη"},
+  "Pinch or double tap to zoom": {"ru":"Сведите или разведите пальцы для масштаба","el":"Χρησιμοποιήστε δύο δάχτυλα ή διπλό πάτημα για ζουμ"},
+  "Zoom in": {"ru":"Увеличить","el":"Μεγέθυνση"},
+  "Reset zoom": {"ru":"Сбросить масштаб","el":"Επαναφορά ζουμ"},
+  "Retry loading photos": {"ru":"Повторить загрузку фотографий","el":"Επανάληψη φόρτωσης φωτογραφιών"},
   "Stop following this driver": { "ru": "Отписаться от водителя", "el": "Διακοπή ακολούθησης οδηγού" },
   "GPS updated at {time}": {"ru":"GPS обновлён в {time}","el":"GPS ενημερώθηκε στις {time}"},
   "Photos": {"ru":"Фотографии","el":"Φωτογραφίες"},
