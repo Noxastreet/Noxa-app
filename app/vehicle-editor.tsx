@@ -422,6 +422,7 @@ function getParamId(id: string | string[] | undefined) {
 }
 
 function FieldError({ children, message }: { children: ReactNode; message?: string }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.fieldWrap}>
       {children}
