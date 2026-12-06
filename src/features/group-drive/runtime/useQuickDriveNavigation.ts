@@ -336,6 +336,27 @@ export function useQuickDriveNavigation({
     location,
   ]);
 
+  useEffect(() => {
+    if (!active || !driveSessionId || !routeTarget) return;
+    // Native location callbacks may stop entirely when GPS is lost. Age the
+    // last fix even without a render or a new callback; never retain turn
+    // instructions or arrival progress from an expired fix.
+    const timer = setInterval(() => {
+      const current = locationRef.current;
+      if (!isReliableNavigationFix(current)) {
+        setProjection(null);
+        setStatus('locating');
+        rerouteStateRef.current = emptyQuickRerouteState();
+        return;
+      }
+      if (!routeRef.current && !routingPromiseRef.current
+        && Date.now() - lastRouteAttemptAtRef.current >= QUICK_DRIVE_REROUTE_COOLDOWN_MS) {
+        void buildRoute(current, false);
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [active, driveSessionId, routeTarget, buildRoute]);
+
   const retry = useCallback(() => {
     const current = locationRef.current;
     if (current) void buildRoute(current, true);
