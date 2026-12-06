@@ -1,5 +1,6 @@
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
+import { NoxaPhotoViewer } from '@/src/components/ui/NoxaPhotoViewer';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -309,6 +310,8 @@ function VehicleCollection({ vehicles, featuredId }: { vehicles: PublicVehicle[]
 function Moments({ posts }: { posts: PublicPost[] }) {
   const { t } = useLanguage();
   const [failedImages, setFailedImages] = useState<Record<string, string>>({});
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+  const photos = useMemo(() => posts.filter(post => Boolean(post.image_url)).map(post => ({ id: post.id, uri: post.image_url, postId: post.id })), [posts]);
   return (
     <View style={styles.section}>
       <View>
@@ -319,10 +322,10 @@ function Moments({ posts }: { posts: PublicPost[] }) {
       <View style={styles.postGrid}>
         {posts.map((post) => (
           <NoxaMotionPressable
-            accessibilityLabel={t("Open post")}
+            accessibilityLabel={t("Open photo")}
             accessibilityRole="button"
             key={post.id}
-            onPress={() => router.push({ pathname: "/post-details", params: { id: post.id } })}
+            onPress={() => setSelectedPhotoId(post.id)}
             style={[styles.postTile]}>
             {post.image_url && failedImages[post.id] !== post.image_url ? (
               <Image source={{ uri: post.image_url }} style={styles.postImage}
@@ -333,6 +336,12 @@ function Moments({ posts }: { posts: PublicPost[] }) {
           </NoxaMotionPressable>
         ))}
       </View>
+      <NoxaPhotoViewer photos={photos} selectedId={selectedPhotoId}
+        onSelect={setSelectedPhotoId} onClose={() => setSelectedPhotoId(null)}
+        onOpenPost={(id) => {
+          setSelectedPhotoId(null);
+          router.push({ pathname: "/post-details", params: { id } });
+        }} />
     </View>
   );
 }
