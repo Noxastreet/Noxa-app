@@ -11,6 +11,8 @@ const GROUP_DRIVE_LOCATION_SESSION_KEY = 'noxa.group-drive-location-session.v1';
 const GROUP_DRIVE_CONSENT_SCOPE = 'group-drive-precise-location-v1' as const;
 const CONSENT_MAX_AGE_MS = 10 * 60 * 1000;
 const PRECISE_LOCATION_MAX_ACCURACY_METERS = 1000;
+let locationGeneration = 0;
+let startInProgress = false;
 
 type GroupDriveTaskData = {
   locations?: Location.LocationObject[];
@@ -106,6 +108,7 @@ async function stopNativeLocationUpdates() {
 }
 
 async function clearLocalRuntime() {
+  locationGeneration += 1;
   storeSession(null);
   await stopNativeLocationUpdates().catch(() => undefined);
 }
@@ -157,6 +160,10 @@ async function publishLocation(
     ? rawHeading
     : null;
 
+  // A background callback can outlive Stop or sign-out. Recheck ownership
+  // after asynchronous auth before allowing it to publish.
+  const stored = readStoredSession();
+  if (!stored || stored.driveSessionId !== session.driveSessionId || stored.userId !== session.userId || stored.consentedAt !== session.consentedAt) return 'revoked';
   const { error } = await supabase.rpc('noxa_upsert_drive_location', {
     target_drive_session_id: session.driveSessionId,
     location_latitude: latitude,
@@ -272,16 +279,27 @@ async function assertPermissionsAlreadyGranted() {
   }
 }
 
-export async function startGroupDriveLocationSession(consent: GroupDriveLocationConsent) {
+export async function startGroupDriveLocationSession(consent: GroupDriveLocationConsent, isCurrent: () => boolean = () => true) {
+  if (startInProgress) throw new Error('Location sharing is already starting.');
+  startInProgress = true;
+  const generation = locationGeneration;
+  const assertCurrent = () => {
+    if (!isCurrent() || generation !== locationGeneration) throw new Error('Location sharing was cancelled.');
+  };
+  let ownedSession: GroupDriveLocationSession | null = null;
+  try {
+  assertCurrent();
   if (!validConsent(consent)) {
     throw new Error('Confirm Group Drive location sharing before starting it.');
   }
   await assertPermissionsAlreadyGranted();
+  assertCurrent();
 
   const [{ data: authData, error: authError }, snapshot] = await Promise.all([
     supabase.auth.getUser(),
     loadActiveDriveRealtimeSnapshot(consent.driveSessionId),
   ]);
+  assertCurrent();
   if (authError || !authData.user) throw new Error('Sign in again to share Group Drive location.');
   if (!snapshot.activeExpiresAt || Date.now() >= Date.parse(snapshot.activeExpiresAt)) {
     throw new Error('This Group Drive is no longer active.');
@@ -294,24 +312,32 @@ export async function startGroupDriveLocationSession(consent: GroupDriveLocation
     consentedAt: consent.acceptedAt,
   };
 
-  try {
     const current = await Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.High,
     });
+    assertCurrent();
     if (!hasPreciseLocationSample(current.coords)) {
       throw new Error('Group Drive needs a precise GPS fix before location sharing can start.');
     }
 
-    storeSession(session);
+    const previous = readStoredSession();
+    if (previous && (previous.driveSessionId !== session.driveSessionId || previous.userId !== session.userId)) {
+      throw new Error('Stop the previous Group Drive location session first.');
+    }
     if (await Location.hasStartedLocationUpdatesAsync(GROUP_DRIVE_LOCATION_TASK_NAME)) {
       await Location.stopLocationUpdatesAsync(GROUP_DRIVE_LOCATION_TASK_NAME);
     }
 
+    assertCurrent();
+    ownedSession = session;
+    storeSession(session);
     const initialPublish = await publishLocation(session, current);
     if (initialPublish === 'revoked') {
       throw new Error('Group Drive location access is no longer available.');
     }
 
+    assertCurrent();
+    if (initialPublish !== 'published') throw new Error('Location sharing could not be started.');
     await Location.startLocationUpdatesAsync(GROUP_DRIVE_LOCATION_TASK_NAME, {
       accuracy: Location.Accuracy.High,
       timeInterval: 10_000,
@@ -328,10 +354,21 @@ export async function startGroupDriveLocationSession(consent: GroupDriveLocation
         killServiceOnDestroy: true,
       },
     });
+    assertCurrent();
     return session;
   } catch (error) {
-    await clearLocalRuntime();
+    // Only tear down the session owned by this attempt. A cancelled start
+    // must not erase a different room's already-running location task.
+    if (ownedSession) {
+      await clearLocalRuntime();
+      const { data: auth } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      if (auth.session?.user.id === ownedSession.userId) {
+        await supabase.rpc('noxa_clear_my_drive_location', { target_drive_session_id: ownedSession.driveSessionId });
+      }
+    }
     throw error;
+  } finally {
+    startInProgress = false;
   }
 }
 
