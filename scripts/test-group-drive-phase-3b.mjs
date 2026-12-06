@@ -220,3 +220,44 @@ assert.equal(taskStarted, false, 'sign-out must stop the Group Drive writer');
 assert.equal(native.getGroupDriveLocationSession(), null, 'sign-out must clear local Group Drive session');
 
 console.log('Group Drive Phase 3B deterministic native runtime smoke: PASS');
+
+const auto = compile('src/features/group-drive/runtime/quickDriveAutoShare.ts', {});
+const now = Date.now();
+const intent = { roomId: 'drive-a', userId: 'user-a', acceptedAt: new Date(now).toISOString() };
+const eligible = { roomId: 'drive-a', userId: 'user-a', active: true, activeParticipant: true,
+  foreground: true, busy: false, alreadySharing: false, cleanupPending: false };
+assert.equal(auto.canStartQuickDriveAutoShare(intent, eligible, now), true);
+assert.equal(auto.canStartQuickDriveAutoShare(null, eligible, now), false, 'join alone is never consent');
+for (const patch of [{roomId:'drive-b'}, {userId:'user-b'}, {active:false}, {activeParticipant:false},
+  {foreground:false}, {busy:true}, {alreadySharing:true}, {cleanupPending:true}]) {
+  assert.equal(auto.canStartQuickDriveAutoShare(intent, {...eligible,...patch}, now), false);
+}
+assert.equal(auto.canStartQuickDriveAutoShare(intent, eligible, now + 600001), false);
+assert.equal(auto.canStartQuickDriveAutoShare(intent, eligible, now - 1), false);
+
+// A user who cancels while obtaining GPS must never start publishing.
+let releaseFix;
+let enteredFix;
+const fixEntered = new Promise(resolve => { enteredFix = resolve; });
+const originalFix = Location.getCurrentPositionAsync;
+Location.getCurrentPositionAsync = () => { enteredFix(); return new Promise(resolve => { releaseFix = resolve; }); };
+let stillCurrent = true;
+const beforeCancel = rpcCalls.length;
+const pendingStart = native.startGroupDriveLocationSession(native.acceptGroupDriveLocationDisclosure('drive-a'), () => stillCurrent, 'user-a');
+await fixEntered;
+stillCurrent = false;
+releaseFix(currentLocation);
+await assert.rejects(pendingStart, /Location sharing was cancelled/);
+assert.equal(taskStarted, false);
+assert.equal(rpcCalls.length, beforeCancel, 'cancelled GPS acquisition must not publish');
+Location.getCurrentPositionAsync = originalFix;
+await assert.rejects(native.startGroupDriveLocationSession(native.acceptGroupDriveLocationDisclosure('drive-a'), () => true, 'user-b'), /cancelled/);
+assert.equal(taskStarted, false);
+
+// A failed first publication must not claim that sharing has started.
+rpcError = { message: 'Network request failed' };
+await assert.rejects(native.startGroupDriveLocationSession(native.acceptGroupDriveLocationDisclosure('drive-a')), /could not be started/);
+assert.equal(native.getGroupDriveLocationSession(), null);
+assert.equal(taskStarted, false);
+rpcError = null;
+console.log('Scoped auto-share eligibility, cancellation and initial network failure: PASS');
