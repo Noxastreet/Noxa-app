@@ -143,7 +143,7 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
           </View>
           <VehiclePhotoCard disabled={isSaving} onChoose={() => void choosePhoto()} onRemove={() => { if (!isSaving) setCoverAsset(null); }} photoUri={coverAsset?.uri ?? null} vehicleType={vehicleType} />
           <Text style={styles.finalNoteText}>{t("Your vehicle is public by default. Change its visibility later in Garage.")}</Text>
-          {saveError ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{saveError}</Text> : null}
+          {saveError ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{t(saveError)}</Text> : null}
         </VehiclePickerStage>
       </ScrollView>
       <View style={styles.quickFooter}>
@@ -201,7 +201,7 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
         {step === 'photo' ? (
           <VehiclePickerStage
             direction={direction}
-            eyebrow={selectedColor?.name.toUpperCase() ?? t("PHOTO")}
+            eyebrow={selectedColor ? t(selectedColor.name).toUpperCase() : t("PHOTO")}
             onBack={goBack}
             subtitle={t("Make the vehicle recognizable in Garage. A photo is optional.")}
             title={t("Add a photo")}>
@@ -249,7 +249,7 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
                 <View style={styles.finalCopy}>
                   <Text numberOfLines={2} style={styles.finalTitle}>{vehicleName}</Text>
                   <Text style={styles.finalMeta}>
-                    {[generation?.label, selection.year, selectedColor.name].filter(Boolean).join(' · ')}
+                    {[generation?.label, selection.year, t(selectedColor.name)].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
               </View>
@@ -259,7 +259,7 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
               </View>
             </View>
 
-            {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
+            {saveError ? <Text style={styles.errorText}>{t(saveError)}</Text> : null}
 
             <NoxaMotionPressable
               accessibilityRole="button"
