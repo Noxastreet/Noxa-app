@@ -250,3 +250,33 @@ assert(
   'Branded launch must remain brief, system-motion aware and avoid simulated loading progress.',
 );
 await import('./test-sheet-motion-interruption.mjs');
+
+const viewer = read('src/components/ui/NoxaPhotoViewer.tsx');
+assert(
+  /Gesture\.Pinch\(\)/.test(viewer)
+    && /Gesture\.Pan\(\)/.test(viewer)
+    && /numberOfTaps\(2\)/.test(viewer)
+    && /Math\.min\(4,/.test(viewer)
+    && /key=\{photo\.id \+ ':' \+ photo\.uri\}/.test(viewer)
+    && /animationType=\{reduced \? 'none' : 'fade'\}/.test(viewer)
+    && /onRequestClose=\{onClose\}/.test(viewer),
+  'Shared photo viewer must support bounded zoom, reset between images, native dismissal and reduced motion.',
+);
+for (const path of ['app/(tabs)/profile.tsx', 'app/driver-profile/[id].tsx', 'app/vehicle-details.tsx', 'app/post-details.tsx']) {
+  assert(/<NoxaPhotoViewer\b/.test(read(path)), path + ' must use the shared photo viewer.');
+}
+const garage = read('app/(tabs)/garage.tsx');
+assert(
+  /LinearTransition\.duration\(animations\.step\)\.reduceMotion\(ReduceMotion\.System\)/.test(garage)
+    && /key=\{vehicle\.id\} layout=\{GARAGE_REORDER\}/.test(garage)
+    && /primaryPendingRef\.current/.test(garage),
+  'Garage primary vehicle reorder must use stable keys, shared motion and a single mutation.',
+);
+const vehicleDetails = read('app/vehicle-details.tsx');
+assert(
+  /eq\('vehicle_id', galleryVehicleId\)\.eq\('author_id', galleryOwnerId\)/.test(vehicleDetails)
+    && /if \(currentUserId !== galleryOwnerId\) query = query\.eq\('is_public', true\)/.test(vehicleDetails)
+    && /gallery\?\.viewerId === currentUserId/.test(vehicleDetails),
+  'Vehicle galleries must be scoped to the current vehicle and authorized owner/public posts.',
+);
+console.log('PASS: shared photo viewer, privacy and garage motion contract');

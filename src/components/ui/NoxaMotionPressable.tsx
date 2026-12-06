@@ -20,6 +20,7 @@ export function NoxaMotionPressable({
   const baseStyle = StyleSheet.flatten(style);
   const baseOpacity = typeof baseStyle?.opacity === 'number' ? baseStyle.opacity : 1;
   const canScale = feedback === 'subtle' && !baseStyle?.transform && !reduceMotion;
+  const interactive = !disabled && Boolean(props.onPress || props.onLongPress || onPressIn || onPressOut);
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
   useEffect(() => {
@@ -28,7 +29,7 @@ export function NoxaMotionPressable({
     scale.value = 1;
     opacity.value = 1;
     return () => { cancelAnimation(scale); cancelAnimation(opacity); };
-  }, [disabled, reduceMotion, scale, opacity]);
+  }, [interactive, canScale, reduceMotion, scale, opacity]);
   const motion = useAnimatedStyle(() => ({
     opacity: baseOpacity * opacity.value,
     ...(canScale ? { transform: [{ scale: scale.value }] } : {}),
@@ -39,12 +40,13 @@ export function NoxaMotionPressable({
       accessibilityRole={props.accessibilityRole ?? (props.onPress || props.onLongPress ? 'button' : undefined)}
       disabled={disabled}
       onPressIn={event => {
-        if (disabled) return;
+        if (!interactive) return;
         opacity.value = withTiming(reduceMotion ? 0.78 : animations.pressOpacity, { duration: reduceMotion ? 0 : animations.press });
         scale.value = !canScale ? 1 : withSpring(0.985, animations.spring.press);
         onPressIn?.(event);
       }}
       onPressOut={event => {
+        if (!interactive) return;
         opacity.value = withTiming(1, { duration: reduceMotion ? 0 : animations.press });
         scale.value = !canScale ? 1 : withSpring(1, animations.spring.press);
         onPressOut?.(event);

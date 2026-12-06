@@ -4,6 +4,7 @@ import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stab
 import { Image, ImageBackground, type ImageStyle } from 'expo-image';
 import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
+import { NoxaPhotoViewer } from '@/src/components/ui/NoxaPhotoViewer';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -309,6 +310,8 @@ function SocialContext({
 
 function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: boolean }) {
   const { t } = useLanguage();
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+  const photos = posts.filter(post => Boolean(post.image_url)).map(post => ({ id: post.id, uri: post.image_url, postId: post.id }));
   return (
     <NoxaDetailReveal style={styles.section}>
       <View style={styles.sectionHeaderRow}>
@@ -328,9 +331,9 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
           {posts.slice(0, 6).map((post) => (
             <NoxaMotionPressable
               key={post.id}
-              accessibilityLabel={t("Open post")}
+              accessibilityLabel={t("Open photo")}
               accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/post-details', params: { id: post.id } })}
+              onPress={() => setSelectedPhotoId(post.id)}
               style={styles.postTile}>
               <Image source={{ uri: post.image_url }} cachePolicy={remoteImageCachePolicy(post.image_url)} recyclingKey={post.image_url} allowDownscaling contentFit="cover" style={styles.postImage} />
             </NoxaMotionPressable>
@@ -343,6 +346,12 @@ function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: b
           <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
         </NoxaMotionPressable>
       )}
+      <NoxaPhotoViewer photos={isLoading ? [] : photos} selectedId={selectedPhotoId}
+        onSelect={setSelectedPhotoId} onClose={() => setSelectedPhotoId(null)}
+        onOpenPost={(id) => {
+          setSelectedPhotoId(null);
+          router.push({ pathname: '/post-details', params: { id } });
+        }} />
     </NoxaDetailReveal>
   );
 }
