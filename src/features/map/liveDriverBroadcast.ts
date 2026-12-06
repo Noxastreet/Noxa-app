@@ -5,10 +5,10 @@ const UUID_PATTERN =
 
 export const DRIVER_BROADCAST_EVENT = "location";
 export const DRIVER_BROADCAST_LEAVE_EVENT = "leave";
-export const DRIVER_BROADCAST_SEND_MS = 2_000;
-export const DRIVER_BROADCAST_ANIMATION_MS = 1_850;
+export const DRIVER_BROADCAST_SEND_MS = 5_000;
+export const DRIVER_BROADCAST_ANIMATION_MS = 4_850;
 export const DRIVER_BROADCAST_ANIMATION_TICK_MS = 100;
-export const MAX_LIVE_DRIVER_CHANNELS = 80;
+export const MAX_LIVE_DRIVER_CHANNELS = 8;
 
 export type DriverBroadcastPayload = {
   user_id: string;
@@ -64,4 +64,17 @@ export function interpolateDriverPoint(
     latitude: from.latitude + (to.latitude - from.latitude) * clamped,
     longitude: from.longitude + (to.longitude - from.longitude) * clamped,
   };
+}
+
+export type LivePeerCandidate = { userId: string; key: string; distance: number; trusted: boolean };
+/** Selected and trusted peers get priority. Retain nearby incumbents within
+ * a 200m ranking margin to avoid reconnect churn at the cutoff. */
+export function selectLiveDriverPeers(candidates: readonly LivePeerCandidate[], previous: ReadonlySet<string>, selected: string | null) {
+  return candidates.filter(peer => UUID_PATTERN.test(peer.userId) && UUID_PATTERN.test(peer.key) && Number.isFinite(peer.distance))
+    .sort((a, b) => Number(b.userId === selected) - Number(a.userId === selected)
+      || Number(b.trusted) - Number(a.trusted)
+      || (a.distance - (previous.has(a.userId + ',' + a.key) ? 200 : 0)) - (b.distance - (previous.has(b.userId + ',' + b.key) ? 200 : 0))
+      || a.userId.localeCompare(b.userId))
+    .slice(0, MAX_LIVE_DRIVER_CHANNELS)
+    .map(peer => peer.userId + ',' + peer.key).sort().join('|');
 }

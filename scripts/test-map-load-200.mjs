@@ -24,10 +24,26 @@ const cap = broadcast.MAX_LIVE_DRIVER_CHANNELS;
 assert.equal(number(home, 'MAX_MAP_DRIVERS'), total);
 assert.equal(number(nativeMap, 'DRIVER_CLUSTER_LIMIT'), 80);
 assert.ok(cap > 0 && cap < total);
-assert.equal(broadcast.DRIVER_BROADCAST_SEND_MS, 2000);
-assert.match(home, /\.slice\(0, MAX_LIVE_DRIVER_CHANNELS\)/);
+assert.equal(broadcast.DRIVER_BROADCAST_SEND_MS, 5000);
+assert.equal(cap, 8);
+assert.ok(total / (broadcast.DRIVER_BROADCAST_SEND_MS / 1000) * (1 + cap) <= 360);
+assert.match(home, /selectLiveDriverPeers\(candidates,/);
 assert.match(nativeMap, /cluster=\{shouldClusterDrivers\}/);
 const uuid = n => '00000000-0000-4000-8000-' + String(n + 1).padStart(12, '0');
+const candidates = Array.from({length: total}, (_, i) => ({userId: uuid(i), key: uuid(i + 1000), distance: 100 + i * 10, trusted: false}));
+const initial = broadcast.selectLiveDriverPeers(candidates, new Set(), null);
+assert.equal(initial.split('|').length, 8);
+assert.ok(initial.includes(candidates[0].userId + ','));
+const preferred = candidates.map((row, i) => ({...row, trusted: i === 199}));
+const selected = broadcast.selectLiveDriverPeers(preferred, new Set(initial.split('|')), candidates[198].userId);
+assert.ok(selected.includes(candidates[198].userId + ','));
+assert.ok(selected.includes(candidates[199].userId + ','));
+const jittered = candidates.map((row, i) => ({...row, distance: i === 8 ? 110 : row.distance}));
+assert.equal(broadcast.selectLiveDriverPeers(jittered, new Set(initial.split('|')), null), initial, 'small distance changes must not churn channels');
+const rotated = candidates.map((row, i) => i === 0 ? {...row,key:uuid(9999)} : row);
+const newKey = broadcast.selectLiveDriverPeers(rotated, new Set(initial.split('|')), null);
+assert.ok(!newKey.includes(candidates[0].userId + ',' + candidates[0].key));
+assert.ok(newKey.includes(rotated[0].userId + ',' + rotated[0].key));
 const epoch = Date.UTC(2026, 0, 1);
 const started = performance.now();
 let snapshots = Array.from({ length: groups }, (_, i) => state.emptyGroupDriveLocationSnapshot('room-' + i));
@@ -51,7 +67,7 @@ for (let tick = 0; tick < ticks; tick++) {
     groupUpdates++;
     if (tick > 0) {
       const current = snapshots[room];
-      const delayed = { ...row, latitude: 0, updatedAt: new Date(epoch + (tick - 1) * 2000).toISOString() };
+      const delayed = { ...row, latitude: 0, updatedAt: new Date(epoch + (tick - 1) * broadcast.DRIVER_BROADCAST_SEND_MS).toISOString() };
       assert.equal(state.reduceGroupDriveLocationState(current, { type: 'upsert', row: delayed }), current);
       staleRejected++;
     }
@@ -64,11 +80,11 @@ for (let tick = 0; tick < ticks; tick++) {
   assert.equal(retainEqualSnapshot(next, next.map(row => ({ ...row })), equalScalarRows), next);
   if (previous.length) {
     assert.equal(retainEqualSnapshot(previous, next, equalScalarRows), next);
-    for (let frame = 1; frame <= 20; frame++) {
+    for (let frame = 1; frame <= 50; frame++) {
       for (let i = 0; i < cap; i++) {
-        const point = broadcast.interpolateDriverPoint(previous[i], next[i], frame / 20);
+        const point = broadcast.interpolateDriverPoint(previous[i], next[i], frame / 50);
         assert.ok(Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-        if (frame === 20) assert.ok(Math.abs(point.latitude - next[i].latitude) < 1e-10);
+        if (frame === 50) assert.ok(Math.abs(point.latitude - next[i].latitude) < 1e-10);
         animationSamples++;
       }
     }
