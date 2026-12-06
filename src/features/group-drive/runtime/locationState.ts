@@ -45,6 +45,11 @@ export function reduceGroupDriveLocationState(
   if (row.driveSessionId !== current.driveSessionId) return current;
 
   const previousOpaqueId = current.opaqueIdByUserId[row.userId];
+  const previous = previousOpaqueId ? current.byOpaqueId[previousOpaqueId] : undefined;
+  const incomingTime = Date.parse(row.updatedAt);
+  if (!Number.isFinite(incomingTime)) return current;
+  // Delayed Realtime packets must not move a driver back to an older fix.
+  if (previous && incomingTime < Date.parse(previous.updatedAt)) return current;
   const byOpaqueId = { ...current.byOpaqueId };
   if (previousOpaqueId && previousOpaqueId !== row.id) delete byOpaqueId[previousOpaqueId];
   byOpaqueId[row.id] = row;

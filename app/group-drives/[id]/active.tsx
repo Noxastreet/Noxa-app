@@ -349,7 +349,7 @@ export default function ActiveDriveScreen() {
   const focusParticipant = useCallback((userId: string) => {
     const location = locationByUserId.get(userId);
     if (!location) {
-      Alert.alert('Location unavailable', 'This participant does not have a current location to focus.');
+      Alert.alert(t('Location unavailable'), t('This participant does not have a current location to focus.'));
       return;
     }
     setSelectedUserId(userId);
@@ -374,8 +374,8 @@ export default function ActiveDriveScreen() {
     }
     if (!location) {
       Alert.alert(
-        'Location unavailable',
-        'Allow location while using NOXA to recenter the map. This does not share your position with the Group Drive.',
+        t('Location unavailable'),
+        t('Allow location while using NOXA to recenter the map. This does not share your position with the Group Drive.'),
       );
       return;
     }
@@ -403,7 +403,7 @@ export default function ActiveDriveScreen() {
       <View style={styles.stateView}>
         <Ionicons name="alert-circle-outline" size={28} color={colors.primaryHover} />
         <Text style={styles.stateTitle}>{t("Active Drive unavailable")}</Text>
-        <Text style={styles.stateText}>{error ?? 'You no longer have access to this Group Drive.'}</Text>
+        <Text style={styles.stateText}>{t(error ?? 'You no longer have access to this Group Drive.')}</Text>
         <NoxaMotionPressable
           accessibilityRole="button"
           onPress={() => router.replace('/group-drives')}
@@ -455,7 +455,7 @@ export default function ActiveDriveScreen() {
           <View style={styles.topActions}>
             <View style={styles.connectionPill}>
               <View style={[styles.connectionDot, connection !== 'subscribed' && styles.connectionDotMuted]} />
-              <Text style={styles.connectionText}>{connectionLabel(connection)}</Text>
+              <Text style={styles.connectionText}>{t(connectionLabel(connection))}</Text>
             </View>
             <NoxaMotionPressable
               accessibilityLabel={t("View participants")}
@@ -481,7 +481,7 @@ export default function ActiveDriveScreen() {
           selectedUserId={selectedUserId}
           onSelectParticipant={focusParticipant}
           onUnavailableParticipant={() => {
-            Alert.alert('Location unavailable', 'This participant’s current location cannot be focused.');
+            Alert.alert(t('Location unavailable'), t('This participant’s current location cannot be focused.'));
           }}
           onOpenParticipants={() => {
             router.push({ pathname: '/group-drives/[id]/participants', params: { id: driveSessionId } });
@@ -506,7 +506,7 @@ export default function ActiveDriveScreen() {
 
       {error ? (
         <View style={[styles.errorBanner, { bottom: insets.bottom + 86 }]}>
-          <Text numberOfLines={2} style={styles.errorText}>{error}</Text>
+          <Text numberOfLines={2} style={styles.errorText}>{t(error)}</Text>
         </View>
       ) : null}
     </View>

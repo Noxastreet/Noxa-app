@@ -72,11 +72,11 @@ const vehicleSelect = `
   updated_at
 `;
 
-function vehicleMeta(vehicle: GarageVehicle) {
+function vehicleMeta(vehicle: GarageVehicle, t: (key: string) => string) {
   const items = [
-    vehicle.color?.trim() || null,
+    vehicle.color?.trim() ? t(vehicle.color.trim()) : null,
     vehicle.horsepower === null ? null : `${vehicle.horsepower} HP`,
-    vehicle.tuning_stage?.trim() || null,
+    vehicle.tuning_stage?.trim() ? t(vehicle.tuning_stage.trim()) : null,
     vehicle.zero_to_hundred === null ? null : `${vehicle.zero_to_hundred}s 0–100`,
   ].filter((value): value is string => Boolean(value));
 
@@ -146,7 +146,7 @@ function VehicleCard({
   onMakePrimary: (vehicle: GarageVehicle) => void;
 }) {
   const { t } = useLanguage();
-  const meta = vehicleMeta(vehicle);
+  const meta = vehicleMeta(vehicle, t);
   const modelName = [vehicle.brand, vehicle.model].filter(Boolean).join(' ');
 
 

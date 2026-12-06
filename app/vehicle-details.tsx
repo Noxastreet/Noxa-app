@@ -318,10 +318,10 @@ export default function VehicleDetailsScreen() {
       { label: 'Year', value: vehicle.year },
       { label: 'Power', value: vehicle.horsepower === null ? null : `${vehicle.horsepower} HP` },
       { label: '0–100 km/h', value: vehicle.zero_to_hundred === null ? null : `${vehicle.zero_to_hundred} s` },
-      { label: 'Color', value: vehicle.color },
-      { label: 'Transmission', value: vehicle.transmission },
-      { label: 'Drivetrain', value: vehicle.drivetrain },
-      { label: 'Tuning', value: vehicle.tuning_stage },
+      { label: 'Color', value: vehicle.color ? t(vehicle.color) : null },
+      { label: 'Transmission', value: vehicle.transmission ? t(vehicle.transmission) : null },
+      { label: 'Drivetrain', value: vehicle.drivetrain ? t(vehicle.drivetrain) : null },
+      { label: 'Tuning', value: vehicle.tuning_stage ? t(vehicle.tuning_stage) : null },
       { label: 'Visibility', value: typeof vehicle.is_public === 'boolean' ? (vehicle.is_public ? t('Public') : t('Private')) : null },
     ].filter((row) => isPresent(row.value));
   }, [vehicle, t]);

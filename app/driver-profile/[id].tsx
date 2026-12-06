@@ -225,7 +225,7 @@ function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
   const meta = [
     vehicle.year ? String(vehicle.year) : null,
     vehicle.horsepower === null ? null : `${vehicle.horsepower} HP`,
-    vehicle.color,
+    vehicle.color ? t(vehicle.color) : null,
   ].filter(Boolean).join(" · ");
 
   const content = (
