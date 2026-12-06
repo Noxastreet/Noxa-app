@@ -172,3 +172,5 @@ for (const [path, queries] of [['app/(tabs)/garage.tsx', 1], ['app/(tabs)/profil
   assert.match(screen, /finally \{\s*if \(readGate\.isCurrent\(request\)\)/);
 }
 console.log('Map, image rendering and cancelable account reads: PASS');
+
+await import('./test-map-load-200.mjs');
