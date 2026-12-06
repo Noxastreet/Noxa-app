@@ -31,10 +31,19 @@ for (const [name, flow] of [['room creation', createRoom], ['join invitation', j
   assert.doesNotMatch(flow, /acceptGroupDriveLocationDisclosure\(/, `${name} must not auto-consent`);
   assert.doesNotMatch(flow, /requestRequiredGroupDriveLocationPermissions\(/, `${name} must not force permission`);
 }
-assert.doesNotMatch(layer, /pendingHostConsentRef/, 'Host must not auto-enable location when first participant joins');
+// An explicit, unchecked-by-default consent choice is independent of Join.
+assert.match(layer, /useState<string \| null>\(null\);\n  const autoShareIntentRef/);
+assert.match(layer, /accessibilityRole="checkbox" accessibilityState=\{\{ checked: autoShareChoice === key/);
+assert.match(createRoom, /autoShareChoice === 'create' \? await getCurrentSessionUser\(\) : null/);
+assert.match(joinInvite, /autoShareChoice === invite.invitationId \? await getCurrentSessionUser\(\) : null/);
+assert.match(layer, /canStartQuickDriveAutoShare\(intent,/);
+assert.match(layer, /autoShareIntentRef\.current = null;\n    void enableSharing\(intent\)/);
+assert.match(layer, /Only active participants can see your precise location, including in the background\. Stop sharing at any time\./);
+assert.match(layer, /snapshot\.participants\.some\(participant => participant\.userId === details\.currentUserId && participant\.status === 'active'\)/);
+assert.match(layer, /if \(!isCurrent\(\)\) return;\n      await startGroupDriveLocationSession/);
 assert.match(manualShare, /acceptGroupDriveLocationDisclosure\(roomId\)/);
 assert.match(manualShare, /requestRequiredGroupDriveLocationPermissions\(\)/);
-assert.match(manualShare, /startGroupDriveLocationSession\(consent\)/);
+assert.match(manualShare, /startGroupDriveLocationSession\(consent, isCurrent, userId\)/);
 assert.match(layer, /Share your location \(optional\)/);
 assert.match(layer, /Share my location with Drive Together participants/);
 assert.doesNotMatch(layer, /title=(?:"Join & share"|\{t\(["']Join & share["']\)\})/, 'Joining Drive Together must not imply location consent');
