@@ -59,7 +59,7 @@ assert(
 assert(
   /title=(?:"Drive Together to this event\?"|\{t\(["']Drive Together to this event\?["']\)\})/.test(layer)
     && /proposeQuickDriveDestination\(roomId, next\)/.test(layer)
-    && /const clearRoom = useCallback[\s\S]{0,420}setPendingExternalDestination\(null\)/.test(layer),
+    && /const clearRoom = useCallback\(\(\) => \{(?:(?!\n  \}, \[)[\s\S])*?setPendingExternalDestination\(null\)/.test(layer),
   'Existing Drive Together rooms must confirm/reuse the room and clear external Event intent when room state is cleared.',
 );
 
