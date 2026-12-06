@@ -107,3 +107,29 @@ assert(
   'Failed/private driver state must gate actions and offer retry for loading errors.',
 );
 await import('./test-map-driver-card.mjs');
+
+const profile = fs.readFileSync('app/driver-profile/[id].tsx', 'utf8');
+assert(
+  /const isMutual = socialAvailable && isFollowing && followsBack/.test(profile)
+    && /driveFriendId: profile\.id/.test(profile)
+    && /normalizedDriveFriendId/.test(home)
+    && /uuidPattern\.test\(normalizedDriveFriendId\) \|\| mapObjectSelectionLocked/.test(home),
+  'Profile invites must use a verified reciprocal follow relationship and the existing guarded map composer.',
+);
+assert(
+  /eq\("is_public", true\)/.test(profile)
+    && /vehicles\.find\(\(vehicle\) => vehicle\.is_primary\)/.test(profile)
+    && /version === requestVersion\.current/.test(profile)
+    && /profile\.id !== driverId/.test(profile),
+  'Public profile must prefer the actual primary public vehicle and reject stale responses from another profile.',
+);
+assert(
+  /posts\.map\(\(post\)/.test(profile)
+    && /pathname: "\/post-details"/.test(profile)
+    && /No shared photos yet\./.test(profile),
+  'Profile photos must preserve post navigation and expose a truthful empty state.',
+);
+assert(
+  /driverDistancePill: \{ position: 'absolute', left: 47/.test(mapRuntime),
+  'The distance pill must sit outside the selected driver avatar.',
+);
