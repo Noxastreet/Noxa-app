@@ -25,6 +25,7 @@ import Animated, {
 
 import {
   acceptGroupDriveLocationDisclosure,
+  calculateDriveRoute,
   cancelDrive,
   clearPendingGroupDriveServerAction,
   createQuickDriveRoom,
@@ -33,6 +34,8 @@ import {
   endGroupDrive,
   findMyActiveQuickDriveId,
   findMyHostedQuickDriveId,
+  formatDriveDistance,
+  formatDriveDuration,
   formatQuickRemainingDistance,
   geodesicDistanceMeters,
   QUICK_DRIVE_ARRIVAL_METERS,
@@ -351,6 +354,43 @@ export function DriveTogetherMapLayer({
   const [stageTransitionDirection, setStageTransitionDirection] =
     useState<StageTransitionDirection>('forward');
   const [draftDestination, setDraftDestination] = useState<DriveDestination | null>(null);
+  const [draftRoutePreview, setDraftRoutePreview] = useState<{
+    destination: DriveDestination;
+    status: 'loading' | 'ready' | 'error';
+    distanceMeters?: number;
+    durationSeconds?: number;
+  } | null>(null);
+  const previewLocationRef = useRef(currentLocation);
+  const canPreviewRoute = Boolean(currentLocation);
+  useEffect(() => {
+    previewLocationRef.current = currentLocation;
+  }, [currentLocation]);
+  useEffect(() => {
+    // One preview per selected destination, not one request per GPS update.
+    // Preview failure never blocks an invitation.
+    if (composerMode !== 'create-friends' || !draftDestination || !canPreviewRoute) {
+      setDraftRoutePreview(null);
+      return;
+    }
+    const origin = previewLocationRef.current;
+    if (!origin) return;
+    let cancelled = false;
+    setDraftRoutePreview({ destination: draftDestination, status: 'loading' });
+    void calculateDriveRoute([
+      { latitude: origin.latitude, longitude: origin.longitude },
+      { latitude: draftDestination.latitude, longitude: draftDestination.longitude },
+    ]).then((route) => {
+      if (!cancelled) setDraftRoutePreview({
+        destination: draftDestination,
+        status: 'ready',
+        distanceMeters: route.distanceMeters,
+        durationSeconds: route.durationSeconds,
+      });
+    }).catch(() => {
+      if (!cancelled) setDraftRoutePreview({ destination: draftDestination, status: 'error' });
+    });
+    return () => { cancelled = true; };
+  }, [composerMode, draftDestination, canPreviewRoute]);
   const [selectedFriendIds, setSelectedFriendIds] = useState<Set<string>>(() => new Set());
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<MapboxPlaceResult[]>([]);
@@ -1207,7 +1247,9 @@ export function DriveTogetherMapLayer({
       setInvite(null);
       setComposerMode('room');
       setSelectedFriendIds(new Set());
-      setSheetSnap('collapsed');
+      // Show invitation progress immediately. The active-room transition
+      // already compacts the panel once a driver has joined.
+      setSheetSnap('expanded');
       await refreshDetails(created.driveSessionId);
     } catch (createError) {
       setError(
@@ -1731,6 +1773,23 @@ export function DriveTogetherMapLayer({
           </View>
         </View>
 
+        {composerMode === 'create-friends' && draftDestination ? (
+          <View style={styles.noticeCard}>
+            <Ionicons name="map-outline" size={18} color={colors.textMuted} />
+            <View style={styles.flexCopy}>
+              <Text style={styles.noticeTitle}>{t("Estimated route")}</Text>
+              <Text style={styles.noticeBody}>
+                {draftRoutePreview?.destination === draftDestination && draftRoutePreview.status === 'ready'
+                  ? `${formatDriveDistance(draftRoutePreview.distanceMeters ?? null)} · ${formatDriveDuration(draftRoutePreview.durationSeconds ?? null)}`
+                  : !canPreviewRoute ? t("Waiting for GPS")
+                    : draftRoutePreview?.status === 'error' ? t("Route preview unavailable")
+                      : t("Calculating route…")}
+              </Text>
+            </View>
+            {draftRoutePreview?.status === 'loading' ? <ActivityIndicator size="small" color={colors.textMuted} /> : null}
+          </View>
+        ) : null}
+
         <NoxaMotionPressable
           accessibilityLabel={t("Quick add a driver")}
           accessibilityRole="button"
@@ -1937,8 +1996,12 @@ export function DriveTogetherMapLayer({
             ) : (
               <Text numberOfLines={1} style={styles.destinationText}>
                 {roomActive
-                  ? `${activeParticipants.length}/8 drivers`
-                  : `${pendingInvitations.length} invitation${pendingInvitations.length === 1 ? '' : 's'} pending`}
+                  ? navigation.status === 'locating' ? t("Waiting for GPS")
+                    : navigation.status === 'routing' ? t("Calculating route…")
+                    : navigation.status === 'rerouting' ? t("Recalculating route…")
+                    : navigation.status === 'error' ? t("Route unavailable")
+                    : `${t("Drivers")}: ${activeParticipants.length}/8`
+                  : t("Waiting for drivers to join") + ` · ${pendingInvitations.length}`}
               </Text>
             )}
           </View>
