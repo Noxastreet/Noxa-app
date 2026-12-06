@@ -9,6 +9,12 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Automatically share GPS during this drive": {"ru":"Автоматически делиться GPS в этой поездке","el":"Αυτόματη κοινοποίηση GPS στη διαδρομή"},
+  "Only active participants can see your precise location, including in the background. Stop sharing at any time.": {"ru":"Точное местоположение видят только активные участники, в том числе в фоновом режиме. Передачу можно остановить в любой момент.","el":"Μόνο οι ενεργοί συμμετέχοντες βλέπουν την ακριβή θέση σας, ακόμη και στο παρασκήνιο. Διακόψτε την κοινοποίηση ανά πάσα στιγμή."},
+  "Group participants can see your GPS location": {"ru":"Участники поездки видят вас по GPS","el":"Οι συμμετέχοντες βλέπουν τη θέση σας μέσω GPS"},
+  "Location sharing was cancelled.": {"ru":"Передача геолокации отменена.","el":"Η κοινοποίηση τοποθεσίας ακυρώθηκε."},
+  "Location sharing is already starting.": {"ru":"Геолокация уже запускается.","el":"Η κοινοποίηση τοποθεσίας ήδη ξεκινά."},
+  "Stop the previous Group Drive location session first.": {"ru":"Сначала остановите передачу GPS предыдущей поездки.","el":"Διακόψτε πρώτα την κοινοποίηση GPS της προηγούμενης διαδρομής."},
   "RECONNECTING": {"ru":"ПЕРЕПОДКЛЮЧЕНИЕ","el":"ΕΠΑΝΑΣΥΝΔΕΣΗ"},
   "OFFLINE": {"ru":"НЕТ СВЯЗИ","el":"ΕΚΤΟΣ ΣΥΝΔΕΣΗΣ"},
   "CONNECTING": {"ru":"ПОДКЛЮЧЕНИЕ","el":"ΣΥΝΔΕΣΗ"},
