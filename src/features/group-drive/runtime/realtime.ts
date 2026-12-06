@@ -185,11 +185,17 @@ export async function subscribeToActiveDriveRealtime(
   let unsubscribeAuth: (() => void) | null = null;
   let lifecycleInterval: ReturnType<typeof setInterval> | null = null;
   const pendingLocationEvents: GroupDriveLocationEvent[] = [];
+  let needsFullReconcile = true;
+  let reopenChannel = false;
+  let openingChannel = false;
+  let channelGeneration = 0;
   callbacks.onConnectionChange?.('connecting');
 
   const teardown = async () => {
     if (closed) return;
     closed = true;
+    channelGeneration += 1;
+    pendingLocationEvents.length = 0;
     callbacks.onConnectionChange?.('closed');
     unsubscribeAuth?.();
     unsubscribeAuth = null;
@@ -203,20 +209,25 @@ export async function subscribeToActiveDriveRealtime(
   };
 
   const handleSyncError = (error: unknown) => {
+    if (closed) return;
     const nextError = error instanceof Error ? error : new Error('Active Drive sync failed.');
     if (/access is no longer available/i.test(nextError.message)) {
       callbacks.onAccessRevoked?.();
       void teardown();
     } else {
+      needsFullReconcile = true;
+      callbacks.onConnectionChange?.('reconnecting');
       callbacks.onError?.(nextError);
     }
   };
 
   const reconcileFull = () => {
     if (fullReconcilePromise) return fullReconcilePromise;
-    if (!currentUserId) return Promise.resolve();
+    if (!currentUserId || closed) return Promise.resolve();
+    needsFullReconcile = false;
     fullReconcilePromise = loadActiveDriveRealtimeSnapshotForUser(driveSessionId, currentUserId)
       .then((snapshot) => {
+        if (closed) return;
         current = snapshot;
         if (pendingLocationEvents.length) {
           current = {
@@ -229,7 +240,22 @@ export async function subscribeToActiveDriveRealtime(
         }
         publish();
       })
-      .catch(handleSyncError)
+      .catch((error) => {
+        // Keep the latest known rows and apply buffered events even if the
+        // HTTP request failed. The next recovery snapshot is authoritative.
+        if (!closed && current && pendingLocationEvents.length) {
+          current = {
+            ...current,
+            locations: pendingLocationEvents.splice(0).reduce(
+              (locations, event) => reduceGroupDriveLocationState(locations, event),
+              current.locations,
+            ),
+          };
+          publish();
+        }
+        pendingLocationEvents.length = 0;
+        handleSyncError(error);
+      })
       .finally(() => {
         fullReconcilePromise = null;
       });
@@ -239,10 +265,10 @@ export async function subscribeToActiveDriveRealtime(
   const reconcileLifecycle = () => {
     if (lifecycleReconcilePromise) return lifecycleReconcilePromise;
     if (fullReconcilePromise) return fullReconcilePromise;
-    if (!currentUserId) return Promise.resolve();
+    if (!currentUserId || closed) return Promise.resolve();
     lifecycleReconcilePromise = loadActiveDriveLifecycleSnapshotForUser(driveSessionId, currentUserId)
       .then((lifecycle) => {
-        if (!current) return;
+        if (closed || !current) return;
         current = {
           ...current,
           ...lifecycle,
@@ -260,13 +286,14 @@ export async function subscribeToActiveDriveRealtime(
     currentUserId = await requireAuthenticatedUserId();
   } catch (error) {
     handleSyncError(error);
-    return async () => undefined;
+    throw error;
   }
 
   await reconcileFull();
-  if (!current || closed) return async () => undefined;
+  if (closed) return async () => undefined;
 
   const applyLocation = (row: LocationDatabaseRow) => {
+    if (closed) return;
     const event: GroupDriveLocationEvent = { type: 'upsert', row: mapLocation(row) };
     if (fullReconcilePromise) {
       pendingLocationEvents.push(event);
@@ -280,6 +307,7 @@ export async function subscribeToActiveDriveRealtime(
     publish();
   };
   const applyOpaqueDelete = (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
+    if (closed) return;
     const oldRow = payload.old as Partial<Record<string, unknown>>;
     const opaqueId = typeof oldRow.id === 'string' ? oldRow.id : null;
     if (!opaqueId) return;
@@ -296,34 +324,63 @@ export async function subscribeToActiveDriveRealtime(
     publish();
   };
 
-  channel = supabase
+  const connectChannel = () => {
+    const generation = ++channelGeneration;
+    const isCurrent = () => !closed && generation === channelGeneration;
+    channel = supabase
     .channel(`group-drive-runtime-${driveSessionId}-${++runtimeChannelSequence}`)
     .on('postgres_changes', {
       event: 'INSERT', schema: 'public', table: 'drive_location_state',
       filter: `drive_session_id=eq.${driveSessionId}`,
-    }, (payload) => applyLocation(payload.new as LocationDatabaseRow))
+    }, (payload) => { if (isCurrent()) applyLocation(payload.new as LocationDatabaseRow); })
     .on('postgres_changes', {
       event: 'UPDATE', schema: 'public', table: 'drive_location_state',
       filter: `drive_session_id=eq.${driveSessionId}`,
-    }, (payload) => applyLocation(payload.new as LocationDatabaseRow))
+    }, (payload) => { if (isCurrent()) applyLocation(payload.new as LocationDatabaseRow); })
     .on('postgres_changes', {
       event: 'DELETE', schema: 'public', table: 'drive_location_state',
-    }, applyOpaqueDelete)
+    }, (payload) => { if (isCurrent()) applyOpaqueDelete(payload); })
     .subscribe((status) => {
-      if (closed) return;
+      if (!isCurrent()) return;
       if (status === 'SUBSCRIBED') {
+        reopenChannel = false;
         callbacks.onConnectionChange?.('subscribed');
         // Close the gap between the initial snapshot and the moment Realtime
         // actually became subscribed. This is the only recurring path that
         // needs to re-read location rows; the 5 s heartbeat below checks only
         // session/participant lifecycle state.
-        void reconcileFull();
+        if (fullReconcilePromise) needsFullReconcile = true;
+        else void reconcileFull();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        needsFullReconcile = true;
         callbacks.onConnectionChange?.('reconnecting');
       } else if (status === 'CLOSED') {
-        callbacks.onConnectionChange?.('closed');
+        needsFullReconcile = true;
+        reopenChannel = true;
+        callbacks.onConnectionChange?.('reconnecting');
       }
     });
+  };
+
+  const recoverChannel = async () => {
+    if (closed || openingChannel || !reopenChannel) return;
+    openingChannel = true;
+    reopenChannel = false;
+    const previous = channel;
+    channel = null;
+    channelGeneration += 1; // Ignore callbacks from the old channel.
+    try {
+      if (previous) await supabase.removeChannel(previous);
+      if (!closed) connectChannel();
+    } catch (error) {
+      reopenChannel = true;
+      handleSyncError(error);
+    } finally {
+      openingChannel = false;
+    }
+  };
+
+  connectChannel();
 
   const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') {
@@ -337,7 +394,12 @@ export async function subscribeToActiveDriveRealtime(
     // safety check intentionally excludes drive_location_state: location rows
     // arrive through Realtime and are fully reconciled on (re)subscription.
     publish();
-    void reconcileLifecycle();
+    if (reopenChannel) void recoverChannel();
+    if (!current || needsFullReconcile) {
+      if (!lifecycleReconcilePromise) void reconcileFull();
+    } else {
+      void reconcileLifecycle();
+    }
   }, LIFECYCLE_RECONCILE_INTERVAL_MS);
 
   return teardown;
