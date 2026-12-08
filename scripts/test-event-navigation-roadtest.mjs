@@ -17,7 +17,7 @@ function compile(path, dependencies = {}) {
   return module.exports;
 }
 const progress = compile('src/features/group-drive/runtime/routeProgress.ts');
-const {prepareEventGuidance,eventGuidanceAt,emptyEventArrival,updateEventArrival,eventRouteRetryDelay,eventRouteFailureRetryable} =
+const {prepareEventGuidance,eventGuidanceAt,emptyEventArrival,updateEventArrival,eventRouteRetryDelay,eventRouteFailureRetryable,updateEventRerouteState} =
   compile('src/features/mapbox/eventGuidance.ts', {'../group-drive/runtime/routeProgress': progress});
 const turn = (type, distanceMeters, durationSeconds, instruction = 'Turn right') => ({
   type, distanceMeters, durationSeconds, instruction, modifier: 'right', latitude: 0, longitude: 0,
@@ -51,3 +51,15 @@ assert.equal(eventRouteFailureRetryable(429),true);
 assert.equal(eventRouteFailureRetryable(503),true);
 assert.equal(eventRouteFailureRetryable(null),true);
 console.log('PASS: ordered guidance, arrival confirmation, bounded retry and auth failure handling');
+
+const time = 1_800_000_000_000;
+let reroute = {offRouteConfirmations: 0, lastRerouteAtMs: 0};
+let attempt = updateEventRerouteState(reroute, 55, time, {timestamp: time, accuracy: 10});
+assert.equal(attempt.shouldReroute, false);
+assert.equal(updateEventRerouteState(attempt.state, 55, time, {timestamp: time, accuracy: 10}).shouldReroute, false);
+attempt = updateEventRerouteState(attempt.state, 55, time + 1000, {timestamp: time + 1000, accuracy: 10});
+assert.equal(attempt.shouldReroute, true);
+assert.equal(updateEventRerouteState(attempt.state, 100, time + 2000, {timestamp: time + 2000, accuracy: 90}).shouldReroute, false);
+assert.equal(updateEventRerouteState(reroute, 100, time, {timestamp: time - 40_000, accuracy: 10}).state.offRouteConfirmations, 0);
+assert.equal(updateEventRerouteState(reroute, 55, time, {timestamp: time, accuracy: 45}).state.offRouteConfirmations, 0);
+console.log('PASS: earlier accurate wrong-turn confirmation, duplicate and coarse GPS rejection');
