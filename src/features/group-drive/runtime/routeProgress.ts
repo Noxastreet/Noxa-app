@@ -247,6 +247,66 @@ export function projectDriveLocation(
   };
 }
 
+// Display-only route projection. Never substitute this estimate for a raw GPS
+// fix, rerouting input, arrival detection or a location-sharing payload.
+export type EventRouteDisplayMatch = {
+  latitude: number;
+  longitude: number;
+  bearing: number;
+};
+
+export function eventRouteDisplayMatch(
+  route: PreparedDriveRoute,
+  latitude: number,
+  longitude: number,
+  accuracyMeters: number | null,
+  courseDegrees: number | null,
+  speedMetersPerSecond: number | null,
+): EventRouteDisplayMatch | null {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+    || Math.abs(latitude) > 90 || Math.abs(longitude) > 180
+    || accuracyMeters === null || !Number.isFinite(accuracyMeters)
+    || accuracyMeters < 0 || accuracyMeters > 20
+    || courseDegrees === null || !Number.isFinite(courseDegrees)
+    || courseDegrees < 0 || courseDegrees >= 360
+    || speedMetersPerSecond === null || !Number.isFinite(speedMetersPerSecond)
+    || speedMetersPerSecond < 2) return null;
+
+  const snapLimit = Math.min(12, Math.max(5, accuracyMeters));
+  const candidates = route.segments.flatMap((segment) => {
+    const { fraction, distanceMeters } = projectToSegment(latitude, longitude, segment);
+    if (distanceMeters > snapLimit + 10) return [];
+    const longitudeDelta = normalizeLongitudeRadians(toRadians(segment.end[0] - segment.start[0]));
+    const bearing = (Math.atan2(
+      longitudeDelta * Math.cos(toRadians((segment.start[1] + segment.end[1]) / 2)),
+      toRadians(segment.end[1] - segment.start[1]),
+    ) * 180 / Math.PI + 360) % 360;
+    const courseError = Math.abs(((bearing - courseDegrees + 540) % 360) - 180);
+    const alongMeters = segment.cumulativeStartMeters + segment.lengthMeters * fraction;
+    return [{ segment, fraction, distanceMeters, bearing, courseError, alongMeters, longitudeDelta }];
+  });
+  const closest = candidates.reduce<(typeof candidates)[number] | null>(
+    (best, candidate) => !best || candidate.distanceMeters < best.distanceMeters ? candidate : best,
+    null,
+  );
+  if (!closest || closest.distanceMeters > snapLimit || closest.courseError > 40) return null;
+  // Parallel or crossing route segments can be indistinguishable within GPS
+  // uncertainty; prefer the native puck to a confident-looking wrong road.
+  const ambiguous = candidates.some((candidate) =>
+    candidate !== closest
+    && Math.abs(candidate.alongMeters - closest.alongMeters) > 35
+    && candidate.distanceMeters <= closest.distanceMeters + Math.max(4, accuracyMeters / 2),
+  );
+  if (ambiguous) return null;
+  const { segment, fraction, bearing, longitudeDelta } = closest;
+  const matchedLongitude = segment.start[0] + longitudeDelta * 180 / Math.PI * fraction;
+  return {
+    latitude: segment.start[1] + (segment.end[1] - segment.start[1]) * fraction,
+    longitude: ((matchedLongitude + 540) % 360) - 180,
+    bearing,
+  };
+}
+
 export function emptyGroupDriveProgressState(driveSessionId: string): GroupDriveProgressState {
   return {
     driveSessionId,
