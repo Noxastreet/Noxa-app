@@ -55,6 +55,7 @@ import {
 import {
   prepareDriveRoute,
   projectDriveLocation,
+  eventRouteDisplayMatch,
   type PreparedDriveRoute,
 } from "@/src/features/group-drive/runtime/routeProgress";
 import {
@@ -1102,6 +1103,12 @@ export default function LiveMapScreen() {
   );
   const eventRouteOffCourse = eventRouteProjection !== null
     && eventRouteProjection.distanceFromRouteMeters > QUICK_DRIVE_REROUTE_METERS;
+  const eventMatchedPuck = useMemo(() => {
+    if (!isRouteFocusMode || isEventRerouting || !eventFixAvailable || !eventFix || !preparedEventRoute || eventRouteOffCourse) return null;
+    return eventRouteDisplayMatch(preparedEventRoute, eventFix.point.latitude, eventFix.point.longitude,
+      eventFix.metadata.accuracyMeters, eventFix.metadata.courseDegrees ?? null,
+      eventFix.metadata.speedMetersPerSecond ?? null);
+  }, [eventFix, eventFixAvailable, eventRouteOffCourse, isEventRerouting, isRouteFocusMode, preparedEventRoute]);
   const routeRemainingDistanceMeters =
     eventRouteProjection?.remainingMeters ?? route?.distanceMeters ?? null;
   const routeRemainingDurationSeconds =
@@ -2775,7 +2782,7 @@ export default function LiveMapScreen() {
       return;
     }
 
-    mapRef.current?.animateToRegion(pointRegion(point), 250);
+    // Native follow owns the camera; avoid a competing manual move on entry.
     setIsCameraAwayFromUser(false);
     setIsRouteFocusMode(true);
     setIsRouteFollowing(true);
@@ -2792,7 +2799,7 @@ export default function LiveMapScreen() {
     const point = driverLocationRef.current;
     if (!point || !hasValidLatLng(point.latitude, point.longitude)) return;
     setIsCameraAwayFromUser(false);
-    mapRef.current?.animateToRegion(pointRegion(point), 220);
+    // Re-enter native follow without a separate camera animation.
     setIsRouteFollowing(true);
   }, []);
 
@@ -3164,6 +3171,8 @@ export default function LiveMapScreen() {
         isDestinationPicking={isDriveTogetherDestinationPicking}
         isRouteMode={effectiveRouteMode}
         followUserLocation={effectiveFollowing}
+        eventNavigationActive={isRouteFocusMode && !driveTogetherOwnsNavigation}
+        eventRouteDisplayMatch={driveTogetherOwnsNavigation ? null : eventMatchedPuck}
         mapFilter="all"
         onFollowUserLocationChange={
           driveTogetherOwnsNavigation
