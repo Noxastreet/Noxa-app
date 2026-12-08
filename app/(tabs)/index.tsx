@@ -62,7 +62,7 @@ import {
   type NavigationProjectionHistory,
   type PreparedDriveRoute,
 } from "@/src/features/group-drive/runtime/routeProgress";
-import { emptyQuickRerouteState, updateQuickRerouteState, QUICK_DRIVE_REROUTE_METERS } from "@/src/features/group-drive/runtime/quickNavigation";
+import { emptyQuickRerouteState, QUICK_DRIVE_REROUTE_METERS } from "@/src/features/group-drive/runtime/quickNavigation";
 import {
   endNoxaNavigationLiveActivity,
   endOrphanedNoxaRouteLiveActivities,
@@ -70,7 +70,7 @@ import {
 } from "@/src/features/group-drive/liveActivity";
 import { MapboxLiveMapCompat } from "@/src/features/mapbox/MapboxLiveMapCompat";
 import { useNavigationVoice } from "@/src/features/group-drive/runtime/useNavigationVoice";
-import { emptyEventArrival, eventGuidanceAt, prepareEventGuidance, updateEventArrival, eventRouteRetryDelay, eventRouteFailureRetryable, type ArrivalState } from "@/src/features/mapbox/eventGuidance";
+import { emptyEventArrival, eventGuidanceAt, prepareEventGuidance, updateEventArrival, eventRouteRetryDelay, eventRouteFailureRetryable, updateEventRerouteState, type ArrivalState } from "@/src/features/mapbox/eventGuidance";
 import type {
   LiveMapHandle,
   MapRegion,
@@ -1105,7 +1105,7 @@ export default function LiveMapScreen() {
     return () => clearInterval(interval);
   }, [navigationActive, isAppForeground, isMapFocused]);
   const navigationLocation = !permissionDenied && !locationError
-    && isReliableNavigationFix(driverLocation, Math.max(navigationClock, Date.now()))
+    && isReliableNavigationFix(driverLocation, Math.max(navigationClock, Date.now()), isRouteMode && !driveTogetherNavigation ? 50 : 100)
     ? driverLocation : null;
 
   const preparedEventRoute = useMemo(
@@ -1335,9 +1335,9 @@ export default function LiveMapScreen() {
     const age = Date.now() - (point.timestamp ?? 0);
     if (age < -5_000 || age > MAPBOX_FRESH_LOCATION_MS) return null;
     if (point.accuracy == null || !Number.isFinite(point.accuracy)
-        || point.accuracy < 0 || point.accuracy > MAPBOX_FRESH_LOCATION_ACCURACY_METERS) return null;
+        || point.accuracy < 0 || point.accuracy > (isRouteMode ? 50 : MAPBOX_FRESH_LOCATION_ACCURACY_METERS)) return null;
     return point;
-  }, []);
+  }, [isRouteMode]);
 
   const loadDriverLocation = useCallback(
     async ({
@@ -2653,7 +2653,7 @@ export default function LiveMapScreen() {
       return;
     }
     const origin = driverLocationRef.current;
-    if (!isReliableNavigationFix(origin)) {
+    if (!isReliableNavigationFix(origin, Date.now(), 50)) {
       if (rerouting) return;
       setRoute(null);
       setRouteStatus("error");
@@ -2843,7 +2843,7 @@ export default function LiveMapScreen() {
     }
     if (routeStatus !== "ready" || routeAbortControllerRef.current || !isAppForeground || !isMapFocused
       || routeRetryBlockedRef.current || (routeRetryAt !== null && Date.now() < routeRetryAt)) return;
-    const result = updateQuickRerouteState(soloRerouteRef.current,
+    const result = updateEventRerouteState(soloRerouteRef.current,
       eventRouteProjection.distanceFromRouteMeters, Date.now(), navigationLocation);
     soloRerouteRef.current = result.state;
     if (result.shouldReroute) void requestRoute(true, true);
