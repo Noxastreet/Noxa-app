@@ -66,7 +66,7 @@ export function updateEventArrival(state: ArrivalState, input: {
   latitude: number; longitude: number; destinationLatitude: number; destinationLongitude: number;
 }): ArrivalState {
   if (state.arrived) return state;
-  if (!input.valid) return { ...state, count: 0 };
+  if (!input.valid) return state.count === 0 ? state : { ...state, count: 0 };
   if (!Number.isFinite(input.sample) || (state.lastSample !== null && input.sample <= state.lastSample)) return state;
   const directDistance = geodesicDistanceMeters(input.latitude, input.longitude, input.destinationLatitude, input.destinationLongitude);
   const near = input.accuracyMeters !== null && Number.isFinite(input.accuracyMeters) && input.accuracyMeters >= 0
@@ -77,3 +77,12 @@ export function updateEventArrival(state: ArrivalState, input: {
   return { count, lastSample: input.sample, arrived: count >= 2 };
 }
 
+
+// Bound request frequency while the connection or provider is unavailable.
+export function eventRouteRetryDelay(failures: number) {
+  return Math.min(60_000, 8_000 * 2 ** Math.max(0, Math.min(3, failures - 1)));
+}
+
+export function eventRouteFailureRetryable(status: number | null) {
+  return status === null || status === 408 || status === 429 || status >= 500;
+}
