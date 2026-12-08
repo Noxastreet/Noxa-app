@@ -2673,7 +2673,6 @@ export default function LiveMapScreen() {
     const requestId = routeRequestIdRef.current + 1;
     routeRequestIdRef.current = requestId;
     routeRequestKeyRef.current = requestKey;
-    routeAbortControllerRef.current?.abort();
     const controller = new AbortController();
     routeAbortControllerRef.current = controller;
     if (!rerouting) {
