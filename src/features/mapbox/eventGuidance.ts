@@ -86,3 +86,23 @@ export function eventRouteRetryDelay(failures: number) {
 export function eventRouteFailureRetryable(status: number | null) {
   return status === null || status === 408 || status === 429 || status >= 500;
 }
+
+export function eventRerouteThreshold(accuracy: number) {
+  // Accurate samples can confirm a wrong turn sooner; coarse fixes must not.
+  return Math.max(45, 35 + accuracy);
+}
+export type EventRerouteState = { offRouteConfirmations: number; lastRerouteAtMs: number; lastFixTimestamp?: number };
+
+export function updateEventRerouteState(current: EventRerouteState, distance: number, now: number,
+  fix: { timestamp?: number; accuracy?: number | null }) {
+  const { timestamp, accuracy } = fix;
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || now - timestamp > 30_000 || timestamp > now + 5_000
+    || typeof accuracy !== 'number' || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 50 || !Number.isFinite(distance)) {
+    return { state: { ...current, offRouteConfirmations: 0 }, shouldReroute: false };
+  }
+  if (current.lastFixTimestamp !== undefined && timestamp <= current.lastFixTimestamp) return { state: current, shouldReroute: false };
+  const count = distance > eventRerouteThreshold(accuracy) ? current.offRouteConfirmations + 1 : 0;
+  const shouldReroute = count >= 2 && now - current.lastRerouteAtMs >= 8_000;
+  return { state: { offRouteConfirmations: shouldReroute ? 0 : count,
+    lastRerouteAtMs: shouldReroute ? now : current.lastRerouteAtMs, lastFixTimestamp: timestamp }, shouldReroute };
+}
