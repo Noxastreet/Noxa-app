@@ -390,7 +390,16 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             ) {
               return;
             }
-            onUserLocationChange({ latitude, longitude });
+            // Keep measurement metadata separate from coordinates and sharing payloads.
+            const rawAccuracy: unknown = location.coords.accuracy;
+            const rawTimestamp: unknown = location.timestamp;
+            const accuracyMeters = typeof rawAccuracy === "number" && Number.isFinite(rawAccuracy) && rawAccuracy >= 0
+              ? rawAccuracy : null;
+            const timestampMs = typeof rawTimestamp === "number" && Number.isFinite(rawTimestamp)
+              && rawTimestamp >= 1_000_000_000
+              ? (rawTimestamp < 1_000_000_000_000 ? rawTimestamp * 1000 : rawTimestamp)
+              : null;
+            onUserLocationChange({ latitude, longitude }, { accuracyMeters, timestampMs });
           }}
           onCameraChanged={(state) => {
             if (state.gestures.isGestureActive) {
