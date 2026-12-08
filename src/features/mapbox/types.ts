@@ -4,6 +4,8 @@ export type LatLng = { latitude: number; longitude: number };
 export type MapboxLocationMetadata = {
   accuracyMeters: number | null;
   timestampMs: number | null;
+  courseDegrees?: number | null;
+  speedMetersPerSecond?: number | null;
 };
 
 export type MapRegion = LatLng & {
@@ -50,6 +52,8 @@ export type MapboxLiveMapProps = {
   mapFilter: MapboxMapFilter;
   isRouteMode: boolean;
   followUserLocation: boolean;
+  eventNavigationActive?: boolean;
+  eventRouteDisplayMatch?: (LatLng & { bearing: number }) | null;
   onFollowUserLocationChange: (following: boolean) => void;
   onUserPan: () => void;
   onUserLocationChange?: (point: LatLng, metadata?: MapboxLocationMetadata) => void;
