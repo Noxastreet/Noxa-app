@@ -70,6 +70,7 @@ import {
 } from "@/src/features/group-drive/liveActivity";
 import { MapboxLiveMapCompat } from "@/src/features/mapbox/MapboxLiveMapCompat";
 import { eventNavigationFixDeadline, isEventNavigationFixUsable } from "@/src/features/mapbox/eventNavigationFix";
+import { emptyEventArrival, eventGuidanceAt, prepareEventGuidance, updateEventArrival, type ArrivalState, type EventManeuver } from "@/src/features/mapbox/eventGuidance";
 import type {
   LiveMapHandle,
   MapRegion,
@@ -156,15 +157,7 @@ type PresenceLocationPayload = {
   visibility_mode: LocationVisibilityMode;
   share_expires_at: string;
 };
-type RouteManeuver = {
-  instruction: string;
-  type: string;
-  modifier: string | null;
-  latitude: number;
-  longitude: number;
-  distanceMeters: number;
-  durationSeconds: number;
-};
+type RouteManeuver = EventManeuver;
 type RouteResult = {
   coordinates: LatLng[];
   distanceMeters: number;
@@ -192,7 +185,6 @@ const DRIVER_LOCATION_MIN_WRITE_MS = 30_000;
 const DRIVER_LIST_REFRESH_MS = 15 * 1000;
 const ROUTE_REQUEST_TIMEOUT_MS = 14_000;
 const MAPBOX_LOCATION_STATE_MIN_MS = 750;
-const ROUTE_ARRIVAL_METERS = 45;
 const NEARBY_RADIUS_METERS = 25_000;
 const MAX_MAP_DRIVERS = 200;
 const uuidPattern =
@@ -373,6 +365,7 @@ function formatDistance(meters: number) {
 
 function formatDuration(seconds: number) {
   if (!Number.isFinite(seconds)) return "—";
+  if (seconds <= 0) return "0 min";
   const totalMinutes = Math.max(1, Math.round(seconds / 60));
   if (totalMinutes < 60) return `${totalMinutes} min`;
   const hours = Math.floor(totalMinutes / 60);
@@ -400,37 +393,6 @@ function prepareEventRoute(route: RouteResult | null): PreparedDriveRoute | null
     },
     route.distanceMeters,
   );
-}
-
-function nextEventManeuver(
-  route: RouteResult | null,
-  prepared: PreparedDriveRoute | null,
-  progressFraction: number | null,
-) {
-  if (!route || !prepared || progressFraction === null) return null;
-  let candidate:
-    | { maneuver: RouteManeuver; progress: number; distanceMeters: number }
-    | null = null;
-  for (const maneuver of route.maneuvers ?? []) {
-    const projection = projectDriveLocation(
-      prepared,
-      maneuver.latitude,
-      maneuver.longitude,
-    );
-    if (!projection || projection.progressFraction + 0.002 < progressFraction) continue;
-    const distanceMeters = Math.max(
-      0,
-      route.distanceMeters * (projection.progressFraction - progressFraction),
-    );
-    if (!candidate || projection.progressFraction < candidate.progress) {
-      candidate = {
-        maneuver,
-        progress: projection.progressFraction,
-        distanceMeters,
-      };
-    }
-  }
-  return candidate;
 }
 
 const MAP_HEADER_ENTER = FadeIn.duration(animations.step).reduceMotion(ReduceMotion.System);
@@ -709,7 +671,7 @@ function RouteFocusOverlay({
   onRecenter: () => void;
   onExit: () => void;
 }) {
-  const guidanceUnavailable = gpsUnavailable || offRoute || rerouting;
+  const guidanceUnavailable = !arrived && (gpsUnavailable || offRoute || rerouting);
   const instruction = guidanceUnavailable
     ? gpsUnavailable ? "Waiting for GPS signal…" : rerouting ? "Recalculating route…" : "Off route · retrying automatically"
     : arrived ? "You have arrived"
@@ -771,14 +733,14 @@ function RouteFocusOverlay({
               {guidanceUnavailable || remainingDurationSeconds === null ? "—" : formatDuration(remainingDurationSeconds)}
             </Text>
             <Text style={styles.routeFocusArrival}>
-              {guidanceUnavailable || remainingDurationSeconds === null
+              {arrived || guidanceUnavailable || remainingDurationSeconds === null
                 ? ""
                 : `ETA ${formatArrivalTime(remainingDurationSeconds)}`}
             </Text>
           </View>
         </NoxaSurface>
 
-        {!following ? (
+        {!following && !arrived ? (
           <NoxaIconButton
             accessibilityLabel="Resume route following"
             icon="locate"
@@ -967,6 +929,7 @@ export default function LiveMapScreen() {
   const eventRerouteSampleRef = useRef<LatLng | null>(null);
   const eventRerouteTimestampRef = useRef<number | null>(null);
   const [isEventRerouting, setIsEventRerouting] = useState(false);
+  const [eventArrival, setEventArrival] = useState<{ eventId: string; state: ArrivalState } | null>(null);
   const routeRequestIdRef = useRef(0);
   const routeAbortControllerRef = useRef<AbortController | null>(null);
   const eventRouteLiveActivityIdRef = useRef<string | null>(null);
@@ -1109,15 +1072,47 @@ export default function LiveMapScreen() {
       eventFix.metadata.accuracyMeters, eventFix.metadata.courseDegrees ?? null,
       eventFix.metadata.speedMetersPerSecond ?? null);
   }, [eventFix, eventFixAvailable, eventRouteOffCourse, isEventRerouting, isRouteFocusMode, preparedEventRoute]);
-  const routeRemainingDistanceMeters =
-    eventRouteProjection?.remainingMeters ?? route?.distanceMeters ?? null;
-  const routeRemainingDurationSeconds =
-    route && eventRouteProjection
-      ? Math.max(
-          0,
-          route.durationSeconds * (1 - eventRouteProjection.progressFraction),
-        )
-      : route?.durationSeconds ?? null;
+  const eventGuidance = useMemo(() => route
+    ? prepareEventGuidance(route.distanceMeters, route.durationSeconds, route.maneuvers ?? [])
+    : null, [route]);
+  const currentGuidance = useMemo(() => eventGuidance && eventRouteProjection
+    ? eventGuidanceAt(eventGuidance, eventRouteProjection.progressFraction)
+    : null, [eventGuidance, eventRouteProjection]);
+  const routeArrived = Boolean(isRouteMode && focusEventId && eventArrival?.eventId === focusEventId && eventArrival.state.arrived);
+  const routeRemainingDistanceMeters = routeArrived ? 0
+    : eventRouteProjection?.remainingMeters ?? (!isRouteFocusMode ? route?.distanceMeters ?? null : null);
+  const routeRemainingDurationSeconds = routeArrived ? 0
+    : currentGuidance?.remainingDurationSeconds ?? (!isRouteFocusMode ? route?.durationSeconds ?? null : null);
+  const routeNextManeuver = currentGuidance?.nextManeuver ?? null;
+
+  useEffect(() => {
+    if (!isRouteMode || !isRouteFocusMode || !isAppForeground || driveTogetherNavigation
+      || !focusEventId || !selectedEvent || selectedEvent.id !== focusEventId || !route || routeArrived) return;
+    if (!eventFix || !eventRouteProjection || !eventFixAvailable || isEventRerouting) {
+      setEventArrival(previous => previous?.eventId === focusEventId && previous.state.count > 0
+        ? { eventId: focusEventId, state: { ...previous.state, count: 0 } } : previous);
+      return;
+    }
+    const input = {
+      sample: eventFix.metadata.timestampMs ?? eventFix.receivedAt,
+      valid: !eventRouteOffCourse,
+      accuracyMeters: eventFix.metadata.accuracyMeters,
+      remainingMeters: eventRouteProjection.remainingMeters,
+      offRouteMeters: eventRouteProjection.distanceFromRouteMeters,
+      latitude: eventFix.point.latitude, longitude: eventFix.point.longitude,
+      destinationLatitude: selectedEvent.latitude, destinationLongitude: selectedEvent.longitude,
+    };
+    setEventArrival(previous => {
+      const current = previous?.eventId === focusEventId ? previous.state : emptyEventArrival();
+      const next = updateEventArrival(current, input);
+      return next === current ? previous : { eventId: focusEventId, state: next };
+    });
+  }, [driveTogetherNavigation, eventFix, eventFixAvailable, eventRouteOffCourse, eventRouteProjection,
+    focusEventId, isAppForeground, isEventRerouting, isRouteFocusMode, isRouteMode, route, routeArrived, selectedEvent]);
+
+  useEffect(() => {
+    if (routeArrived) setIsRouteFollowing(false);
+  }, [routeArrived]);
 
   useEffect(() => {
     const currentActivityId = eventRouteLiveActivityIdRef.current;
@@ -1128,7 +1123,7 @@ export default function LiveMapScreen() {
       return;
     }
 
-    if (routeStatus === "error") {
+    if (routeStatus === "error" || routeArrived) {
       if (currentActivityId) {
         eventRouteLiveActivityIdRef.current = null;
         void endNoxaNavigationLiveActivity("event-route", currentActivityId);
@@ -1158,20 +1153,9 @@ export default function LiveMapScreen() {
     routeRemainingDistanceMeters,
     routeRemainingDurationSeconds,
     routeStatus,
+    routeArrived,
     selectedEvent,
   ]);
-  const routeNextManeuver = useMemo(
-    () =>
-      nextEventManeuver(
-        route,
-        preparedEventRoute,
-        eventRouteProjection?.progressFraction ?? null,
-      ),
-    [eventRouteProjection?.progressFraction, preparedEventRoute, route],
-  );
-  const routeArrived =
-    eventFixAvailable && !eventRouteOffCourse && !isEventRerouting && routeRemainingDistanceMeters !== null
-    && routeRemainingDistanceMeters <= ROUTE_ARRIVAL_METERS;
 
   const initialRegion = useMemo(() => pointRegion(THESSALONIKI), []);
 
@@ -2459,6 +2443,7 @@ export default function LiveMapScreen() {
     setRoute(null);
     setRouteMessage(null);
     setRouteStatus(isRouteMode && focusEventId ? "loading" : "idle");
+    setEventArrival(null);
     eventRerouteStateRef.current = emptyQuickRerouteState();
     eventRerouteSampleRef.current = null;
     eventRerouteTimestampRef.current = null;
@@ -2643,7 +2628,7 @@ export default function LiveMapScreen() {
 
   useEffect(() => {
     if (!isRouteMode || !isRouteFocusMode || !isAppForeground || !driverLocation
-      || routeStatus !== "ready" || driveTogetherNavigation) return;
+      || routeArrived || routeStatus !== "ready" || driveTogetherNavigation) return;
     if (!eventFixAvailable || !eventRouteProjection) {
       eventRerouteStateRef.current = { ...eventRerouteStateRef.current, offRouteConfirmations: 0 };
       return;
@@ -2663,7 +2648,7 @@ export default function LiveMapScreen() {
     eventRerouteStateRef.current = result.state;
     if (result.shouldReroute) void requestRoute(true, driverLocation);
   }, [driverLocation, driveTogetherNavigation, eventFix, eventFixAvailable, eventRouteProjection, isAppForeground,
-    isRouteFocusMode, isRouteMode, requestRoute, routeStatus]);
+    isRouteFocusMode, isRouteMode, requestRoute, routeStatus, routeArrived]);
 
   useEffect(() => {
     return () => {
@@ -2688,6 +2673,7 @@ export default function LiveMapScreen() {
     setRoute(null);
     setRouteStatus("idle");
     setRouteMessage(null);
+    setEventArrival(null);
     eventRerouteStateRef.current = emptyQuickRerouteState();
     eventRerouteSampleRef.current = null;
     eventRerouteTimestampRef.current = null;
@@ -3171,8 +3157,8 @@ export default function LiveMapScreen() {
         isDestinationPicking={isDriveTogetherDestinationPicking}
         isRouteMode={effectiveRouteMode}
         followUserLocation={effectiveFollowing}
-        eventNavigationActive={isRouteFocusMode && !driveTogetherOwnsNavigation}
-        eventRouteDisplayMatch={driveTogetherOwnsNavigation ? null : eventMatchedPuck}
+        eventNavigationActive={isRouteFocusMode && !routeArrived && !driveTogetherOwnsNavigation}
+        eventRouteDisplayMatch={driveTogetherOwnsNavigation || routeArrived ? null : eventMatchedPuck}
         mapFilter="all"
         onFollowUserLocationChange={
           driveTogetherOwnsNavigation
