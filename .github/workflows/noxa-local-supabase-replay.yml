@@ -1,0 +1,50 @@
+name: NOXA disposable Supabase migration rehearsal
+on:
+  push:
+    branches: [integration/noxa-local-supabase-replay]
+    paths: ['.github/workflows/noxa-local-supabase-replay.yml']
+permissions:
+  contents: read
+concurrency:
+  group: noxa-local-supabase-replay
+  cancel-in-progress: false
+jobs:
+  replay:
+    if: github.ref == 'refs/heads/integration/noxa-local-supabase-replay'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5f01dd6851da1321f361d28d96f05d21075ffbf3
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v3
+        with:
+          version: '2.76.15'
+      - name: Replay exact migrations on the disposable local stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "5f01dd6851da1321f361d28d96f05d21075ffbf3"
+          test ! -f supabase/.temp/project-ref
+          test ! -f supabase/config.toml
+          count="$(find supabase/migrations -maxdepth 1 -name '*.sql' -type f | wc -l)"
+          test "$count" -eq 60
+          supabase init
+          echo "Starting disposable local stack for $count migrations"
+          if ! supabase start -x studio,edge-runtime,logflare,vector > "$RUNNER_TEMP/noxa-local-start.log" 2>&1; then
+            grep -Ei 'migration|error|SQLSTATE|failed|skipping' "$RUNNER_TEMP/noxa-local-start.log" | tail -50 || true
+            exit 1
+          fi
+          supabase db reset --local --no-seed
+          echo "Applied $count migrations and reset the disposable database. No client load test yet." >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove disposable database and services
+        if: always()
+        shell: bash
+        run: |
+          if test -f supabase/config.toml; then
+            supabase stop --no-backup
+          fi
