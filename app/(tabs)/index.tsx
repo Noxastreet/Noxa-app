@@ -70,7 +70,8 @@ import {
 } from "@/src/features/group-drive/liveActivity";
 import { MapboxLiveMapCompat } from "@/src/features/mapbox/MapboxLiveMapCompat";
 import { eventNavigationFixDeadline, isEventNavigationFixUsable } from "@/src/features/mapbox/eventNavigationFix";
-import { emptyEventArrival, eventGuidanceAt, prepareEventGuidance, updateEventArrival, type ArrivalState, type EventManeuver } from "@/src/features/mapbox/eventGuidance";
+import { emptyEventArrival, eventGuidanceAt, eventVoiceCue, prepareEventGuidance, updateEventArrival, type ArrivalState, type EventManeuver } from "@/src/features/mapbox/eventGuidance";
+import { useEventNavigationVoice } from "@/src/features/mapbox/useEventNavigationVoice";
 import type {
   LiveMapHandle,
   MapRegion,
@@ -650,6 +651,8 @@ function RouteFocusOverlay({
   offRoute,
   rerouting,
   gpsUnavailable,
+  voiceEnabled,
+  onToggleVoice,
   topInset,
   bottomInset,
   onRecenter,
@@ -666,6 +669,8 @@ function RouteFocusOverlay({
   offRoute: boolean;
   rerouting: boolean;
   gpsUnavailable: boolean;
+  voiceEnabled: boolean;
+  onToggleVoice: () => void;
   topInset: number;
   bottomInset: number;
   onRecenter: () => void;
@@ -709,14 +714,26 @@ function RouteFocusOverlay({
           </View>
         </NoxaSurface>
 
-        <NoxaIconButton
-          accessibilityLabel="End route navigation"
-          icon="close"
-          iconSize={20}
-          onPress={onExit}
-          size={44}
-          variant="overlay"
-        />
+        <View style={{ gap: spacing.sm }}>
+          <NoxaIconButton
+            accessibilityLabel="End route navigation"
+            icon="close"
+            iconSize={20}
+            onPress={onExit}
+            size={44}
+            variant="overlay"
+          />
+          {!arrived ? (
+            <NoxaIconButton
+              accessibilityLabel={voiceEnabled ? "Mute navigation voice" : "Enable navigation voice"}
+              icon={voiceEnabled ? "volume-high-outline" : "volume-mute-outline"}
+              iconSize={20}
+              onPress={onToggleVoice}
+              size={44}
+              variant="overlay"
+            />
+          ) : null}
+        </View>
       </View>
 
       <View style={[styles.routeFocusBottom, { bottom: bottomInset + spacing.md }]}>
@@ -930,6 +947,7 @@ export default function LiveMapScreen() {
   const eventRerouteTimestampRef = useRef<number | null>(null);
   const [isEventRerouting, setIsEventRerouting] = useState(false);
   const [eventArrival, setEventArrival] = useState<{ eventId: string; state: ArrivalState } | null>(null);
+  const [eventVoiceEnabled, setEventVoiceEnabled] = useState(false);
   const routeRequestIdRef = useRef(0);
   const routeAbortControllerRef = useRef<AbortController | null>(null);
   const eventRouteLiveActivityIdRef = useRef<string | null>(null);
@@ -1084,6 +1102,11 @@ export default function LiveMapScreen() {
   const routeRemainingDurationSeconds = routeArrived ? 0
     : currentGuidance?.remainingDurationSeconds ?? (!isRouteFocusMode ? route?.durationSeconds ?? null : null);
   const routeNextManeuver = currentGuidance?.nextManeuver ?? null;
+  const voiceCue = eventVoiceCue({ arrived: routeArrived,
+    guidanceAvailable: eventFixAvailable && !eventRouteOffCourse && !isEventRerouting,
+    nextManeuver: routeNextManeuver });
+  useEventNavigationVoice(eventVoiceEnabled && isRouteFocusMode && isRouteMode && isAppForeground
+    && !driveTogetherNavigation, route, voiceCue);
 
   useEffect(() => {
     if (!isRouteMode || !isRouteFocusMode || !isAppForeground || driveTogetherNavigation
@@ -2444,6 +2467,7 @@ export default function LiveMapScreen() {
     setRouteMessage(null);
     setRouteStatus(isRouteMode && focusEventId ? "loading" : "idle");
     setEventArrival(null);
+    setEventVoiceEnabled(false);
     eventRerouteStateRef.current = emptyQuickRerouteState();
     eventRerouteSampleRef.current = null;
     eventRerouteTimestampRef.current = null;
@@ -2674,6 +2698,7 @@ export default function LiveMapScreen() {
     setRouteStatus("idle");
     setRouteMessage(null);
     setEventArrival(null);
+    setEventVoiceEnabled(false);
     eventRerouteStateRef.current = emptyQuickRerouteState();
     eventRerouteSampleRef.current = null;
     eventRerouteTimestampRef.current = null;
@@ -3495,6 +3520,8 @@ export default function LiveMapScreen() {
             offRoute={eventRouteOffCourse}
             rerouting={isEventRerouting}
             gpsUnavailable={!eventFixAvailable}
+            voiceEnabled={eventVoiceEnabled}
+            onToggleVoice={() => setEventVoiceEnabled(previous => !previous)}
             bottomInset={insets.bottom}
             event={selectedEvent}
             following={isRouteFollowing}
