@@ -47,3 +47,29 @@ assert.equal(result.shouldReroute, false, 'cooldown prevents repeated reroute re
 result = updateQuickRerouteState(result.state, 90, now + 11_000);
 assert.equal(result.shouldReroute, true, 'persistent off-route condition can retry after cooldown');
 console.log('PASS: GPS measurement freshness, accuracy, timestamp normalization, reroute confirmations and cooldown');
+
+const straight = progress.prepareDriveRoute({type: 'LineString', coordinates: [[0, 0], [0.002, 0]]}, 222);
+assert.ok(straight);
+const match = (route, latitude, longitude, accuracy = 12, course = 90, speed = 10) =>
+  progress.eventRouteDisplayMatch(route, latitude, longitude, accuracy, course, speed);
+const goodMatch = match(straight, 0.00005, 0.001);
+assert.ok(goodMatch, 'a precise, moving fix close to the route should snap');
+assert.ok(Math.abs(goodMatch.latitude) < 1e-10);
+assert.ok(Math.abs(goodMatch.longitude - 0.001) < 1e-9);
+assert.equal(goodMatch.bearing, 90);
+assert.equal(match(straight, 0.0003, 0.001), null, 'do not snap a wrong street');
+assert.equal(match(straight, 0.00005, 0.001, 25), null, 'inaccurate GPS stays raw');
+assert.equal(match(straight, 0.00005, 0.001, 12, 270), null, 'reverse direction stays raw');
+assert.equal(match(straight, 0.00005, 0.001, 12, 90, 0), null, 'stationary puck stays native');
+assert.equal(match(straight, 0.00005, 0.001, null), null, 'unknown accuracy stays raw');
+assert.equal(match(straight, 0.00005, 0.001, 12, null), null, 'unknown course stays raw');
+const parallel = progress.prepareDriveRoute({type: 'LineString', coordinates: [[0, 0], [0.002, 0], [0.002, 0.00009], [0, 0.00009]]}, 455);
+assert.equal(match(parallel, 0.00004, 0.001), null, 'ambiguous parallel segments stay raw');
+const crossing = progress.prepareDriveRoute({type: 'LineString', coordinates: [[-0.001, 0], [0.001, 0], [0.001, 0.001], [0, 0.001], [0, -0.001]]}, 660);
+assert.equal(match(crossing, 0, 0), null, 'crossing segments stay raw');
+const north = progress.prepareDriveRoute({type: 'LineString', coordinates: [[0, 0], [0, 0.002]]}, 222);
+assert.ok(match(north, 0.001, 0.00005, 12, 359), 'bearing wraps correctly at north');
+const dateLine = progress.prepareDriveRoute({type: 'LineString', coordinates: [[179.999, 0], [-179.999, 0]]}, 222);
+assert.ok(match(dateLine, 0.00005, 180), 'projection wraps at the antimeridian');
+assert.ok(progress.projectDriveLocation(straight, 0.0003, 0.001).distanceFromRouteMeters > 30, 'raw off-route detection is unchanged');
+console.log('PASS: conservative route matching, heading wrap, ambiguous roads, GPS quality, raw fallback');
