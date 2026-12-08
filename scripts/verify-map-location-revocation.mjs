@@ -35,7 +35,7 @@ assert(
 assert(
   /const freshMapLocation = useCallback/.test(map)
     && /age > MAPBOX_FRESH_LOCATION_MS/.test(map)
-    && /point\.accuracy > MAPBOX_FRESH_LOCATION_ACCURACY_METERS/.test(map)
+    && /point\.accuracy > \(isRouteMode \? 50 : MAPBOX_FRESH_LOCATION_ACCURACY_METERS\)/.test(map)
     && /Location\.hasServicesEnabledAsync\(\)[\s\S]*const fresh = freshMapLocation\(\);\s*if \(fresh\)\s*(?:return fresh;|\{\s*if \(isMountedRef\.current\) setDriverLocation\(fresh\);\s*return fresh;\s*\})/.test(map),
   'Reuse recent native GPS only after validating services, timestamp and accuracy.',
 );
