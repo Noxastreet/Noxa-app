@@ -68,6 +68,7 @@ import {
   syncNoxaNavigationLiveActivity,
 } from "@/src/features/group-drive/liveActivity";
 import { MapboxLiveMapCompat } from "@/src/features/mapbox/MapboxLiveMapCompat";
+import { eventNavigationFixDeadline, isEventNavigationFixUsable } from "@/src/features/mapbox/eventNavigationFix";
 import type {
   LiveMapHandle,
   MapRegion,
@@ -191,8 +192,6 @@ const DRIVER_LIST_REFRESH_MS = 15 * 1000;
 const ROUTE_REQUEST_TIMEOUT_MS = 14_000;
 const MAPBOX_LOCATION_STATE_MIN_MS = 750;
 const ROUTE_ARRIVAL_METERS = 45;
-const EVENT_NAV_FIX_MAX_AGE_MS = 15_000;
-const EVENT_NAV_FIX_MAX_ACCURACY_METERS = 50;
 const NEARBY_RADIUS_METERS = 25_000;
 const MAX_MAP_DRIVERS = 200;
 const uuidPattern =
@@ -1073,20 +1072,18 @@ export default function LiveMapScreen() {
 
   useEffect(() => {
     if (!isRouteMode || !eventFix) return;
-    const measuredAt = Math.min(eventFix.metadata.timestampMs ?? eventFix.receivedAt, eventFix.receivedAt);
-    const timeLeft = EVENT_NAV_FIX_MAX_AGE_MS - (Date.now() - measuredAt);
+    const timeLeft = eventNavigationFixDeadline(eventFix.metadata, eventFix.receivedAt) - Date.now();
     if (timeLeft <= 0) {
       setExpiredEventFix(eventFix.point);
       return;
     }
     const timer = setTimeout(() => setExpiredEventFix(eventFix.point), timeLeft);
     return () => clearTimeout(timer);
-  }, [eventFix, isRouteMode]);
+  }, [eventFix, isRouteMode, isAppForeground]);
   const eventFixAvailable = eventFix !== null
     && eventFix.point === driverLocation
     && expiredEventFix !== eventFix.point
-    && (eventFix.metadata.accuracyMeters === null || eventFix.metadata.accuracyMeters <= EVENT_NAV_FIX_MAX_ACCURACY_METERS)
-    && eventFix.receivedAt - (eventFix.metadata.timestampMs ?? eventFix.receivedAt) < EVENT_NAV_FIX_MAX_AGE_MS;
+    && isEventNavigationFixUsable(eventFix.metadata, eventFix.receivedAt, eventFix.receivedAt);
 
   const preparedEventRoute = useMemo(
     () => prepareEventRoute(route),
@@ -1142,7 +1139,7 @@ export default function LiveMapScreen() {
       etaSeconds: eventFixAvailable && !eventRouteOffCourse && !isEventRerouting ? routeRemainingDurationSeconds : null,
       remainingDistanceMeters: eventFixAvailable && !eventRouteOffCourse && !isEventRerouting ? routeRemainingDistanceMeters : null,
       participantCount: 1,
-      progress: eventRouteProjection?.progressFraction ?? null,
+      progress: eventFixAvailable && !eventRouteOffCourse && !isEventRerouting ? eventRouteProjection?.progressFraction ?? null : null,
     });
   }, [
     eventRouteProjection?.progressFraction,
@@ -2461,7 +2458,8 @@ export default function LiveMapScreen() {
     setIsEventRerouting(false);
   }, [focusEventId, isRouteMode]);
 
-  const requestRoute = useCallback(async (retry = false, automatic = false) => {
+  const requestRoute = useCallback(async (retry = false, automaticOrigin: LatLng | null = null) => {
+    const automatic = automaticOrigin !== null;
     if (automatic && routeAbortControllerRef.current) return;
     if (!isRouteMode || !focusEventId || !selectedEvent) return;
     if (selectedEvent.id !== focusEventId) return;
@@ -2471,7 +2469,7 @@ export default function LiveMapScreen() {
       setRouteMessage("This event does not have a valid route location.");
       return;
     }
-    const origin = driverLocationRef.current;
+    const origin = automaticOrigin ?? driverLocationRef.current;
     if (!origin || !hasValidLatLng(origin.latitude, origin.longitude)) {
       setRoute(null);
       setRouteStatus("error");
@@ -2649,14 +2647,14 @@ export default function LiveMapScreen() {
     if (eventRerouteSampleRef.current === driverLocation
       || (timestamp !== null && eventRerouteTimestampRef.current !== null && timestamp <= eventRerouteTimestampRef.current)) return;
     eventRerouteSampleRef.current = driverLocation;
-    eventRerouteTimestampRef.current = timestamp;
+    if (timestamp !== null) eventRerouteTimestampRef.current = timestamp;
     const result = updateQuickRerouteState(
       eventRerouteStateRef.current,
       eventRouteProjection.distanceFromRouteMeters,
       Date.now(),
     );
     eventRerouteStateRef.current = result.state;
-    if (result.shouldReroute) void requestRoute(true, true);
+    if (result.shouldReroute) void requestRoute(true, driverLocation);
   }, [driverLocation, driveTogetherNavigation, eventFix, eventFixAvailable, eventRouteProjection, isAppForeground,
     isRouteFocusMode, isRouteMode, requestRoute, routeStatus]);
 
