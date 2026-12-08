@@ -1,4 +1,4 @@
-import { useLanguage, getLanguage } from '@/src/i18n/language';
+import { useLanguage, getLanguage, translate, localeFor } from '@/src/i18n/language';
 import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
@@ -369,18 +369,21 @@ function logMapDataFailure(resource: "events" | "drivers", error: unknown) {
 
 function formatDistance(meters: number) {
   if (!Number.isFinite(meters)) return "—";
-  if (meters < 1000) return `${Math.max(0, Math.round(meters))} m`;
-  return `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0)} km`;
+  const language = getLanguage();
+  if (meters < 1000) return translate("{value} m", language, { value: String(Math.max(0, Math.round(meters))) });
+  const digits = meters < 10000 ? 1 : 0;
+  const value = new Intl.NumberFormat(localeFor(language), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(meters / 1000);
+  return translate("{value} km", language, { value });
 }
 
 function formatDuration(seconds: number) {
   if (!Number.isFinite(seconds)) return "—";
-  if (seconds <= 0) return "0 min";
-  const totalMinutes = Math.max(1, Math.round(seconds / 60));
-  if (totalMinutes < 60) return `${totalMinutes} min`;
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return `${hours} hr ${String(minutes).padStart(2, "0")} min`;
+  const language = getLanguage();
+  const totalMinutes = seconds <= 0 ? 0 : Math.max(1, Math.round(seconds / 60));
+  if (totalMinutes < 60) return translate("{value} min", language, { value: String(totalMinutes) });
+  return translate("{hours} hr {minutes} min", language, {
+    hours: String(Math.floor(totalMinutes / 60)), minutes: String(totalMinutes % 60).padStart(2, "0"),
+  });
 }
 
 function formatArrivalTime(seconds: number, locale: string) {
@@ -2823,8 +2826,8 @@ export default function LiveMapScreen() {
   ]);
 
   useEffect(() => {
-    if (navigationLocation && !routeArrived) void requestRoute();
-  }, [navigationLocation, requestRoute, routeArrived]);
+    if (navigationLocation && !routeArrived && isMapFocused && isAppForeground) void requestRoute();
+  }, [navigationLocation, requestRoute, routeArrived, isMapFocused, isAppForeground]);
 
   useEffect(() => {
     if (!isRouteMode || routeArrived || !isMapFocused || !isAppForeground || !navigationLocation
@@ -3721,7 +3724,7 @@ export default function LiveMapScreen() {
             event={selectedEvent}
             voice={voice}
             gpsUnavailable={!navigationLocation}
-            routeUnavailable={!route}
+            routeUnavailable={!route || (routeRetryBlockedRef.current && (eventRouteProjection?.distanceFromRouteMeters ?? 0) > QUICK_DRIVE_REROUTE_METERS)}
             routeUpdating={routeStatus === "rerouting"}
             routeOffCourse={(eventRouteProjection?.distanceFromRouteMeters ?? 0) > QUICK_DRIVE_REROUTE_METERS}
             following={isRouteFollowing}
