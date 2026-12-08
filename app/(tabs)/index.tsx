@@ -58,6 +58,11 @@ import {
   type PreparedDriveRoute,
 } from "@/src/features/group-drive/runtime/routeProgress";
 import {
+  emptyQuickRerouteState,
+  QUICK_DRIVE_REROUTE_METERS,
+  updateQuickRerouteState,
+} from "@/src/features/group-drive/runtime/quickNavigation";
+import {
   endNoxaNavigationLiveActivity,
   endOrphanedNoxaRouteLiveActivities,
   syncNoxaNavigationLiveActivity,
@@ -677,6 +682,8 @@ function RouteFocusOverlay({
   nextManeuver,
   following,
   arrived,
+  offRoute,
+  rerouting,
   topInset,
   bottomInset,
   onRecenter,
@@ -690,16 +697,21 @@ function RouteFocusOverlay({
     | null;
   following: boolean;
   arrived: boolean;
+  offRoute: boolean;
+  rerouting: boolean;
   topInset: number;
   bottomInset: number;
   onRecenter: () => void;
   onExit: () => void;
 }) {
-  const instruction = arrived
-    ? "You have arrived"
+  const guidanceUnavailable = offRoute || rerouting;
+  const instruction = guidanceUnavailable
+    ? rerouting ? "Recalculating route…" : "Off route · retrying automatically"
+    : arrived ? "You have arrived"
     : nextManeuver?.maneuver.instruction || `Continue to ${event.title}`;
-  const instructionDistance = arrived
-    ? "ARRIVED"
+  const instructionDistance = guidanceUnavailable
+    ? null
+    : arrived ? "ARRIVED"
     : nextManeuver
       ? formatDistance(nextManeuver.distanceMeters)
       : null;
@@ -711,8 +723,9 @@ function RouteFocusOverlay({
           <View style={styles.routeFocusTurnIcon}>
             <Ionicons
               name={
-                arrived
-                  ? "checkmark"
+                guidanceUnavailable
+                  ? "navigate"
+                  : arrived ? "checkmark"
                   : routeManeuverIcon(nextManeuver?.maneuver.modifier)
               }
               size={24}
@@ -746,14 +759,14 @@ function RouteFocusOverlay({
           </Text>
           <View style={styles.routeFocusMetricRow}>
             <Text style={styles.routeFocusMetricStrong}>
-              {formatDistance(remainingDistanceMeters ?? 0)}
+              {guidanceUnavailable || remainingDistanceMeters === null ? "—" : formatDistance(remainingDistanceMeters)}
             </Text>
             <View style={styles.routeFocusDot} />
             <Text style={styles.routeFocusMetricStrong}>
-              {formatDuration(remainingDurationSeconds ?? 0)}
+              {guidanceUnavailable || remainingDurationSeconds === null ? "—" : formatDuration(remainingDurationSeconds)}
             </Text>
             <Text style={styles.routeFocusArrival}>
-              {remainingDurationSeconds === null
+              {guidanceUnavailable || remainingDurationSeconds === null
                 ? ""
                 : `ETA ${formatArrivalTime(remainingDurationSeconds)}`}
             </Text>
@@ -939,6 +952,9 @@ export default function LiveMapScreen() {
   const [isRouteFollowing, setIsRouteFollowing] = useState(false);
   const [isCameraAwayFromUser, setIsCameraAwayFromUser] = useState(false);
   const routeRequestKeyRef = useRef<string | null>(null);
+  const eventRerouteStateRef = useRef(emptyQuickRerouteState());
+  const eventRerouteSampleRef = useRef<LatLng | null>(null);
+  const [isEventRerouting, setIsEventRerouting] = useState(false);
   const routeRequestIdRef = useRef(0);
   const routeAbortControllerRef = useRef<AbortController | null>(null);
   const eventRouteLiveActivityIdRef = useRef<string | null>(null);
@@ -1115,8 +1131,10 @@ export default function LiveMapScreen() {
       ),
     [eventRouteProjection?.progressFraction, preparedEventRoute, route],
   );
+  const eventRouteOffCourse = eventRouteProjection !== null
+    && eventRouteProjection.distanceFromRouteMeters > QUICK_DRIVE_REROUTE_METERS;
   const routeArrived =
-    routeRemainingDistanceMeters !== null
+    !eventRouteOffCourse && !isEventRerouting && routeRemainingDistanceMeters !== null
     && routeRemainingDistanceMeters <= ROUTE_ARRIVAL_METERS;
 
   const initialRegion = useMemo(() => pointRegion(THESSALONIKI), []);
@@ -1174,6 +1192,9 @@ export default function LiveMapScreen() {
       if (!isMountedRef.current) return;
       setDriverLocation(null);
       setIsRouteFollowing(false);
+      setIsEventRerouting(false);
+      eventRerouteStateRef.current = emptyQuickRerouteState();
+      eventRerouteSampleRef.current = null;
       setRoute(null);
       if (isRouteMode) {
         setRouteStatus("error");
@@ -2394,10 +2415,13 @@ export default function LiveMapScreen() {
     setRoute(null);
     setRouteMessage(null);
     setRouteStatus(isRouteMode && focusEventId ? "loading" : "idle");
-    routeRequestKeyRef.current = null;
+    eventRerouteStateRef.current = emptyQuickRerouteState();
+    eventRerouteSampleRef.current = null;
+    setIsEventRerouting(false);
   }, [focusEventId, isRouteMode]);
 
-  const requestRoute = useCallback(async (retry = false) => {
+  const requestRoute = useCallback(async (retry = false, automatic = false) => {
+    if (automatic && routeAbortControllerRef.current) return;
     if (!isRouteMode || !focusEventId || !selectedEvent) return;
     if (selectedEvent.id !== focusEventId) return;
     if (!hasValidCoordinates(selectedEvent)) {
@@ -2428,9 +2452,14 @@ export default function LiveMapScreen() {
     routeAbortControllerRef.current?.abort();
     const controller = new AbortController();
     routeAbortControllerRef.current = controller;
-    setIsRouteFollowing(false);
-    setRoute(null);
-    setRouteStatus("loading");
+    if (automatic) {
+      setIsEventRerouting(true);
+    } else {
+      setIsRouteFollowing(false);
+      setRoute(null);
+      setRouteStatus("loading");
+      setIsEventRerouting(false);
+    }
     setRouteMessage(null);
 
     let nextRoute: RouteResult | null = null;
@@ -2531,10 +2560,16 @@ export default function LiveMapScreen() {
       ) {
         return;
       }
+      setIsEventRerouting(false);
+      if (automatic && !nextRoute) {
+        // Keep the prior geometry and camera; the next distinct fixes may retry.
+        setRouteMessage(nextMessage);
+        return;
+      }
       setRoute(nextRoute);
       setRouteStatus(nextRoute ? "ready" : "error");
       setRouteMessage(nextRoute ? null : nextMessage);
-      if (nextRoute) {
+      if (nextRoute && !automatic) {
         const readyRoute = nextRoute;
         requestAnimationFrame(() =>
           fitRouteToMap(
@@ -2561,6 +2596,23 @@ export default function LiveMapScreen() {
   }, [driverLocation, requestRoute]);
 
   useEffect(() => {
+    if (!isRouteMode || !isRouteFocusMode || !isAppForeground || !driverLocation
+      || !eventRouteProjection || routeStatus !== "ready" || driveTogetherNavigation
+      || routeAbortControllerRef.current) return;
+    // React re-renders of a single fix must not count as additional confirmations.
+    if (eventRerouteSampleRef.current === driverLocation) return;
+    eventRerouteSampleRef.current = driverLocation;
+    const result = updateQuickRerouteState(
+      eventRerouteStateRef.current,
+      eventRouteProjection.distanceFromRouteMeters,
+      Date.now(),
+    );
+    eventRerouteStateRef.current = result.state;
+    if (result.shouldReroute) void requestRoute(true, true);
+  }, [driverLocation, driveTogetherNavigation, eventRouteProjection, isAppForeground,
+    isRouteFocusMode, isRouteMode, requestRoute, routeStatus]);
+
+  useEffect(() => {
     return () => {
       routeRequestIdRef.current += 1;
       routeAbortControllerRef.current?.abort();
@@ -2583,6 +2635,9 @@ export default function LiveMapScreen() {
     setRoute(null);
     setRouteStatus("idle");
     setRouteMessage(null);
+    eventRerouteStateRef.current = emptyQuickRerouteState();
+    eventRerouteSampleRef.current = null;
+    setIsEventRerouting(false);
     router.setParams({ mapMode: undefined, focusEventId: undefined });
   }, []);
 
@@ -3395,6 +3450,8 @@ export default function LiveMapScreen() {
         {isRouteFocusMode && selectedEvent && route ? (
           <RouteFocusOverlay
             arrived={routeArrived}
+            offRoute={eventRouteOffCourse}
+            rerouting={isEventRerouting}
             bottomInset={insets.bottom}
             event={selectedEvent}
             following={isRouteFollowing}
