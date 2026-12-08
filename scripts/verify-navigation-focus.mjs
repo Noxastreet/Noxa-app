@@ -17,9 +17,10 @@ const crews = fs.readFileSync('src/features/crews-events/CanonicalCrewsScreen.ts
 const profile = fs.readFileSync('app/(tabs)/profile.tsx', 'utf8');
 
 assert(
-  /onUserLocationChange\?: \(point: LatLng\) => void/.test(mapTypes)
+  /onUserLocationChange\?: \(point: LatLng, metadata\?: MapboxLocationMetadata\) => void/.test(mapTypes)
     && /onUserLocationUpdate=\{\(location\) =>/.test(mapRuntime)
-    && /onUserLocationChange\(\{ latitude, longitude \}\)/.test(mapRuntime),
+    && /onUserLocationChange\(\{ latitude, longitude \}, \{/.test(mapRuntime)
+    && /normalizeMapboxLocationMetadata\(location\.coords\.accuracy, location\.timestamp\)/.test(mapRuntime),
   'Route progress must use the existing Mapbox user-location stream.',
 );
 
