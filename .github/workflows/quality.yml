@@ -96,6 +96,9 @@ jobs:
       - name: Navigation focus and live route progress contract
         run: npm run verify:navigation-focus
 
+      - name: Event navigation road-test regression
+        run: node ./scripts/test-event-navigation-roadtest.mjs
+
       - name: Route motion continuity contract
         run: npm run verify:route-motion-continuity
 
