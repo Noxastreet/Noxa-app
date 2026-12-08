@@ -73,6 +73,7 @@ import type {
   MapRegion,
   MapboxDriver,
   MapboxEvent,
+  MapboxLocationMetadata,
 } from "@/src/features/mapbox/types";
 import {
   getLiveDriveSession,
@@ -190,6 +191,8 @@ const DRIVER_LIST_REFRESH_MS = 15 * 1000;
 const ROUTE_REQUEST_TIMEOUT_MS = 14_000;
 const MAPBOX_LOCATION_STATE_MIN_MS = 750;
 const ROUTE_ARRIVAL_METERS = 45;
+const EVENT_NAV_FIX_MAX_AGE_MS = 15_000;
+const EVENT_NAV_FIX_MAX_ACCURACY_METERS = 50;
 const NEARBY_RADIUS_METERS = 25_000;
 const MAX_MAP_DRIVERS = 200;
 const uuidPattern =
@@ -684,6 +687,7 @@ function RouteFocusOverlay({
   arrived,
   offRoute,
   rerouting,
+  gpsUnavailable,
   topInset,
   bottomInset,
   onRecenter,
@@ -699,14 +703,15 @@ function RouteFocusOverlay({
   arrived: boolean;
   offRoute: boolean;
   rerouting: boolean;
+  gpsUnavailable: boolean;
   topInset: number;
   bottomInset: number;
   onRecenter: () => void;
   onExit: () => void;
 }) {
-  const guidanceUnavailable = offRoute || rerouting;
+  const guidanceUnavailable = gpsUnavailable || offRoute || rerouting;
   const instruction = guidanceUnavailable
-    ? rerouting ? "Recalculating route…" : "Off route · retrying automatically"
+    ? gpsUnavailable ? "Waiting for GPS signal…" : rerouting ? "Recalculating route…" : "Off route · retrying automatically"
     : arrived ? "You have arrived"
     : nextManeuver?.maneuver.instruction || `Continue to ${event.title}`;
   const instructionDistance = guidanceUnavailable
@@ -904,6 +909,12 @@ export default function LiveMapScreen() {
   const navigation = useNavigation();
   const mapRef = useRef<LiveMapHandle | null>(null);
   const [driverLocation, setDriverLocation] = useState<LatLng | null>(null);
+  const [eventFix, setEventFix] = useState<{
+    point: LatLng;
+    metadata: MapboxLocationMetadata;
+    receivedAt: number;
+  } | null>(null);
+  const [expiredEventFix, setExpiredEventFix] = useState<LatLng | null>(null);
   const [driveTogetherOpen, setDriveTogetherOpen] = useState(false);
   const [driveTogetherPanelVisible, setDriveTogetherPanelVisible] = useState(false);
   const [driveTogetherDrivers, setDriveTogetherDrivers] = useState<MapboxDriver[]>([]);
@@ -954,6 +965,7 @@ export default function LiveMapScreen() {
   const routeRequestKeyRef = useRef<string | null>(null);
   const eventRerouteStateRef = useRef(emptyQuickRerouteState());
   const eventRerouteSampleRef = useRef<LatLng | null>(null);
+  const eventRerouteTimestampRef = useRef<number | null>(null);
   const [isEventRerouting, setIsEventRerouting] = useState(false);
   const routeRequestIdRef = useRef(0);
   const routeAbortControllerRef = useRef<AbortController | null>(null);
@@ -1059,21 +1071,40 @@ export default function LiveMapScreen() {
       .join("|");
   }, [activeDrivers, driverLocation]);
 
+  useEffect(() => {
+    if (!isRouteMode || !eventFix) return;
+    const measuredAt = Math.min(eventFix.metadata.timestampMs ?? eventFix.receivedAt, eventFix.receivedAt);
+    const timeLeft = EVENT_NAV_FIX_MAX_AGE_MS - (Date.now() - measuredAt);
+    if (timeLeft <= 0) {
+      setExpiredEventFix(eventFix.point);
+      return;
+    }
+    const timer = setTimeout(() => setExpiredEventFix(eventFix.point), timeLeft);
+    return () => clearTimeout(timer);
+  }, [eventFix, isRouteMode]);
+  const eventFixAvailable = eventFix !== null
+    && eventFix.point === driverLocation
+    && expiredEventFix !== eventFix.point
+    && (eventFix.metadata.accuracyMeters === null || eventFix.metadata.accuracyMeters <= EVENT_NAV_FIX_MAX_ACCURACY_METERS)
+    && eventFix.receivedAt - (eventFix.metadata.timestampMs ?? eventFix.receivedAt) < EVENT_NAV_FIX_MAX_AGE_MS;
+
   const preparedEventRoute = useMemo(
     () => prepareEventRoute(route),
     [route],
   );
   const eventRouteProjection = useMemo(
     () =>
-      preparedEventRoute && driverLocation
+      preparedEventRoute && driverLocation && eventFixAvailable
         ? projectDriveLocation(
             preparedEventRoute,
             driverLocation.latitude,
             driverLocation.longitude,
           )
         : null,
-    [driverLocation, preparedEventRoute],
+    [driverLocation, eventFixAvailable, preparedEventRoute],
   );
+  const eventRouteOffCourse = eventRouteProjection !== null
+    && eventRouteProjection.distanceFromRouteMeters > QUICK_DRIVE_REROUTE_METERS;
   const routeRemainingDistanceMeters =
     eventRouteProjection?.remainingMeters ?? route?.distanceMeters ?? null;
   const routeRemainingDurationSeconds =
@@ -1108,13 +1139,16 @@ export default function LiveMapScreen() {
       kind: "event-route",
       id: selectedEvent.id,
       destinationTitle: selectedEvent.title,
-      etaSeconds: routeRemainingDurationSeconds,
-      remainingDistanceMeters: routeRemainingDistanceMeters,
+      etaSeconds: eventFixAvailable && !eventRouteOffCourse && !isEventRerouting ? routeRemainingDurationSeconds : null,
+      remainingDistanceMeters: eventFixAvailable && !eventRouteOffCourse && !isEventRerouting ? routeRemainingDistanceMeters : null,
       participantCount: 1,
       progress: eventRouteProjection?.progressFraction ?? null,
     });
   }, [
     eventRouteProjection?.progressFraction,
+    eventFixAvailable,
+    eventRouteOffCourse,
+    isEventRerouting,
     isRouteMode,
     route,
     routeRemainingDistanceMeters,
@@ -1131,10 +1165,8 @@ export default function LiveMapScreen() {
       ),
     [eventRouteProjection?.progressFraction, preparedEventRoute, route],
   );
-  const eventRouteOffCourse = eventRouteProjection !== null
-    && eventRouteProjection.distanceFromRouteMeters > QUICK_DRIVE_REROUTE_METERS;
   const routeArrived =
-    !eventRouteOffCourse && !isEventRerouting && routeRemainingDistanceMeters !== null
+    eventFixAvailable && !eventRouteOffCourse && !isEventRerouting && routeRemainingDistanceMeters !== null
     && routeRemainingDistanceMeters <= ROUTE_ARRIVAL_METERS;
 
   const initialRegion = useMemo(() => pointRegion(THESSALONIKI), []);
@@ -1162,7 +1194,7 @@ export default function LiveMapScreen() {
     [insets.bottom, insets.top],
   );
 
-  const handleMapboxUserLocation = useCallback((point: LatLng) => {
+  const handleMapboxUserLocation = useCallback((point: LatLng, metadata?: MapboxLocationMetadata) => {
     const now = Date.now();
     const previous = driverLocationRef.current;
     driverLocationRef.current = point;
@@ -1179,7 +1211,10 @@ export default function LiveMapScreen() {
     }
 
     lastMapboxLocationCommitRef.current = now;
-    if (isMountedRef.current) setDriverLocation(point);
+    if (isMountedRef.current) {
+      setEventFix({ point, metadata: metadata ?? { accuracyMeters: null, timestampMs: null }, receivedAt: now });
+      setDriverLocation(point);
+    }
   }, []);
 
     const invalidateDriverLocation = useCallback(
@@ -1191,10 +1226,12 @@ export default function LiveMapScreen() {
       routeRequestKeyRef.current = null;
       if (!isMountedRef.current) return;
       setDriverLocation(null);
+      setEventFix(null);
       setIsRouteFollowing(false);
       setIsEventRerouting(false);
       eventRerouteStateRef.current = emptyQuickRerouteState();
       eventRerouteSampleRef.current = null;
+      eventRerouteTimestampRef.current = null;
       setRoute(null);
       if (isRouteMode) {
         setRouteStatus("error");
@@ -1262,7 +1299,10 @@ export default function LiveMapScreen() {
           longitude: position.coords.longitude,
         };
         driverLocationRef.current = point;
-        if (isMountedRef.current) setDriverLocation(point);
+        if (isMountedRef.current) {
+          setEventFix({ point, metadata: { accuracyMeters: position.coords.accuracy, timestampMs: position.timestamp }, receivedAt: Date.now() });
+          setDriverLocation(point);
+        }
         return point;
       } catch {
         invalidateDriverLocation(
@@ -2417,6 +2457,7 @@ export default function LiveMapScreen() {
     setRouteStatus(isRouteMode && focusEventId ? "loading" : "idle");
     eventRerouteStateRef.current = emptyQuickRerouteState();
     eventRerouteSampleRef.current = null;
+    eventRerouteTimestampRef.current = null;
     setIsEventRerouting(false);
   }, [focusEventId, isRouteMode]);
 
@@ -2597,11 +2638,18 @@ export default function LiveMapScreen() {
 
   useEffect(() => {
     if (!isRouteMode || !isRouteFocusMode || !isAppForeground || !driverLocation
-      || !eventRouteProjection || routeStatus !== "ready" || driveTogetherNavigation
-      || routeAbortControllerRef.current) return;
-    // React re-renders of a single fix must not count as additional confirmations.
-    if (eventRerouteSampleRef.current === driverLocation) return;
+      || routeStatus !== "ready" || driveTogetherNavigation) return;
+    if (!eventFixAvailable || !eventRouteProjection) {
+      eventRerouteStateRef.current = { ...eventRerouteStateRef.current, offRouteConfirmations: 0 };
+      return;
+    }
+    if (routeAbortControllerRef.current) return;
+    // React re-renders and repeated native timestamps are not new measurements.
+    const timestamp = eventFix?.metadata.timestampMs ?? null;
+    if (eventRerouteSampleRef.current === driverLocation
+      || (timestamp !== null && eventRerouteTimestampRef.current !== null && timestamp <= eventRerouteTimestampRef.current)) return;
     eventRerouteSampleRef.current = driverLocation;
+    eventRerouteTimestampRef.current = timestamp;
     const result = updateQuickRerouteState(
       eventRerouteStateRef.current,
       eventRouteProjection.distanceFromRouteMeters,
@@ -2609,7 +2657,7 @@ export default function LiveMapScreen() {
     );
     eventRerouteStateRef.current = result.state;
     if (result.shouldReroute) void requestRoute(true, true);
-  }, [driverLocation, driveTogetherNavigation, eventRouteProjection, isAppForeground,
+  }, [driverLocation, driveTogetherNavigation, eventFix, eventFixAvailable, eventRouteProjection, isAppForeground,
     isRouteFocusMode, isRouteMode, requestRoute, routeStatus]);
 
   useEffect(() => {
@@ -2637,6 +2685,7 @@ export default function LiveMapScreen() {
     setRouteMessage(null);
     eventRerouteStateRef.current = emptyQuickRerouteState();
     eventRerouteSampleRef.current = null;
+    eventRerouteTimestampRef.current = null;
     setIsEventRerouting(false);
     router.setParams({ mapMode: undefined, focusEventId: undefined });
   }, []);
@@ -3452,6 +3501,7 @@ export default function LiveMapScreen() {
             arrived={routeArrived}
             offRoute={eventRouteOffCourse}
             rerouting={isEventRerouting}
+            gpsUnavailable={!eventFixAvailable}
             bottomInset={insets.bottom}
             event={selectedEvent}
             following={isRouteFollowing}
