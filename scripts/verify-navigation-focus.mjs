@@ -125,7 +125,7 @@ assert(
   (home.match(/<DrivingVoiceButton voice=\{voice\}/g) ?? []).length === 2
     && (home.match(/const voice = useNavigationVoice\(/g) ?? []).length === 1
     && /icon=\{voice\.enabled \? "volume-high" : "volume-mute"\}/.test(home)
-    && /accessibilityLabel=\{voice\.enabled \? "Mute navigation voice" : "Unmute navigation voice"\}/.test(home),
+    && /accessibilityLabel=\{voice\.enabled \? t\("Mute navigation voice"\) : t\("Unmute navigation voice"\)\}/.test(home),
   'Both driving overlays must share one accessible native voice toggle.',
 );
 assert(
