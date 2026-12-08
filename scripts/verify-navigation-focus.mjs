@@ -30,7 +30,7 @@ assert(
 
 assert(
   /prepareDriveRoute/.test(home)
-    && /projectDriveLocation/.test(home)
+    && /projectContinuousNavigationLocation/.test(home)
     && /routeRemainingDistanceMeters/.test(home)
     && /routeRemainingDurationSeconds/.test(home)
     && /onUserLocationChange=\{handleMapboxUserLocation\}/.test(home),
@@ -87,13 +87,13 @@ assert(
   'Solo and shared guidance must reuse one Home Map and one shared guidance/metrics UI.',
 );
 assert(
-  /title=\{following \? t\("Following"\) : "Start navigation"\}/.test(home)
+  /title=\{following \? t\("Following"\) : t\("Start navigation"\)\}/.test(home)
     && /\[hideRootTabs, navigation\]/.test(home)
     && /if \(enteringDrive\)[\s\S]{0,450}else \{[\s\S]{0,240}return;/.test(home),
   'An explicit route start activates guidance; live progress must not reset tab or route state.',
 );
 assert(
-  /gpsUnavailable \? "Waiting for GPS"/.test(home)
+  /gpsUnavailable \? t\("Waiting for GPS"\)/.test(home)
     && /meters === null \? "—" : formatDistance\(meters\)/.test(home)
     && /seconds === null \? "—" : formatDuration\(seconds\)/.test(home),
   'Driving UI must remain truthful when GPS, distance, or ETA is unavailable.',
