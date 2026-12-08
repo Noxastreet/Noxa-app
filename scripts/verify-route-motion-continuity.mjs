@@ -54,7 +54,7 @@ assert(
 assert(
   /if \(!rerouting\) \{\s*setIsRouteFollowing\(false\);\s*setRoute\(null\);/.test(home)
     && /if \(rerouting && !nextRoute\) \{[\s\S]{0,300}setRouteStatus\("ready"\);[\s\S]{0,120}return;/.test(home)
-    && /updateQuickRerouteState\(soloRerouteRef\.current,[\s\S]{0,220}navigationLocation\)/.test(home)
+    && /updateEventRerouteState\(soloRerouteRef\.current,[\s\S]{0,220}navigationLocation\)/.test(home)
     && /if \(result\.shouldReroute\) void requestRoute\(true, true\)/.test(home),
   'Rerouting must preserve camera ownership, retain old geometry on failure and use confirmed GPS samples.',
 );
