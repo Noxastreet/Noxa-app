@@ -375,6 +375,7 @@ function formatDistance(meters: number) {
 
 function formatDuration(seconds: number) {
   if (!Number.isFinite(seconds)) return "—";
+  if (seconds <= 0) return "0 min";
   const totalMinutes = Math.max(1, Math.round(seconds / 60));
   if (totalMinutes < 60) return `${totalMinutes} min`;
   const hours = Math.floor(totalMinutes / 60);
@@ -605,7 +606,7 @@ function RouteCard({
           onPress={onFollowToggle}
           size="md"
           style={styles.routeFollowButton}
-          title={following ? t("Following") : "Start navigation"}
+          title={following ? t("Following") : t("Start navigation")}
           variant="primary"
         />
       ) : null}
@@ -712,10 +713,11 @@ function DrivingTripMetrics({
 
 type NavigationVoiceControl = ReturnType<typeof useNavigationVoice>;
 function DrivingVoiceButton({ voice }: { voice: NavigationVoiceControl }) {
+  const { t } = useLanguage();
   return (
     <NoxaIconButton
-      accessibilityLabel={voice.enabled ? "Mute navigation voice" : "Unmute navigation voice"}
-      accessibilityHint={voice.enabled ? "Voice guidance is on" : "Voice guidance is off"}
+      accessibilityLabel={voice.enabled ? t("Mute navigation voice") : t("Unmute navigation voice")}
+      accessibilityHint={voice.enabled ? t("Voice guidance is on") : t("Voice guidance is off")}
       disabled={!voice.ready}
       icon={voice.enabled ? "volume-high" : "volume-mute"}
       iconSize={22}
@@ -841,13 +843,13 @@ function DriveTogetherNavigationChrome({
   const arrived = !gpsUnavailable && navigation.status === "arrived";
   const waiting = gpsUnavailable || navigation.status === "locating" || navigation.status === "routing"
     || navigation.status === "rerouting" || navigation.status === "error";
-  const instruction = arrived ? "You have arrived"
-    : gpsUnavailable || navigation.status === "locating" ? "Waiting for GPS"
-    : navigation.status === "routing" ? "Finding your route…"
-    : navigation.status === "rerouting" ? "Recalculating route…"
-    : navigation.status === "error" ? "Route unavailable"
-    : navigation.nextInstruction || `Continue to ${navigation.destinationTitle}`;
-  const instructionDistance = arrived ? "ARRIVED"
+  const instruction = arrived ? t("You have arrived")
+    : gpsUnavailable || navigation.status === "locating" ? t("Waiting for GPS")
+    : navigation.status === "routing" ? t("Finding your route…")
+    : navigation.status === "rerouting" ? t("Recalculating route…")
+    : navigation.status === "error" ? t("Route unavailable")
+    : navigation.nextInstruction || t("Continue to {name}", { name: navigation.destinationTitle });
+  const instructionDistance = arrived ? t("ARRIVED")
     : waiting || navigation.distanceToNextManeuverMeters === null
       ? null : formatDistance(navigation.distanceToNextManeuverMeters);
 
@@ -1196,13 +1198,14 @@ export default function LiveMapScreen() {
       kind: "event-route",
       id: selectedEvent.id,
       destinationTitle: selectedEvent.title,
-      etaSeconds: routeRemainingDurationSeconds,
-      remainingDistanceMeters: routeRemainingDistanceMeters,
+      etaSeconds: eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS ? routeRemainingDurationSeconds : null,
+      remainingDistanceMeters: eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS ? routeRemainingDistanceMeters : null,
       participantCount: 1,
-      progress: eventRouteProjection?.progressFraction ?? null,
+      progress: eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS ? eventRouteProjection.progressFraction : null,
     });
   }, [
     eventRouteProjection?.progressFraction,
+    eventRouteProjection?.distanceFromRouteMeters,
     isRouteMode,
     route,
     routeRemainingDistanceMeters,
@@ -1297,8 +1300,13 @@ export default function LiveMapScreen() {
   }, []);
 
     const invalidateDriverLocation = useCallback(
-    (message: string) => {
+    (message: string, preserveEventRoute = false) => {
       driverLocationRef.current = null;
+      if (preserveEventRoute && isRouteMode) {
+        // Permission/services were independently rechecked; a transient GPS miss is not revocation.
+        if (isMountedRef.current) setDriverLocation(null);
+        return;
+      }
       routeRequestIdRef.current += 1;
       routeAbortControllerRef.current?.abort();
       routeAbortControllerRef.current = null;
@@ -1420,18 +1428,17 @@ export default function LiveMapScreen() {
       } catch {
         // A one-shot request can fail even while the Mapbox stream is healthy.
         // Retain a fresh sample only after revalidating OS permission/services.
-        if (freshMapLocation()) {
-          const canRetain = await Promise.all([
-            Location.getForegroundPermissionsAsync(),
-            Location.hasServicesEnabledAsync(),
-          ]).then(([permission, enabled]) =>
-            enabled && permission.status === Location.PermissionStatus.GRANTED,
-          ).catch(() => false);
-          const fresh = canRetain ? freshMapLocation() : null;
-          if (fresh) return fresh;
-        }
+        const canRetain = await Promise.all([
+          Location.getForegroundPermissionsAsync(),
+          Location.hasServicesEnabledAsync(),
+        ]).then(([permission, enabled]) =>
+          enabled && permission.status === Location.PermissionStatus.GRANTED,
+        ).catch(() => false);
+        const fresh = canRetain ? freshMapLocation() : null;
+        if (fresh) return fresh;
         invalidateDriverLocation(
           "Current location is unavailable. Check GPS, then retry.",
+          canRetain,
         );
         if (isMountedRef.current) {
           setLocationError(
@@ -1455,21 +1462,23 @@ export default function LiveMapScreen() {
   useEffect(() => {
     if (!navigationNeedsFix || !isAppForeground || !isMapFocused || permissionDenied) return;
     let cancelled = false;
-    let recovering = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
     const recover = async () => {
-      if (cancelled || recovering || locationRequestInFlightRef.current || locationPositionRequestRef.current) return;
-      recovering = true;
-      try {
-        await loadDriverLocation({ requestPermission: false });
-      } finally {
-        recovering = false;
+      if (cancelled) return;
+      if (!locationRequestInFlightRef.current && !locationPositionRequestRef.current) {
+        try {
+          await loadDriverLocation({ requestPermission: false });
+        } finally {
+          attempts += 1;
+        }
       }
+      if (!cancelled) timer = setTimeout(() => void recover(), Math.min(30_000, 10_000 * Math.max(1, attempts)));
     };
     void recover();
-    const timer = setInterval(() => void recover(), 10_000);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      if (timer !== null) clearTimeout(timer);
     };
   }, [navigationNeedsFix, isAppForeground, isMapFocused, permissionDenied, loadDriverLocation]);
 
