@@ -34,6 +34,9 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit
 
+      - name: Event navigation road-test regression
+        run: node ./scripts/test-event-navigation-roadtest.mjs
+
       - name: Navigation stability — bounded peer motion and speech
         run: node ./scripts/test-navigation-stability.mjs
 
