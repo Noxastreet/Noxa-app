@@ -9,6 +9,21 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Off route · checking position": {"ru":"Вне маршрута · уточняем позицию","el":"Εκτός διαδρομής · έλεγχος θέσης"},
+  "Mute navigation voice": {"ru":"Выключить голос навигации","el":"Σίγαση φωνητικής πλοήγησης"},
+  "Unmute navigation voice": {"ru":"Включить голос навигации","el":"Ενεργοποίηση φωνητικής πλοήγησης"},
+  "Voice guidance is on": {"ru":"Голосовые подсказки включены","el":"Οι φωνητικές οδηγίες είναι ενεργές"},
+  "Voice guidance is off": {"ru":"Голосовые подсказки выключены","el":"Οι φωνητικές οδηγίες είναι ανενεργές"},
+  "Start navigation": {"ru":"Начать навигацию","el":"Έναρξη πλοήγησης"},
+  "Finding your route…": {"ru":"Строим маршрут…","el":"Υπολογισμός διαδρομής…"},
+  "Route response was invalid. Please retry.": {"ru":"Не удалось получить корректный маршрут. Повторите попытку.","el":"Η διαδρομή δεν ήταν έγκυρη. Δοκιμάστε ξανά."},
+  "Route failed. Check your connection and retry.": {"ru":"Ошибка маршрута. Проверьте интернет и повторите попытку.","el":"Αποτυχία διαδρομής. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά."},
+  "Route could not be built right now.": {"ru":"Не удалось построить маршрут.","el":"Δεν ήταν δυνατός ο υπολογισμός της διαδρομής."},
+  "Route unavailable · retry when parked": {"ru":"Маршрут недоступен · повторите после остановки","el":"Η διαδρομή δεν είναι διαθέσιμη · δοκιμάστε όταν σταματήσετε"},
+  "{value} m": {"ru":"{value} м","el":"{value} μ."},
+  "{value} km": {"ru":"{value} км","el":"{value} χλμ."},
+  "{value} min": {"ru":"{value} мин","el":"{value} λεπ."},
+  "{hours} hr {minutes} min": {"ru":"{hours} ч {minutes} мин","el":"{hours} ώρ. {minutes} λεπ."},
   "Automatically share GPS during this drive": {"ru":"Автоматически делиться GPS в этой поездке","el":"Αυτόματη κοινοποίηση GPS στη διαδρομή"},
   "Only active participants can see your precise location, including in the background. Stop sharing at any time.": {"ru":"Точное местоположение видят только активные участники, в том числе в фоновом режиме. Передачу можно остановить в любой момент.","el":"Μόνο οι ενεργοί συμμετέχοντες βλέπουν την ακριβή θέση σας, ακόμη και στο παρασκήνιο. Διακόψτε την κοινοποίηση ανά πάσα στιγμή."},
   "Group participants can see your GPS location": {"ru":"Участники поездки видят вас по GPS","el":"Οι συμμετέχοντες βλέπουν τη θέση σας μέσω GPS"},
