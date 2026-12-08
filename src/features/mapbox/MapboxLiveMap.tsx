@@ -173,6 +173,8 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
       mapFilter,
       isRouteMode,
       followUserLocation,
+      eventNavigationActive = false,
+      eventRouteDisplayMatch = null,
       onFollowUserLocationChange,
       onUserPan,
       onUserLocationChange,
@@ -185,6 +187,13 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
     const [isLoaded, setIsLoaded] = useState(false);
     const [hasError, setHasError] = useState(false);
     const [useCourseBearing, setUseCourseBearing] = useState(false);
+    const gestureActiveRef = useRef(false);
+    const matchedPuck = eventNavigationActive ? eventRouteDisplayMatch : null;
+    const matchedPuckShape = useMemo<GeoJSON.Feature<GeoJSON.Point> | null>(() => matchedPuck ? ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: toPosition(matchedPuck) },
+      properties: { bearing: matchedPuck.bearing },
+    }) : null, [matchedPuck]);
 
     const driverFeatures = useMemo(
       () => createDriverFeatureCollection(activeDrivers, selectedDriverId),
@@ -231,7 +240,6 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
       console.info("[noxa-route-render]", {
         coordinateCount: routeShape.features[0]?.geometry.coordinates.length ?? 0,
         isMapLoaded: isLoaded,
-        routeRenderKey,
       });
     }, [isLoaded, routeRenderKey, routeShape]);
 
@@ -392,15 +400,20 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
               return;
             }
             // Keep measurement metadata separate from coordinates and sharing payloads.
-            onUserLocationChange({ latitude, longitude }, normalizeMapboxLocationMetadata(location.coords.accuracy, location.timestamp));
+            const course = location.coords.heading;
+            onUserLocationChange({ latitude, longitude }, {
+              ...normalizeMapboxLocationMetadata(location.coords.accuracy, location.timestamp),
+              courseDegrees: typeof course === "number" && Number.isFinite(course) && course >= 0 && course < 360 ? course : null,
+              speedMetersPerSecond: typeof location.coords.speed === "number" && Number.isFinite(location.coords.speed) && location.coords.speed >= 0 ? location.coords.speed : null,
+            });
           }}
           onCameraChanged={(state) => {
-            if (state.gestures.isGestureActive) {
+            const gestureActive = state.gestures.isGestureActive;
+            if (gestureActive && !gestureActiveRef.current) {
               onUserPan();
-              if (followUserLocation) {
-                onFollowUserLocationChange(false);
-              }
+              if (followUserLocation) onFollowUserLocationChange(false);
             }
+            gestureActiveRef.current = gestureActive;
           }}
           pitchEnabled
           projection="mercator"
@@ -465,10 +478,10 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
           />
 
           <LocationPuck
-            bearingImage={NOXA_LOCATION_ARROW_IMAGE}
+            bearingImage={matchedPuck ? NOXA_LOCATION_TRANSPARENT_IMAGE : NOXA_LOCATION_ARROW_IMAGE}
             puckBearing={isRouteMode && useCourseBearing ? "course" : "heading"}
             puckBearingEnabled
-            pulsing={{ color: colors.primary, isEnabled: true, radius: 34 }}
+            pulsing={{ color: colors.primary, isEnabled: !eventNavigationActive, radius: 34 }}
             scale={isRouteMode ? 0.84 : 0.74}
             shadowImage={NOXA_LOCATION_TRANSPARENT_IMAGE}
             topImage={NOXA_LOCATION_TRANSPARENT_IMAGE}
@@ -678,7 +691,6 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
           {routeShape && routeRenderKey ? (
             <ShapeSource
               id="noxa-route-source"
-              key={`noxa-route-source:${routeRenderKey}`}
               shape={routeShape}
             >
               <LineLayer
@@ -700,6 +712,20 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
                   lineWidth: 7.5,
                 }}
               />
+            </ShapeSource>
+          ) : null}
+
+          {matchedPuckShape ? (
+            <ShapeSource id="noxa-event-matched-puck" shape={matchedPuckShape}>
+              <SymbolLayer id="noxa-event-matched-puck-symbol" style={{
+                iconImage: NOXA_LOCATION_ARROW_IMAGE,
+                iconSize: 0.84,
+                iconRotate: ["get", "bearing"],
+                iconRotationAlignment: "map",
+                iconPitchAlignment: "viewport",
+                iconAllowOverlap: true,
+                iconIgnorePlacement: true,
+              }} />
             </ShapeSource>
           ) : null}
 
