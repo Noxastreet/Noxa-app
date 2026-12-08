@@ -76,3 +76,14 @@ export function updateEventArrival(state: ArrivalState, input: {
   const count = near ? state.count + 1 : 0;
   return { count, lastSample: input.sample, arrived: count >= 2 };
 }
+
+export function eventVoiceCue(input: {
+  arrived: boolean; guidanceAvailable: boolean;
+  nextManeuver: ReturnType<typeof eventGuidanceAt>['nextManeuver'];
+}) {
+  if (input.arrived) return { key: 'arrival', text: 'You have arrived.' };
+  const next = input.nextManeuver;
+  if (!input.guidanceAvailable || !next || !Number.isFinite(next.distanceMeters)
+    || next.distanceMeters > 180 || !next.maneuver.instruction.trim()) return null;
+  return { key: String(next.progress), text: next.maneuver.instruction.trim() };
+}
