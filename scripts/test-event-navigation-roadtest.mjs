@@ -73,3 +73,35 @@ const dateLine = progress.prepareDriveRoute({type: 'LineString', coordinates: [[
 assert.ok(match(dateLine, 0.00005, 180), 'projection wraps at the antimeridian');
 assert.ok(progress.projectDriveLocation(straight, 0.0003, 0.001).distanceFromRouteMeters > 30, 'raw off-route detection is unchanged');
 console.log('PASS: conservative route matching, heading wrap, ambiguous roads, GPS quality, raw fallback');
+
+const { prepareEventGuidance, eventGuidanceAt, eventVoiceCue, emptyEventArrival, updateEventArrival } = compile('src/features/mapbox/eventGuidance.ts', { '../group-drive/runtime/routeProgress': progress });
+const turn = (type, distanceMeters, durationSeconds, instruction = 'Turn right') => ({
+  type, distanceMeters, durationSeconds, instruction, modifier: 'right', latitude: 0, longitude: 0,
+});
+const guidance = prepareEventGuidance(1000, 100, [
+  turn('depart', 200, 60), turn('turn', 800, 40), turn('arrive', 0, 0),
+]);
+assert.ok(guidance);
+assert.equal(eventGuidanceAt(guidance, 0).nextManeuver.distanceMeters, 200);
+assert.equal(eventGuidanceAt(guidance, 0.1).remainingDurationSeconds, 70);
+assert.equal(eventGuidanceAt(guidance, 0.25).nextManeuver, null);
+assert.equal(eventGuidanceAt(guidance, 0.6).remainingDurationSeconds, 20);
+assert.equal(eventGuidanceAt(guidance, 1).remainingDurationSeconds, 0);
+assert.equal(prepareEventGuidance(1000, 100, [turn('turn', 100, 10)]), null);
+assert.equal(eventVoiceCue({arrived: false, guidanceAvailable: true, nextManeuver: eventGuidanceAt(guidance, 0).nextManeuver}), null);
+assert.equal(eventVoiceCue({arrived: false, guidanceAvailable: true, nextManeuver: eventGuidanceAt(guidance, 0.1).nextManeuver}).text, 'Turn right');
+assert.equal(eventVoiceCue({arrived: false, guidanceAvailable: false, nextManeuver: eventGuidanceAt(guidance, 0.1).nextManeuver}), null);
+assert.equal(eventVoiceCue({arrived: true, guidanceAvailable: false, nextManeuver: null}).key, 'arrival');
+const near = { sample: 1000, valid: true, accuracyMeters: 10, remainingMeters: 10, offRouteMeters: 8,
+  latitude: 0, longitude: 0.0001, destinationLatitude: 0, destinationLongitude: 0 };
+let arrival = updateEventArrival(emptyEventArrival(), near);
+assert.equal(arrival.arrived, false);
+assert.equal(updateEventArrival(arrival, near).count, 1, 'same GPS measurement cannot confirm arrival');
+assert.equal(updateEventArrival(arrival, {...near, sample: 1001, accuracyMeters: 40}).count, 0);
+assert.equal(updateEventArrival(arrival, {...near, sample: 1001, longitude: 0.01}).count, 0, 'route projection alone cannot imply arrival');
+assert.equal(updateEventArrival(arrival, {...near, sample: 1001, remainingMeters: 1000}).count, 0, 'nearby passing road must not imply arrival');
+assert.equal(updateEventArrival(arrival, {...near, sample: 1001, valid: false}).count, 0);
+arrival = updateEventArrival(arrival, {...near, sample: 1001});
+assert.equal(arrival.arrived, true);
+assert.equal(updateEventArrival(arrival, {...near, sample: 1002, valid: false}).arrived, true, 'arrival remains latched');
+console.log('PASS: ordered turn distance, step ETA, voice cues, duplicate/poor/far GPS, confirmed arrival');
