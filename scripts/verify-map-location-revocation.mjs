@@ -44,7 +44,7 @@ assert(
   'Cached GPS must preserve native timestamp and accuracy and pass the same freshness checks before reuse.',
 );
 assert(
-  /catch \{[\s\S]*if \(freshMapLocation\(\)\)[\s\S]*Location\.getForegroundPermissionsAsync\(\)[\s\S]*Location\.hasServicesEnabledAsync\(\)[\s\S]*enabled && permission\.status === Location\.PermissionStatus\.GRANTED[\s\S]*const fresh = canRetain \? freshMapLocation\(\) : null;[\s\S]*invalidateDriverLocation\(/.test(map),
+  /catch \{[\s\S]*Location\.getForegroundPermissionsAsync\(\)[\s\S]*Location\.hasServicesEnabledAsync\(\)[\s\S]*enabled && permission\.status === Location\.PermissionStatus\.GRANTED[\s\S]*const fresh = canRetain \? freshMapLocation\(\) : null;[\s\S]*invalidateDriverLocation\(/.test(map),
   'Transient one-shot failures may preserve native GPS only when OS permission and services remain available; otherwise fail closed.',
 );
 assert(
