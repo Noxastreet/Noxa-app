@@ -349,6 +349,36 @@ assert(
   'Legacy planned Group Drive flow must remain available as a reversible fallback.',
 );
 
+assert(
+  /inviteBusyRef\.current = true;[\s\S]*createQuickDriveRoom/.test(layer),
+  "Room creation must reject duplicate in-flight submissions.",
+);
+
+assert(
+  /await inviteQuickDriveUser\(roomId, userId\);[\s\S]{0,350}next\.delete\(userId\)/.test(layer),
+  "Successful invitations must be removed from retry selection.",
+);
+
+assert(
+  /catch \(inviteError\) \{[\s\S]{0,250}await refreshDetails\(roomId\)/.test(layer),
+  "Invitation failure must reconcile server state before retry.",
+);
+
+assert(
+  /const selectedCount = source\.filter[\s\S]*disabled=\{selectedCount < 1 \|\| selectedCount > maxSelectableFriends/.test(layer),
+  "Invitation action must count only visible eligible friends and respect capacity.",
+);
+
+assert(
+  /\{error \? <Text accessibilityRole="alert" style=\{styles\.error\}>\{t\(error\)\}<\/Text> : null\}\s*\{composerMode === 'create-friends'/.test(layer),
+  "Invitation composer must display request failures.",
+);
+
+assert(
+  /if \(!isHost \|\| !roomId \|\| occupiedSlots >= 8 \|\| working\) return;/.test(layer),
+  "Only the host may open invitations when capacity is available.",
+);
+
 if (!process.exitCode) {
   console.log('Drive Together shared-destination static contract passed.');
 }
