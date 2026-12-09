@@ -7,8 +7,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Linking,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -24,8 +22,6 @@ import {
   respondToDriveInvitation,
 } from '@/src/features/group-drive';
 import { supabase } from '@/src/lib/supabase';
-import { requestAndRegisterCurrentPushDevice } from '@/src/lib/pushNotifications';
-import { NotificationPreferencesPanel } from '@/src/features/notifications/NotificationPreferencesPanel';
 import { NotificationHistory } from '@/src/features/notifications/NotificationHistory';
 import { geometry, colors, radius, spacing, typography } from '@/src/theme';
 
@@ -282,27 +278,6 @@ export default function NotificationsScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busyInvitationId, setBusyInvitationId] = useState<string | null>(null);
   const requestIdRef = useRef(0);
-  const [enablingPush, setEnablingPush] = useState(false);
-  const enablePush = async () => {
-    if (enablingPush) return;
-    setEnablingPush(true);
-    try {
-      const token = await requestAndRegisterCurrentPushDevice();
-      if (token) {
-        Alert.alert(t('Push notifications enabled'), t('You can receive invitations and new follower alerts.'));
-      } else {
-        Alert.alert(t('Enable push notifications'), t('Allow notifications in your device settings to receive alerts.'), [
-          { text: t('Cancel'), style: 'cancel' },
-          { text: t('Open Settings'), onPress: () => { void Linking.openSettings().catch(() => undefined); } },
-        ]);
-      }
-    } catch {
-      Alert.alert(t('Notifications unavailable'), t('Activity could not be loaded. Check your connection and try again.'));
-    } finally {
-      setEnablingPush(false);
-    }
-  };
-
   const loadActivities = useCallback(async (refreshing = false) => {
     const requestId = ++requestIdRef.current;
     if (refreshing) setIsRefreshing(true);
@@ -565,18 +540,6 @@ export default function NotificationsScreen() {
           subtitle={t("Real activity from your NOXA world")}
         />
 
-        {Platform.OS !== 'web' && isSignedIn ? (
-          <NoxaMotionPressable accessibilityRole="button" disabled={enablingPush}
-            onPress={() => void enablePush()} style={[styles.pushSetup, enablingPush && styles.disabled]}>
-            <Ionicons name="notifications-outline" size={19} color={colors.textAccent} />
-            <View style={styles.activityCopy}>
-              <Text style={styles.activityTitle}>{t('Enable push notifications')}</Text>
-              <Text style={styles.activitySubtitle}>{t('Get invited and follower alerts even when NOXA is closed.')}</Text>
-            </View>
-            {enablingPush ? <ActivityIndicator color={colors.primary} /> : <Ionicons name="chevron-forward" size={16} color={colors.textQuiet} />}
-          </NoxaMotionPressable>
-        ) : null}
-
         {isLoading ? (
           <View style={styles.centerState}>
             <ActivityIndicator color={colors.primary} />
@@ -651,7 +614,7 @@ export default function NotificationsScreen() {
                 />
               </>
             )}
-            {isSignedIn ? <><NotificationPreferencesPanel /><NotificationHistory /></> : null}
+            {isSignedIn ? <NotificationHistory /> : null}
           </ScrollView>
         )}
       </View>
@@ -725,7 +688,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   primaryActionText: { color: colors.text, fontSize: 11, fontWeight: '900', letterSpacing: 0.8 },
-  pushSetup: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   section: { gap: spacing.sm },
   sectionHeading: {
     flexDirection: 'row',
