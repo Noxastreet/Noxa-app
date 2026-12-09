@@ -7,6 +7,8 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -22,6 +24,7 @@ import {
   respondToDriveInvitation,
 } from '@/src/features/group-drive';
 import { supabase } from '@/src/lib/supabase';
+import { requestAndRegisterCurrentPushDevice } from '@/src/lib/pushNotifications';
 import { geometry, colors, radius, spacing, typography } from '@/src/theme';
 
 type ActivityKind = 'crew' | 'drive' | 'event' | 'follow';
@@ -34,6 +37,7 @@ type ActivityItem = {
   subtitle: string;
   timestamp: string;
   startsAt?: string;
+  actorName?: string;
   imageUrl: string | null;
   routeId: string;
 };
@@ -191,7 +195,7 @@ function ActivityRow({
       <ActivityArtwork item={item} />
       <View style={styles.activityCopy}>
         <Text numberOfLines={1} style={styles.activityTitle}>{item.title}</Text>
-        <Text numberOfLines={2} style={styles.activitySubtitle}>{item.kind === 'event' ? item.subtitle : t(item.subtitle)}</Text>
+        <Text numberOfLines={2} style={styles.activitySubtitle}>{item.kind === 'event' ? item.subtitle : t(item.subtitle, item.actorName ? { name: t(item.actorName) } : undefined)}</Text>
         {meta ? <Text style={styles.activityMeta}>{meta}</Text> : null}
 
         {item.kind === 'crew' || item.kind === 'drive' ? (
@@ -276,6 +280,26 @@ export default function NotificationsScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busyInvitationId, setBusyInvitationId] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const [enablingPush, setEnablingPush] = useState(false);
+  const enablePush = async () => {
+    if (enablingPush) return;
+    setEnablingPush(true);
+    try {
+      const token = await requestAndRegisterCurrentPushDevice();
+      if (token) {
+        Alert.alert(t('Push notifications enabled'), t('You can receive invitations and new follower alerts.'));
+      } else {
+        Alert.alert(t('Enable push notifications'), t('Allow notifications in your device settings to receive alerts.'), [
+          { text: t('Cancel'), style: 'cancel' },
+          { text: t('Open Settings'), onPress: () => { void Linking.openSettings().catch(() => undefined); } },
+        ]);
+      }
+    } catch {
+      Alert.alert(t('Notifications unavailable'), t('Activity could not be loaded. Check your connection and try again.'));
+    } finally {
+      setEnablingPush(false);
+    }
+  };
 
   const loadActivities = useCallback(async (refreshing = false) => {
     const requestId = ++requestIdRef.current;
@@ -387,7 +411,8 @@ export default function NotificationsScreen() {
             sourceId: row.id,
             kind: 'crew',
             title: crew.name,
-            subtitle: `${formatProfileName(profilesById.get(row.invited_by))} invited you to join`,
+            subtitle: '{name} invited you to join',
+            actorName: formatProfileName(profilesById.get(row.invited_by)),
             timestamp: row.created_at,
             imageUrl: crew.logo_url,
             routeId: row.crew_id,
@@ -538,6 +563,18 @@ export default function NotificationsScreen() {
           subtitle={t("Real activity from your NOXA world")}
         />
 
+        {Platform.OS !== 'web' && isSignedIn ? (
+          <NoxaMotionPressable accessibilityRole="button" disabled={enablingPush}
+            onPress={() => void enablePush()} style={[styles.pushSetup, enablingPush && styles.disabled]}>
+            <Ionicons name="notifications-outline" size={19} color={colors.textAccent} />
+            <View style={styles.activityCopy}>
+              <Text style={styles.activityTitle}>{t('Enable push notifications')}</Text>
+              <Text style={styles.activitySubtitle}>{t('Get invited and follower alerts even when NOXA is closed.')}</Text>
+            </View>
+            {enablingPush ? <ActivityIndicator color={colors.primary} /> : <Ionicons name="chevron-forward" size={16} color={colors.textQuiet} />}
+          </NoxaMotionPressable>
+        ) : null}
+
         {isLoading ? (
           <View style={styles.centerState}>
             <ActivityIndicator color={colors.primary} />
@@ -685,6 +722,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   primaryActionText: { color: colors.text, fontSize: 11, fontWeight: '900', letterSpacing: 0.8 },
+  pushSetup: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   section: { gap: spacing.sm },
   sectionHeading: {
     flexDirection: 'row',
