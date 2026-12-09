@@ -171,6 +171,15 @@ for (const [path, queries] of [['app/(tabs)/garage.tsx', 1], ['app/(tabs)/profil
   assert.match(screen, /retainEqualSnapshot\(previous,/);
   assert.match(screen, /finally \{\s*if \(readGate\.isCurrent\(request\)\)/);
 }
+// Home Map must cancel outstanding reads, not merely discard their results.
+assert.match(source, /const cancelActiveDriverRefresh = useCallback\(\(\) => \{\s*activeDriversRequestIdRef.current \+= 1;\s*activeDriversRefreshQueuedRef.current = false;\s*activeDriversAbortRef.current\?\.abort\(\)/);
+assert.match(source, /const refreshActiveDrivers = useCallback\(async \(\) => \{\s*if \(!isMountedRef.current \|\| !mapFocusedRef.current \|\| !isAppForegroundRef.current\) return;/);
+assert.match(source, /\.abortSignal\(controller.signal\)\s*\.limit\(MAX_MAP_DRIVERS\)/);
+assert.match(source, /if \(controller.signal.aborted \|\| activeDriversRequestIdRef.current !== requestId\) return;/);
+assert.match(source, /if \(queued && isMountedRef.current && mapFocusedRef.current && isAppForegroundRef.current\) \{\s*void refreshActiveDrivers\(\)/);
+assert.match(source, /if \(changedAccount \|\| event === "SIGNED_OUT"\) \{\s*cancelActiveDriverRefresh\(\);\s*activeDriversRef.current = \[\];\s*driverBroadcastTargetsRef.current.clear\(\)/);
+assert.match(source, /clearInterval\(refreshInterval\);\s*cancelActiveDriverRefresh\(\)/);
+assert.match(source, /if \(nextState === "inactive" \|\| nextState === "background"\) \{\s*cancelActiveDriverRefresh\(\)/);
 console.log('Map, image rendering and cancelable account reads: PASS');
 
 await import('./test-map-load-200.mjs');
