@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, Text, View } from 'react-native';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
+import { router } from 'expo-router';
 import { supabase } from '@/src/lib/supabase';
 import { colors, spacing, typography } from '@/src/theme';
 
@@ -19,7 +20,8 @@ const defaults: Preferences = { social_enabled: true, crews_enabled: true, event
 export function NotificationPreferencesPanel() {
   const { t } = useLanguage();
   const [values, setValues] = useState<Preferences | null>(null);
-  const [expanded, setExpanded] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const scope = useRef<{ userId: string; generation: number } | null>(null);
@@ -31,10 +33,12 @@ export function NotificationPreferencesPanel() {
       const current = ++generation.current;
       scope.current = null;
       writing.current = false;
-      setBusy(false); setValues(null); setError(false);
+      setBusy(false); setValues(null); setError(false); setSignedOut(false);
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.user || !alive || current !== generation.current) return;
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (!alive || current !== generation.current) return;
+        if (sessionError) throw sessionError;
+        if (!session?.user) { setSignedOut(true); return; }
         const userId = session.user.id;
         const { data, error: loadError } = await supabase.from('notification_preferences')
           .select('social_enabled,crews_enabled,events_enabled,messages_enabled').eq('user_id', userId).maybeSingle();
@@ -54,7 +58,7 @@ export function NotificationPreferencesPanel() {
       }
     });
     return () => { alive = false; generation.current += 1; scope.current = null; auth.subscription.unsubscribe(); };
-  }, []));
+  }, [reload]));
   const save = async (key: Key, enabled: boolean) => {
     const target = scope.current;
     if (!target || writing.current || !values) return;
@@ -70,18 +74,15 @@ export function NotificationPreferencesPanel() {
     finally { if (scope.current === target) { writing.current = false; setBusy(false); } }
   };
   return <View style={styles.panel}>
-    <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}>
-      <Text style={styles.title}>{t('Push notification categories')} {expanded ? '−' : '+'}</Text>
-    </NoxaMotionPressable>
-    {expanded ? <>
-      {error ? <Text style={styles.label}>{t('Notification settings could not be saved or loaded.')}</Text> : null}
-      {!values && !error ? <ActivityIndicator color={colors.primary} /> : null}
+    <Text style={styles.title}>{t('Push notification categories')}</Text>
+      {signedOut ? <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/sign-in')}><Text style={styles.label}>{t('Please sign in to manage push notifications.')}</Text></NoxaMotionPressable> : null}
+      {error ? <NoxaMotionPressable accessibilityRole="button" onPress={() => setReload(value => value + 1)}><Text style={styles.label}>{t('Notification settings could not be saved or loaded.')} {t('Tap to retry.')}</Text></NoxaMotionPressable> : null}
+      {!values && !error && !signedOut ? <ActivityIndicator color={colors.primary} /> : null}
       {values ? categories.map(([key, label]) => <View key={key} style={styles.row}>
         <Text style={styles.label}>{t(label)}</Text>
         <Switch accessibilityLabel={t(label)} value={values[key]} disabled={busy} onValueChange={enabled => void save(key, enabled)} />
       </View>) : null}
       <Text style={styles.hint}>{t('These settings control push alerts, not your in-app notification history.')}</Text>
-    </> : null}
   </View>;
 }
 const styles = StyleSheet.create({
