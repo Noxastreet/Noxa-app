@@ -106,7 +106,11 @@ export function PushNotificationBridge() {
 
     syncDevice();
     const appStateSubscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') syncDevice();
+      if (state === 'active') {
+        void refreshCurrentPushDevice().catch((error) => {
+          if (mounted) console.warn('[noxa-push] Push registration retry failed.', error);
+        });
+      }
     });
 
     void Notifications.getLastNotificationResponseAsync()
@@ -126,7 +130,7 @@ export function PushNotificationBridge() {
       });
     });
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      rememberCurrentAccessToken(session?.access_token);
+      if (event === 'TOKEN_REFRESHED') rememberCurrentAccessToken(session?.access_token);
 
       if (event === 'SIGNED_IN') {
         setTimeout(() => { if (mounted) syncDevice(); }, 0);
