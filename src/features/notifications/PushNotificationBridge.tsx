@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import {
   refreshCurrentPushDevice,
@@ -35,6 +36,26 @@ function openNotificationResponse(response: Notifications.NotificationResponse) 
     ? (rawData as Record<string, unknown>)
     : {};
 
+  const driveInvitationId = firstDataString(
+    data,
+    'drive_invitation_id',
+    'driveInvitationId',
+  );
+  if (driveInvitationId) {
+    // Quick Drive Together invitations resolve on Home/Map. The Map layer
+    // safely redirects legacy planned invitations to the old invitation route.
+    router.push({
+      pathname: '/(tabs)',
+      params: { driveInvitationId },
+    });
+    return;
+  }
+
+  if (firstDataString(data, 'kind') === 'crew_invite') {
+    router.push('/notifications');
+    return;
+  }
+
   const eventChatId = firstDataString(data, 'event_chat_id', 'eventChatId');
   if (eventChatId) {
     router.push({ pathname: '/event-chat', params: { id: eventChatId } });
@@ -65,21 +86,6 @@ function openNotificationResponse(response: Notifications.NotificationResponse) 
     return;
   }
 
-  const driveInvitationId = firstDataString(
-    data,
-    'drive_invitation_id',
-    'driveInvitationId',
-  );
-  if (driveInvitationId) {
-    // Quick Drive Together invitations resolve on Home/Map. The Map layer
-    // safely redirects legacy planned invitations to the old invitation route.
-    router.push({
-      pathname: '/(tabs)',
-      params: { driveInvitationId },
-    });
-    return;
-  }
-
   if (firstDataString(data, 'drive_session_id', 'driveSessionId')) {
     router.push('/group-drives');
     return;
@@ -92,9 +98,18 @@ export function PushNotificationBridge() {
   useEffect(() => {
     let mounted = true;
 
-    void registerCurrentPushDevice().catch((error) => {
+    const syncDevice = () => void registerCurrentPushDevice().catch((error) => {
       if (mounted) {
         console.warn('[noxa-push] Push setup failed.', error);
+      }
+    });
+
+    syncDevice();
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void refreshCurrentPushDevice().catch((error) => {
+          if (mounted) console.warn('[noxa-push] Push registration retry failed.', error);
+        });
       }
     });
 
@@ -115,7 +130,11 @@ export function PushNotificationBridge() {
       });
     });
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      rememberCurrentAccessToken(session?.access_token);
+      if (event === 'TOKEN_REFRESHED') rememberCurrentAccessToken(session?.access_token);
+
+      if (event === 'SIGNED_IN') {
+        setTimeout(() => { if (mounted) syncDevice(); }, 0);
+      }
 
       if (event === 'SIGNED_OUT') {
         setTimeout(() => {
@@ -128,6 +147,7 @@ export function PushNotificationBridge() {
 
     return () => {
       mounted = false;
+      appStateSubscription.remove();
       responseSubscription.remove();
       tokenSubscription.remove();
       authListener.subscription.unsubscribe();

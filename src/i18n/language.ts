@@ -9,6 +9,11 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Enable push notifications": {"ru":"Включить push-уведомления","el":"Ενεργοποίηση ειδοποιήσεων push"},
+  "Push notifications enabled": {"ru":"Push-уведомления включены","el":"Οι ειδοποιήσεις push ενεργοποιήθηκαν"},
+  "You can receive invitations and new follower alerts.": {"ru":"Вы можете получать приглашения и уведомления о новых подписчиках.","el":"Μπορείτε να λαμβάνετε προσκλήσεις και ειδοποιήσεις νέων ακολούθων."},
+  "Allow notifications in your device settings to receive alerts.": {"ru":"Разрешите уведомления в настройках устройства.","el":"Επιτρέψτε τις ειδοποιήσεις στις ρυθμίσεις της συσκευής."},
+  "Get invited and follower alerts even when NOXA is closed.": {"ru":"Получайте приглашения и уведомления о подписчиках, даже когда NOXA закрыта.","el":"Λάβετε προσκλήσεις και ειδοποιήσεις ακολούθων ακόμα και όταν το NOXA είναι κλειστό."},
   "Off route · checking position": {"ru":"Вне маршрута · уточняем позицию","el":"Εκτός διαδρομής · έλεγχος θέσης"},
   "Mute navigation voice": {"ru":"Выключить голос навигации","el":"Σίγαση φωνητικής πλοήγησης"},
   "Unmute navigation voice": {"ru":"Включить голос навигации","el":"Ενεργοποίηση φωνητικής πλοήγησης"},
