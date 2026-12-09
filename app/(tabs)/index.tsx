@@ -1716,12 +1716,6 @@ export default function LiveMapScreen() {
       )
         return;
       const userId = sessionData.session?.user.id;
-      if (activeDriversOwnerRef.current !== (userId ?? null)) {
-        activeDriversOwnerRef.current = userId ?? null;
-        activeDriversRef.current = [];
-        driverBroadcastTargetsRef.current.clear();
-        setActiveDrivers([]);
-      }
       if (!userId) {
         visibilityModeRef.current = "ghost";
         setSharingError("Sign in to become visible on the map.");
@@ -2127,6 +2121,12 @@ export default function LiveMapScreen() {
       }
 
       const userId = sessionData.session?.user.id;
+      if (activeDriversOwnerRef.current !== (userId ?? null)) {
+        activeDriversOwnerRef.current = userId ?? null;
+        activeDriversRef.current = [];
+        driverBroadcastTargetsRef.current.clear();
+        setActiveDrivers([]);
+      }
       if (!userId) {
         if (
           isMountedRef.current &&
