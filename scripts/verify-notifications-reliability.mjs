@@ -122,6 +122,16 @@ assert(!/NotificationPreferencesPanel|requestAndRegisterCurrentPushDevice/.test(
 assert(/router.push\('\/notification-settings' as Href\)/.test(settings), 'Settings must link to the dedicated notification screen.');
 assert(/<Stack.Screen name="notification-settings"/.test(layout), 'Dedicated notification route must be registered.');
 
+
+const deviceEdge = fs.readFileSync('supabase/functions/push-device/index.ts', 'utf8');
+const notificationEdge = fs.readFileSync('supabase/functions/push-notification/index.ts', 'utf8');
+assert(/\.upsert\(\{ user_id: userData.user.id \}, \{ onConflict: "user_id", ignoreDuplicates: true \}\)/.test(deviceEdge) && !/\.update\(\{ push_enabled: true \}\)/.test(deviceEdge), 'Registration must never reset explicit push preferences.');
+assert(/save\('push_enabled', enabled\)/.test(preferences) && /disabled=\{busy \|\| !values.push_enabled\}/.test(preferences), 'Master remote push switch must persist and disable category controls without clearing them.');
+assert(/preferences\?\.push_enabled === false/.test(notificationEdge), 'Remote push delivery must respect master account preference.');
+assert(notificationEdge.indexOf('Webhook authentication required.') < notificationEdge.indexOf('body.action === "check_receipts"') && notificationEdge.indexOf('body.action === "check_receipts"') < notificationEdge.indexOf('const { data: claimedRows'), 'Receipt diagnostics must require webhook auth and must not claim or resend a notification.');
+assert(/accepted_by_provider/.test(notificationEdge) && /unavailable/.test(notificationEdge), 'Receipt diagnostics must distinguish provider acceptance, rejection and missing receipts.');
+assert(/priority: notification.kind === "drive_invite" \? "high" : "default"/.test(notificationEdge), 'Only time-sensitive drive invites are assigned high transport priority.');
+
 if (!process.exitCode) {
   console.log('Notifications reliability contract passed.');
 }
