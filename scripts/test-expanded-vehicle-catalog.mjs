@@ -59,7 +59,8 @@ console.log('Global catalog PASS: 20 additional makes, 90 new models, 90 total c
 // The expansion must preserve the identity and exact contents of every curated model.
 const baseCatalog=['vehicleCatalog','vehicleCatalogPhase2','vehicleCatalogPhase3','vehicleCatalogPhase4','vehicleCatalogPhase5','vehicleCatalogPhase6'].flatMap(name=>load('src/data/'+name+'.ts')[name]);
 const expansion=load('src/data/vehicleModelExpansion.ts').vehicleModelExpansion;
-const normalize=s=>s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
+// Preserve a meaningful plus sign in model names (C-HR vs C-HR+).
+const normalize=s=>s.normalize('NFKD').toLowerCase().replace(/\+/g,'plus').replace(/[^a-z0-9]/g,'');
 assert.equal(baseCatalog.length,90);
 assert.equal(baseCatalog.reduce((n,m)=>n+m.models.length,0),594);
 assert.equal(Object.keys(expansion).length,64);
