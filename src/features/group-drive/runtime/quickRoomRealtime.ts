@@ -105,10 +105,15 @@ export async function subscribeToQuickDriveRoomState(
 ) {
   let closed = false;
   let reconciling = false;
+  let reconcileRequested = false;
   let interval: ReturnType<typeof setInterval> | null = null;
 
-  const reconcile = async () => {
-    if (closed || reconciling) return;
+  const reconcile = async (queueIfBusy = false) => {
+    if (closed) return;
+    if (reconciling) {
+      if (queueIfBusy) reconcileRequested = true;
+      return;
+    }
     reconciling = true;
     try {
       const room = await loadRoom(driveSessionId);
@@ -129,6 +134,10 @@ export async function subscribeToQuickDriveRoomState(
       }
     } finally {
       reconciling = false;
+      if (!closed && reconcileRequested) {
+        reconcileRequested = false;
+        void reconcile();
+      }
     }
   };
 
@@ -143,7 +152,7 @@ export async function subscribeToQuickDriveRoomState(
         filter: `id=eq.${driveSessionId}`,
       },
       () => {
-        void reconcile();
+        void reconcile(true);
       },
     )
     .on(
@@ -154,18 +163,19 @@ export async function subscribeToQuickDriveRoomState(
         table: 'drive_sessions',
         filter: `id=eq.${driveSessionId}`,
       },
-      () => {
-        if (!closed) callbacks.onEnded();
-        void teardown();
+      (payload) => {
+        // DELETE payloads can be opaque; never end a room based only on an event.
+        if (payload.old.id === driveSessionId) void reconcile(true);
       },
     )
     .subscribe((status) => {
-      if (status === 'SUBSCRIBED') void reconcile();
+      if (status === 'SUBSCRIBED') void reconcile(true);
     });
 
   const teardown = async () => {
     if (closed) return;
     closed = true;
+    reconcileRequested = false;
     if (interval) clearInterval(interval);
     interval = null;
     await supabase.removeChannel(channel);
