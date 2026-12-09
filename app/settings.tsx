@@ -255,13 +255,18 @@ export default function SettingsScreen() {
                 />
               </SettingsGroup>
 
-              <SettingsGroup label={t('PRIVACY & SAFETY')} description={t('Visibility, moderation and legal controls')}>
+              <SettingsGroup label={t('NOTIFICATIONS')}>
                 <SettingsRow
-                  caption={t('Real Crew, Event and community activity')}
+                  caption={t('Manage how NOXA notifies you')}
                   icon="notifications-outline"
-                  label={t('Notifications')}
-                  onPress={() => router.push('/notifications')}
+                  label={t('Notification settings')}
+                  isLast
+                  onPress={() => router.push('/notification-settings' as Href)}
                 />
+              </SettingsGroup>
+
+              <SettingsGroup label={t('PRIVACY & SAFETY')} description={t('Visibility, moderation and legal controls')}>
+
                 <SettingsRow
                   caption={t('People hidden from your NOXA experience')}
                   icon="ban-outline"

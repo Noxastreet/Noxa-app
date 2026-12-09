@@ -9,6 +9,14 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Notification settings": {"ru":"Настройки уведомлений","el":"Ρυθμίσεις ειδοποιήσεων"},
+  "Manage how NOXA notifies you": {"ru":"Управляйте уведомлениями NOXA","el":"Διαχειριστείτε τις ειδοποιήσεις NOXA"},
+  "Device notifications": {"ru":"Уведомления устройства","el":"Ειδοποιήσεις συσκευής"},
+  "Checking notification permission…": {"ru":"Проверяем разрешения…","el":"Έλεγχος άδειας ειδοποιήσεων…"},
+  "Notifications allowed by your device": {"ru":"Уведомления разрешены на устройстве","el":"Οι ειδοποιήσεις επιτρέπονται στη συσκευή"},
+  "Notifications not allowed by your device": {"ru":"Уведомления запрещены на устройстве","el":"Οι ειδοποιήσεις δεν επιτρέπονται στη συσκευή"},
+  "Register push notifications again": {"ru":"Повторно подключить уведомления","el":"Επανασύνδεση ειδοποιήσεων push"},
+  "Please sign in to manage push notifications.": {"ru":"Войдите в аккаунт для настройки уведомлений.","el":"Συνδεθείτε για να διαχειριστείτε τις ειδοποιήσεις push."},
   "Social activity": {"ru":"Социальная активность","el":"Κοινωνική δραστηριότητα"},
   "Crew and Drive Together invitations": {"ru":"Приглашения в Crew и совместные поездки","el":"Προσκλήσεις ομάδων και κοινών διαδρομών"},
   "Event alerts": {"ru":"Уведомления о мероприятиях","el":"Ειδοποιήσεις εκδηλώσεων"},
