@@ -9,6 +9,18 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Social activity": {"ru":"Социальная активность","el":"Κοινωνική δραστηριότητα"},
+  "Crew and Drive Together invitations": {"ru":"Приглашения в Crew и совместные поездки","el":"Προσκλήσεις ομάδων και κοινών διαδρομών"},
+  "Event alerts": {"ru":"Уведомления о мероприятиях","el":"Ειδοποιήσεις εκδηλώσεων"},
+  "Message alerts": {"ru":"Уведомления о сообщениях","el":"Ειδοποιήσεις μηνυμάτων"},
+  "Push notification categories": {"ru":"Категории push-уведомлений","el":"Κατηγορίες ειδοποιήσεων push"},
+  "Notification settings could not be saved or loaded.": {"ru":"Не удалось загрузить или сохранить настройки уведомлений.","el":"Δεν ήταν δυνατή η φόρτωση ή αποθήκευση των ρυθμίσεων ειδοποιήσεων."},
+  "These settings control push alerts, not your in-app notification history.": {"ru":"Настройки управляют push-уведомлениями, но не историей внутри приложения.","el":"Οι ρυθμίσεις αφορούν τις ειδοποιήσεις push, όχι το ιστορικό εντός της εφαρμογής."},
+  "Recent alerts": {"ru":"Последние уведомления","el":"Πρόσφατες ειδοποιήσεις"},
+  "Mark shown as read": {"ru":"Отметить показанные","el":"Σήμανση εμφανιζόμενων ως αναγνωσμένων"},
+  "Notification history could not be updated.": {"ru":"Не удалось обновить историю уведомлений.","el":"Δεν ήταν δυνατή η ενημέρωση του ιστορικού ειδοποιήσεων."},
+  "No recent alerts": {"ru":"Нет новых уведомлений","el":"Δεν υπάρχουν πρόσφατες ειδοποιήσεις"},
+  "No pending invitations or community activity": {"ru":"Нет ожидающих приглашений и активности сообщества","el":"Δεν υπάρχουν εκκρεμείς προσκλήσεις ή δραστηριότητα κοινότητας"},
   "Enable push notifications": {"ru":"Включить push-уведомления","el":"Ενεργοποίηση ειδοποιήσεων push"},
   "Push notifications enabled": {"ru":"Push-уведомления включены","el":"Οι ειδοποιήσεις push ενεργοποιήθηκαν"},
   "You can receive invitations and new follower alerts.": {"ru":"Вы можете получать приглашения и уведомления о новых подписчиках.","el":"Μπορείτε να λαμβάνετε προσκλήσεις και ειδοποιήσεις νέων ακολούθων."},
