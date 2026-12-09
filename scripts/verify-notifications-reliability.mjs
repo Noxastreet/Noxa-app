@@ -103,6 +103,19 @@ assert(
   'Activity inbox must expose explicit push permission recovery.',
 );
 
+
+const bell = fs.readFileSync('src/features/notifications/NotificationBell.tsx', 'utf8');
+const history = fs.readFileSync('src/features/notifications/NotificationHistory.tsx', 'utf8');
+const preferences = fs.readFileSync('src/features/notifications/NotificationPreferencesPanel.tsx', 'utf8');
+const map = fs.readFileSync('app/(tabs)/index.tsx', 'utf8');
+assert(/<NotificationBell>[\s\S]*?router.push\("\/notifications"\)[\s\S]*?<\/NotificationBell>/.test(map), 'Unread bell must wrap the existing map notification entry.');
+assert(/count: 'exact', head: true/.test(bell) && /\.eq\('user_id', session.user.id\)\.is\('read_at', null\)/.test(bell), 'Unread count must be server-owned and account-scoped.');
+assert(/clearInterval\(timer\)/.test(bell) && /auth.subscription.unsubscribe\(\)/.test(bell) && /AppState.currentState === 'active'/.test(bell), 'Count polling must stop off-screen or in background.');
+assert(/\.eq\('user_id', userId\)\.in\('id', ids\)\.is\('read_at', null\)/.test(history), 'Read updates must be restricted to the displayed notification IDs and current account.');
+assert(/nullsFirst: true/.test(history) && /openNotificationData\(/.test(history), 'Unread history must remain reachable and use the same safe notification route selection.');
+assert(/\.upsert\(\{ user_id: target.userId, \[key\]: enabled \}/.test(preferences) && /scope.current !== target/.test(preferences), 'Category writes must be scoped to the current account and change only the selected flag.');
+assert(/<NotificationPreferencesPanel \/>/.test(source) && /<NotificationHistory \/>/.test(source), 'Both notification panels must be reachable inside the activity inbox.');
+
 if (!process.exitCode) {
   console.log('Notifications reliability contract passed.');
 }

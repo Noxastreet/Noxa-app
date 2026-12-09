@@ -36,6 +36,10 @@ function openNotificationResponse(response: Notifications.NotificationResponse) 
     ? (rawData as Record<string, unknown>)
     : {};
 
+  openNotificationData(data);
+}
+
+export function openNotificationData(data: Record<string, unknown>) {
   const driveInvitationId = firstDataString(
     data,
     'drive_invitation_id',

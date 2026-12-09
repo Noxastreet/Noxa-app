@@ -25,6 +25,8 @@ import {
 } from '@/src/features/group-drive';
 import { supabase } from '@/src/lib/supabase';
 import { requestAndRegisterCurrentPushDevice } from '@/src/lib/pushNotifications';
+import { NotificationPreferencesPanel } from '@/src/features/notifications/NotificationPreferencesPanel';
+import { NotificationHistory } from '@/src/features/notifications/NotificationHistory';
 import { geometry, colors, radius, spacing, typography } from '@/src/theme';
 
 type ActivityKind = 'crew' | 'drive' | 'event' | 'follow';
@@ -618,7 +620,7 @@ export default function NotificationsScreen() {
             ) : activities.length === 0 ? (
               <NoxaEmptyState
                 icon="checkmark-circle-outline"
-                title={t("You’re all caught up")}
+                title={t("No pending invitations or community activity")}
                 body={t("Group Drive and Crew invitations, upcoming Events and community activity will show here automatically.")}
               />
             ) : (
@@ -649,6 +651,7 @@ export default function NotificationsScreen() {
                 />
               </>
             )}
+            {isSignedIn ? <><NotificationPreferencesPanel /><NotificationHistory /></> : null}
           </ScrollView>
         )}
       </View>
