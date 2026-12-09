@@ -9,6 +9,23 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Choose your language": {"ru":"Выберите язык","el":"Επιλέξτε τη γλώσσα σας"},
+  "You can change your language anytime in Settings.": {"ru":"Язык можно изменить в настройках в любой момент.","el":"Μπορείτε να αλλάξετε τη γλώσσα σας ανά πάσα στιγμή στις Ρυθμίσεις."},
+  "Change language": {"ru":"Изменить язык","el":"Αλλαγή γλώσσας"},
+  "Skip tour": {"ru":"Пропустить обзор","el":"Παράλειψη περιήγησης"},
+  "Explore NOXA": {"ru":"Откройте NOXA","el":"Εξερευνήστε το NOXA"},
+  "Discover drivers, crews and events on the map.": {"ru":"Находите водителей, команды и мероприятия на карте.","el":"Ανακαλύψτε οδηγούς, ομάδες και εκδηλώσεις στον χάρτη."},
+  "Invite friends, choose a destination and follow a shared route.": {"ru":"Приглашайте друзей, выбирайте точку назначения и отправляйтесь в совместную поездку.","el":"Προσκαλέστε φίλους, επιλέξτε προορισμό και ακολουθήστε μια κοινή διαδρομή."},
+  "Share your live position with NOXA drivers.": {"ru":"Делитесь местоположением с водителями NOXA.","el":"Μοιραστείτε τη ζωντανή τοποθεσία σας με οδηγούς NOXA."},
+  "Share your live position with friends.": {"ru":"Делитесь местоположением с друзьями.","el":"Μοιραστείτε τη ζωντανή τοποθεσία σας με φίλους."},
+  "Share your live position with your crew.": {"ru":"Делитесь местоположением с командой.","el":"Μοιραστείτε τη ζωντανή τοποθεσία σας με την ομάδα σας."},
+  "Keep personal location sharing off.": {"ru":"Не делитесь своим местоположением.","el":"Διατηρήστε απενεργοποιημένη την κοινοποίηση τοποθεσίας."},
+  "Stop demo drive": {"ru":"Остановить демопоездку","el":"Διακοπή δοκιμαστικής διαδρομής"},
+  "Start demo drive": {"ru":"Начать демопоездку","el":"Έναρξη δοκιμαστικής διαδρομής"},
+  "Preview group drive": {"ru":"Посмотреть совместную поездку","el":"Προεπισκόπηση κοινής διαδρομής"},
+  "Selected for preview only. Add your vehicle after creating your account.": {"ru":"Выбор для демонстрации. Добавьте транспорт после регистрации.","el":"Επιλογή μόνο για προεπισκόπηση. Προσθέστε το όχημά σας μετά την εγγραφή."},
+  "Add a car or motorcycle whenever you are ready.": {"ru":"Добавьте автомобиль или мотоцикл, когда будете готовы.","el":"Προσθέστε αυτοκίνητο ή μοτοσικλέτα όταν είστε έτοιμοι."},
+  "Step {current} of {total}": {"ru":"Шаг {current} из {total}","el":"Βήμα {current} από {total}"},
   "Allow remote push notifications": {"ru":"Разрешить push-уведомления","el":"Να επιτρέπονται οι ειδοποιήσεις push"},
   "Remote push settings apply to all your devices. In-app history and saved event reminders remain separate.": {"ru":"Настройки push действуют на всех ваших устройствах. История и напоминания о сохранённых мероприятиях остаются отдельными.","el":"Οι ρυθμίσεις push ισχύουν για όλες τις συσκευές σας. Το ιστορικό και οι υπενθυμίσεις αποθηκευμένων εκδηλώσεων παραμένουν ξεχωριστά."},
   "Device connected": {"ru":"Устройство подключено","el":"Η συσκευή συνδέθηκε"},
@@ -5410,10 +5427,15 @@ function subscribe(listener: () => void) {
 }
 export function getLanguage() { return language; }
 function getServerLanguage(): Language { return 'en'; }
+export function hasSavedLanguage(): boolean {
+  try { return languages.some(option => option.code === localStorage.getItem(storageKey)); }
+  catch { return false; }
+}
 export function setLanguage(next: Language) {
-  if (next === language) return;
+  const changed = next !== language;
   language = next;
   try { localStorage.setItem(storageKey, next); } catch { /* Session-only fallback. */ }
+  if (!changed) return;
   listeners.forEach(listener => listener());
 }
 export function translate(key: string, locale: Language, values?: Record<string, string>) {
