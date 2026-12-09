@@ -26,17 +26,68 @@ function firstDataString(data: Record<string, unknown>, ...keys: string[]) {
   return null;
 }
 
-function openNotificationResponse(response: Notifications.NotificationResponse) {
+// Remote notification data is a routing hint only. Read the owned server row
+// before navigating, so an old notification cannot open another account's data.
+async function openNotificationResponse(
+  response: Notifications.NotificationResponse,
+  isCurrent: () => boolean,
+) {
   const identifier = response.notification.request.identifier;
   if (handledResponses.has(identifier)) return;
   handledResponses.add(identifier);
+  if (handledResponses.size > 200) {
+    const oldest = handledResponses.values().next().value;
+    if (oldest !== undefined) handledResponses.delete(oldest);
+  }
 
   const rawData = response.notification.request.content.data;
   const data = rawData && typeof rawData === 'object'
     ? (rawData as Record<string, unknown>)
     : {};
+  try {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user.id;
+    if (!isCurrent() || sessionError || !userId) return;
 
-  openNotificationData(data);
+    const notificationId = firstDataString(data, 'notificationId', 'notification_id');
+    if (!notificationId) {
+      // Local saved-event reminders have no server notification row.
+      const eventId = firstDataString(data, 'event_id', 'eventId');
+      if (data.noxaKind === 'event-reminder' && eventId) {
+        const [eventResult, savedResult] = await Promise.all([
+          supabase.from('events').select('id,creator_id').eq('id', eventId).maybeSingle(),
+          supabase.from('saved_events').select('event_id').eq('user_id', userId).eq('event_id', eventId).maybeSingle(),
+        ]);
+        if (!isCurrent()) return;
+        if (!eventResult.error && !savedResult.error && eventResult.data
+          && (eventResult.data.creator_id === userId || savedResult.data)) {
+          openNotificationData({ event_id: eventId });
+          return;
+        }
+      }
+      if (isCurrent()) router.push('/notifications');
+      return;
+    }
+    const { data: row, error } = await supabase.from('notifications')
+      .select('id,kind,data,actor_id,read_at')
+      .eq('user_id', userId).eq('id', notificationId).maybeSingle();
+    if (!isCurrent()) return;
+    if (error || !row) {
+      router.push('/notifications');
+      return;
+    }
+
+    if (!row.read_at) {
+      const { error: readError } = await supabase.from('notifications')
+        .update({ read_at: new Date().toISOString() })
+        .eq('user_id', userId).eq('id', row.id).is('read_at', null);
+      if (readError) console.warn('[noxa-push] Unable to mark notification read.');
+    }
+    if (!isCurrent()) return;
+    openNotificationData({ ...row.data, kind: row.kind, actor_id: row.actor_id ?? row.data?.actor_id });
+  } catch {
+    if (isCurrent()) router.push('/notifications');
+  }
 }
 
 export function openNotificationData(data: Record<string, unknown>) {
@@ -101,6 +152,24 @@ export function openNotificationData(data: Record<string, unknown>) {
 export function PushNotificationBridge() {
   useEffect(() => {
     let mounted = true;
+    let responseGeneration = 0;
+    let lastAuthUserId: string | null = null;
+    const handleResponse = (response: Notifications.NotificationResponse) => {
+      const identifier = response.notification.request.identifier;
+      // Startup read and live listener may report the same tap. Do not cancel
+      // the first in-flight handler when that duplicate arrives.
+      if (handledResponses.has(identifier)) return;
+      const current = ++responseGeneration;
+      const isCurrent = () => mounted && current === responseGeneration;
+      void openNotificationResponse(response, isCurrent).finally(() => {
+        if (!isCurrent()) return;
+        void Notifications.getLastNotificationResponseAsync().then(latest => {
+          if (isCurrent() && latest?.notification.request.identifier === identifier) {
+            return Notifications.clearLastNotificationResponseAsync();
+          }
+        }).catch(() => undefined);
+      });
+    };
 
     const syncDevice = () => void registerCurrentPushDevice().catch((error) => {
       if (mounted) {
@@ -119,14 +188,14 @@ export function PushNotificationBridge() {
 
     void Notifications.getLastNotificationResponseAsync()
       .then((response) => {
-        if (mounted && response) openNotificationResponse(response);
+        if (mounted && response) handleResponse(response);
       })
       .catch((error) => {
         if (mounted) console.warn('[noxa-push] Unable to read launch notification.', error);
       });
 
     const responseSubscription = Notifications.addNotificationResponseReceivedListener(
-      openNotificationResponse,
+      handleResponse,
     );
     const tokenSubscription = Notifications.addPushTokenListener((devicePushToken) => {
       void refreshCurrentPushDevice(devicePushToken).catch((error) => {
@@ -134,6 +203,9 @@ export function PushNotificationBridge() {
       });
     });
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUserId = session?.user.id ?? null;
+      if (event === 'SIGNED_OUT' || (lastAuthUserId !== null && lastAuthUserId !== nextUserId)) responseGeneration += 1;
+      lastAuthUserId = nextUserId;
       if (event === 'TOKEN_REFRESHED') rememberCurrentAccessToken(session?.access_token);
 
       if (event === 'SIGNED_IN') {

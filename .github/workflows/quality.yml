@@ -142,6 +142,9 @@ jobs:
       - name: Push delivery and account preference regression
         run: node ./scripts/test-push-delivery.mjs
 
+      - name: Event invitation candidate — isolated database acceptance
+        run: node ./scripts/test-event-invitation-candidate.mjs
+
       - name: Release privacy, event reminder and taxonomy contract
         run: npm run verify:release-privacy-events
 

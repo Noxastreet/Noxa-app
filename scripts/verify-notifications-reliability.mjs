@@ -132,6 +132,13 @@ assert(notificationEdge.indexOf('Webhook authentication required.') < notificati
 assert(/accepted_by_provider/.test(notificationEdge) && /unavailable/.test(notificationEdge), 'Receipt diagnostics must distinguish provider acceptance, rejection and missing receipts.');
 assert(/priority: notification.kind === "drive_invite" \? "high" : "default"/.test(notificationEdge), 'Only time-sensitive drive invites are assigned high transport priority.');
 
+
+assert(/\.eq\('user_id', userId\)\.eq\('id', notificationId\)\.maybeSingle\(\)/.test(pushBridge), 'Native push must resolve a server-owned notification before routing.');
+assert(/\.eq\('user_id', userId\)\.eq\('id', row.id\)\.is\('read_at', null\)/.test(pushBridge), 'Native push tap must mark only the owned notification read.');
+assert(/if \(!isCurrent\(\)\) return;\s*openNotificationData\(\{ \.\.\.row.data/.test(pushBridge), 'Late or superseded notification responses must not navigate.');
+assert(/if \(handledResponses.has\(identifier\)\) return;\s*const current = \+\+responseGeneration/.test(pushBridge), 'Duplicate launch/listener responses must not invalidate an active tap.');
+assert(/Notifications.clearLastNotificationResponseAsync\(\)/.test(pushBridge), 'Consumed launch responses should not replay on the next launch.');
+
 if (!process.exitCode) {
   console.log('Notifications reliability contract passed.');
 }
