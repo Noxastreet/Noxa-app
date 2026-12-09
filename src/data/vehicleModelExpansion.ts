@@ -140,6 +140,7 @@ export const vehicleModelExpansion: Record<string, VehicleCatalogModel[]> = {
     {"id":"181","name":"181","yearRanges":[{"from":1963,"to":1963},{"from":1966,"to":1966},{"from":1968,"to":1978},{"from":1999,"to":1999},{"from":2010,"to":2010}]},
   ],
   "toyota": [
+    {"id":"c-hr-plus","name":"C-HR+","yearRanges":[{"from":2026,"to":2026}]},
     {"id":"avensis","name":"Avensis","yearRanges":[{"from":1968,"to":1968},{"from":1991,"to":1993},{"from":1997,"to":2019}]},
     {"id":"hilux","name":"Hilux","yearRanges":[{"from":1970,"to":1971},{"from":1975,"to":1975},{"from":1977,"to":2025}]},
     {"id":"proace","name":"Proace","yearRanges":[{"from":2010,"to":2011},{"from":2013,"to":2025}]},
@@ -274,6 +275,7 @@ export const vehicleModelExpansion: Record<string, VehicleCatalogModel[]> = {
     {"id":"titan","name":"Titan","yearRanges":[{"from":2004,"to":2015},{"from":2017,"to":2024}]},
   ],
   "opel": [
+    {"id":"frontera","name":"Frontera","yearRanges":[{"from":1991,"to":2004},{"from":2025,"to":2026}]},
     {"id":"manta","name":"Manta","yearRanges":[{"from":1971,"to":1989},{"from":1991,"to":1991},{"from":2004,"to":2004}]},
     {"id":"kadett","name":"Kadett","yearRanges":[{"from":1937,"to":1938},{"from":1961,"to":1961},{"from":1963,"to":1963},{"from":1965,"to":1965},{"from":1969,"to":1992},{"from":1995,"to":1995},{"from":2000,"to":2002}]},
     {"id":"monza","name":"Monza","yearRanges":[{"from":1978,"to":1987},{"from":1989,"to":1989}]},
@@ -518,6 +520,7 @@ export const vehicleModelExpansion: Record<string, VehicleCatalogModel[]> = {
     {"id":"100","name":"100","yearRanges":[{"from":1970,"to":1970},{"from":1972,"to":1977},{"from":2005,"to":2006}]},
   ],
   "fiat": [
+    {"id":"grande-panda","name":"Grande Panda","yearRanges":[{"from":2025,"to":2026}]},
     {"id":"ducato","name":"Ducato","yearRanges":[{"from":1982,"to":2025}]},
     {"id":"doblo","name":"Doblò","yearRanges":[{"from":2000,"to":2025}]},
     {"id":"scudo","name":"Scudo","yearRanges":[{"from":1996,"to":2016},{"from":2022,"to":2025}]},
@@ -854,6 +857,7 @@ export const vehicleModelExpansion: Record<string, VehicleCatalogModel[]> = {
     {"id":"seal-6","name":"SEAL 6","yearRanges":[{"from":2025,"to":2025}]},
   ],
   "mg": [
+    {"id":"zs-max","name":"ZS Max","yearRanges":[{"from":2025,"to":2026}]},
     {"id":"zs","name":"ZS","yearRanges":[{"from":2001,"to":2008},{"from":2017,"to":2025}]},
     {"id":"hs","name":"HS","yearRanges":[{"from":2019,"to":2025}]},
     {"id":"mg3","name":"MG3","yearRanges":[{"from":2013,"to":2025}]},
