@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
             kind: notification.kind,
             notificationId: notification.id,
           },
-          priority: "default",
+          priority: notification.kind === "drive_invite" ? "high" : "default",
         })),
       ),
     });
