@@ -55,3 +55,35 @@ for (const make of global) {
   }
 }
 console.log('Global catalog PASS: 20 additional makes, 90 new models, 90 total car makes');
+
+// The expansion must preserve the identity and exact contents of every curated model.
+const baseCatalog=['vehicleCatalog','vehicleCatalogPhase2','vehicleCatalogPhase3','vehicleCatalogPhase4','vehicleCatalogPhase5','vehicleCatalogPhase6'].flatMap(name=>load('src/data/'+name+'.ts')[name]);
+const expansion=load('src/data/vehicleModelExpansion.ts').vehicleModelExpansion;
+const normalize=s=>s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
+assert.equal(baseCatalog.length,90);
+assert.equal(baseCatalog.reduce((n,m)=>n+m.models.length,0),594);
+assert.equal(Object.keys(expansion).length,64);
+assert.equal(Object.values(expansion).reduce((n,m)=>n+m.length,0),938);
+assert.equal(c.completeVehicleCatalog.reduce((n,m)=>n+m.models.length,0),1532);
+assert.deepEqual(c.findVehicleCatalogIdentityIssues(),[]);
+for(const make of baseCatalog){
+  const final=registry.getCatalogVehicleMake('car',make.id);
+  assert.ok(final);
+  assert.deepEqual(final.models.slice(0,make.models.length),make.models);
+  const known=new Set(make.models.flatMap(model=>[normalize(model.id),normalize(model.name)]));
+  for(const model of expansion[make.id]??[]){
+    assert.ok(!known.has(normalize(model.name)),make.id+'/'+model.name);
+    known.add(normalize(model.name));
+    assert.deepEqual(registry.getCatalogVehicleModel('car',make.id,model.id),model);
+    const available=registry.getCatalogVehicleYears('car',make.id,model.id);
+    assert.ok(available.length>0);
+    assert.ok(available.every(y=>Number.isInteger(y)&&y>=1886&&y<=c.VEHICLE_CATALOG_YEAR));
+    assert.equal(new Set(available).size,available.length);
+    for(const range of model.yearRanges) {
+      assert.ok(Number.isInteger(range.from)&&Number.isInteger(range.to)&&range.from<=range.to);
+      assert.ok(available.includes(range.from)&&available.includes(range.to));
+    }
+  }
+}
+assert.ok(Object.keys(expansion).every(id=>baseCatalog.some(m=>m.id===id)));
+console.log('Model expansion PASS: 90 makes, 1532 total models, 938 additions across 64 makes; all 594 previous models preserved.');
