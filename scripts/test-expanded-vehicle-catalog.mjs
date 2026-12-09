@@ -23,7 +23,7 @@ const greek=load('src/data/vehicleCatalogPhase5.ts').vehicleCatalogPhase5;
 assert.equal(greek.length,20);
 assert.equal(greek.reduce((sum,make)=>sum+make.models.length,0),63);
 const registry=load('src/data/vehicleCatalogRegistry.ts');
-assert.equal(registry.getCatalogForVehicleType('car').length,70);
+assert.equal(registry.getCatalogForVehicleType('car').length,90);
 for (const make of greek) {
   assert.equal(registry.getCatalogVehicleMake('car',make.id)?.name,make.name);
   for (const model of make.models) {
@@ -35,4 +35,23 @@ for (const make of greek) {
     if(last!==null) { assert.ok(years.includes(last)); assert.ok(!years.includes(last+1)); }
   }
 }
-console.log('Greek catalog PASS: 20 additional makes, 63 models, 70 total car makes; registry and year ranges verified');
+console.log('Greek catalog PASS: 20 additional makes, 63 models; registry and year ranges verified');
+
+const global=load('src/data/vehicleCatalogPhase6.ts').vehicleCatalogPhase6;
+assert.equal(global.length,20);
+assert.equal(global.reduce((sum,make)=>sum+make.models.length,0),90);
+for (const make of global) {
+  assert.equal(registry.getCatalogVehicleMake('car',make.id)?.name,make.name);
+  for(const model of make.models){
+    assert.equal(registry.getCatalogVehicleModel('car',make.id,model.id)?.name,model.name);
+    const years=registry.getCatalogVehicleYears('car',make.id,model.id);
+    assert.ok(years.length>0,make.id+'/'+model.id);
+    assert.equal(new Set(years).size,years.length);
+    for (const range of model.yearRanges) {
+      assert.ok(years.includes(range.from));
+      if(range.to!==null) assert.ok(years.includes(range.to));
+    }
+    for(const year of years) assert.ok(model.yearRanges.some(r=>year>=r.from&&year<=(r.to??c.VEHICLE_CATALOG_YEAR)));
+  }
+}
+console.log('Global catalog PASS: 20 additional makes, 90 new models, 90 total car makes');
