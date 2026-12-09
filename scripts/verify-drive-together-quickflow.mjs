@@ -379,6 +379,36 @@ assert(
   "Only the host may open invitations when capacity is available.",
 );
 
+assert(
+  /const hideRootTabs =\s*driveTogetherPanelVisible \|\| driveTogetherOpen \|\| Boolean\(driveTogetherNavigation\) \|\| isRouteFocusMode;/.test(map),
+  "Root tabs must yield immediately to a requested Drive Together panel.",
+);
+
+assert(
+  /useLayoutEffect\(\(\) => \{\s*navigation\.setOptions\(\{\s*tabBarStyle: hideRootTabs[\s\S]{0,130}\}, \[hideRootTabs, navigation\]\);/.test(map),
+  "Root tab options must update during layout without cleanup on every visibility change.",
+);
+
+assert(
+  /\{selectedDriverId && selectedDriver && !hideRootTabs \? \(/.test(map),
+  "Driver card must not overlap exclusive bottom chrome.",
+);
+
+assert(
+  /useLayoutEffect\(\(\) => \{\s*onPanelVisibilityChange\(sheetPresented\);/.test(layer),
+  "Retained sheet must own bottom chrome until exit completes.",
+);
+
+assert(
+  /const available = Math\.max\(0, windowHeight - topOffset - bottomOffset\);[\s\S]{0,380}const medium = Math\.min\(\s*expanded,/.test(sheet),
+  "All sheet snap heights must fit the current viewport.",
+);
+
+assert(
+  /accessibilityActions=\{\[\{ name: 'increment' \}, \{ name: 'decrement' \}\]\}/.test(sheet),
+  "Sheet handle must expose accessible snap adjustments.",
+);
+
 if (!process.exitCode) {
   console.log('Drive Together shared-destination static contract passed.');
 }
