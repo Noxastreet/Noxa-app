@@ -407,6 +407,7 @@ export function DriveTogetherMapLayer({
   const autoShareIntentRef = useRef<QuickDriveAutoShareIntent | null>(null);
   const shareOperationRef = useRef(0);
   const shareBusyRef = useRef(false);
+  const inviteBusyRef = useRef(false);
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => setForeground(state === 'active'));
@@ -1266,10 +1267,12 @@ export function DriveTogetherMapLayer({
       !draftDestination
       || selectedFriendIds.size < 1
       || working
+      || inviteBusyRef.current
     ) {
       return;
     }
 
+    inviteBusyRef.current = true;
     setWorking(true);
     setError(null);
     try {
@@ -1297,6 +1300,7 @@ export function DriveTogetherMapLayer({
           : 'Drive Together could not be created.',
       );
     } finally {
+      inviteBusyRef.current = false;
       setWorking(false);
     }
   }, [
@@ -1505,35 +1509,60 @@ export function DriveTogetherMapLayer({
   }, [transitionComposerMode]);
 
   const openInviteComposer = useCallback(() => {
+    if (!isHost || !roomId || occupiedSlots >= 8 || working) return;
     transitionComposerMode('invite-drivers', 'forward');
     setSelectedFriendIds(new Set());
     setSheetSnap('expanded');
     setError(null);
     if (!friendsLoaded) void loadFriends();
-  }, [friendsLoaded, loadFriends, transitionComposerMode]);
+  }, [friendsLoaded, isHost, loadFriends, occupiedSlots, roomId, transitionComposerMode, working]);
 
   const inviteSelectedDrivers = useCallback(async () => {
-    if (!roomId || selectedFriendIds.size < 1 || working) return;
+    if (!roomId || !isHost || working || inviteBusyRef.current) return;
+    const availableIds = new Set(availableInviteFriends.map((friend) => friend.id));
+    const targets = [...selectedFriendIds].filter((id) => availableIds.has(id));
+    if (!targets.length || targets.length > Math.max(0, 8 - occupiedSlots)) return;
+    inviteBusyRef.current = true;
     setWorking(true);
     setError(null);
     try {
-      for (const userId of selectedFriendIds) {
+      for (const userId of targets) {
         await inviteQuickDriveUser(roomId, userId);
+        // Keep only unsent selections so a partial failure can be retried.
+        setSelectedFriendIds((current) => {
+          const next = new Set(current);
+          next.delete(userId);
+          return next;
+        });
       }
       setSelectedFriendIds(new Set());
       transitionComposerMode('room', 'back');
       setSheetSnap('medium');
       await refreshDetails(roomId);
     } catch (inviteError) {
+      // A response may be lost after the server accepted an invitation.
+      // Reconcile before allowing the user to retry.
+      const latest = await refreshDetails(roomId);
+      if (latest) {
+        const unavailable = new Set([
+          ...latest.participants.filter((p) => p.status === 'accepted' || p.status === 'active').map((p) => p.userId),
+          ...latest.invitations.filter((i) => i.status === 'invited').map((i) => i.invitedUserId),
+        ]);
+        setSelectedFriendIds((current) => new Set([...current].filter((id) => !unavailable.has(id))));
+      }
       setError(
         inviteError instanceof Error
           ? inviteError.message
           : 'Drivers could not be invited.',
       );
     } finally {
+      inviteBusyRef.current = false;
       setWorking(false);
     }
   }, [
+    availableInviteFriends,
+    isHost,
+    occupiedSlots,
     refreshDetails,
     roomId,
     selectedFriendIds,
@@ -1841,6 +1870,7 @@ export function DriveTogetherMapLayer({
       composerMode === 'invite-drivers'
         ? availableInviteFriends
         : friends;
+    const selectedCount = source.filter((friend) => selectedFriendIds.has(friend.id)).length;
     const title =
       composerMode === 'invite-drivers'
         ? t("Add drivers")
@@ -1931,8 +1961,9 @@ export function DriveTogetherMapLayer({
             {source.map((friend) => {
               const selected = selectedFriendIds.has(friend.id);
               return (
-                <NoxaMotionPressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} accessibilityLabel={friend.displayName}
+                <NoxaMotionPressable accessibilityRole="checkbox" accessibilityState={{ checked: selected, disabled: working }} accessibilityLabel={friend.displayName}
                   key={friend.id}
+                  disabled={working}
                   onPress={() => toggleFriend(friend.id)}
                   style={[
                     styles.friendRow,
@@ -1970,9 +2001,10 @@ export function DriveTogetherMapLayer({
         )}
 
         <View style={styles.stickyActions}>
+          {error ? <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text> : null}
           {composerMode === 'create-friends' ? renderAutoShareChoice('create') : null}
           <PrimaryAction
-            disabled={selectedFriendIds.size < 1}
+            disabled={selectedCount < 1 || selectedCount > maxSelectableFriends || (composerMode === 'invite-drivers' && !isHost)}
             icon="paper-plane-outline"
             onPress={() => {
               if (composerMode === 'invite-drivers') {
@@ -1981,11 +2013,7 @@ export function DriveTogetherMapLayer({
                 void createRoom();
               }
             }}
-            title={
-              composerMode === 'invite-drivers'
-                ? t("Invite drivers: {count}", { count: String(selectedFriendIds.size) })
-                : t("Invite drivers: {count}", { count: String(selectedFriendIds.size) })
-            }
+            title={t("Invite drivers: {count}", { count: String(selectedCount) })}
             working={working}
           />
         </View>
@@ -2265,9 +2293,10 @@ export function DriveTogetherMapLayer({
           </View>
         ) : (
           <View style={styles.quickActions}>
-            <NoxaMotionPressable accessibilityRole="button"
+            <NoxaMotionPressable accessibilityRole="button" accessibilityState={{ disabled: !isHost || occupiedSlots >= 8 || working }}
+              disabled={!isHost || occupiedSlots >= 8 || working}
               onPress={openInviteComposer}
-              style={styles.quickAction}>
+              style={[styles.quickAction, (!isHost || occupiedSlots >= 8 || working) && styles.actionDisabled]}>
               <Ionicons name="person-add-outline" size={18} color={colors.text} />
               <Text style={styles.quickActionText}>{t("Add driver")}</Text>
             </NoxaMotionPressable>
