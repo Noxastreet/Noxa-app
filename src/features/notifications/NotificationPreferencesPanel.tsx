@@ -13,9 +13,9 @@ const categories = [
   ['events_enabled', 'Event alerts'],
   ['messages_enabled', 'Message alerts'],
 ] as const;
-type Key = typeof categories[number][0];
+type Key = 'push_enabled' | typeof categories[number][0];
 type Preferences = Record<Key, boolean>;
-const defaults: Preferences = { social_enabled: true, crews_enabled: true, events_enabled: true, messages_enabled: true };
+const defaults: Preferences = { push_enabled: true, social_enabled: true, crews_enabled: true, events_enabled: true, messages_enabled: true };
 
 export function NotificationPreferencesPanel() {
   const { t } = useLanguage();
@@ -41,7 +41,7 @@ export function NotificationPreferencesPanel() {
         if (!session?.user) { setSignedOut(true); return; }
         const userId = session.user.id;
         const { data, error: loadError } = await supabase.from('notification_preferences')
-          .select('social_enabled,crews_enabled,events_enabled,messages_enabled').eq('user_id', userId).maybeSingle();
+          .select('push_enabled,social_enabled,crews_enabled,events_enabled,messages_enabled').eq('user_id', userId).maybeSingle();
         if (!alive || current !== generation.current) return;
         if (loadError) throw loadError;
         scope.current = { userId, generation: current };
@@ -78,11 +78,15 @@ export function NotificationPreferencesPanel() {
       {signedOut ? <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/sign-in')}><Text style={styles.label}>{t('Please sign in to manage push notifications.')}</Text></NoxaMotionPressable> : null}
       {error ? <NoxaMotionPressable accessibilityRole="button" onPress={() => setReload(value => value + 1)}><Text style={styles.label}>{t('Notification settings could not be saved or loaded.')} {t('Tap to retry.')}</Text></NoxaMotionPressable> : null}
       {!values && !error && !signedOut ? <ActivityIndicator color={colors.primary} /> : null}
+      {values ? <View style={styles.row}>
+        <Text style={styles.label}>{t('Allow remote push notifications')}</Text>
+        <Switch accessibilityLabel={t('Allow remote push notifications')} value={values.push_enabled} disabled={busy} onValueChange={enabled => void save('push_enabled', enabled)} />
+      </View> : null}
       {values ? categories.map(([key, label]) => <View key={key} style={styles.row}>
         <Text style={styles.label}>{t(label)}</Text>
-        <Switch accessibilityLabel={t(label)} value={values[key]} disabled={busy} onValueChange={enabled => void save(key, enabled)} />
+        <Switch accessibilityLabel={t(label)} value={values[key]} disabled={busy || !values.push_enabled} onValueChange={enabled => void save(key, enabled)} />
       </View>) : null}
-      <Text style={styles.hint}>{t('These settings control push alerts, not your in-app notification history.')}</Text>
+      <Text style={styles.hint}>{t('Remote push settings apply to all your devices. In-app history and saved event reminders remain separate.')}</Text>
   </View>;
 }
 const styles = StyleSheet.create({
