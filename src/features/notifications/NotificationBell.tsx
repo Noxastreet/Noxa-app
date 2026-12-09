@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useCallback, useState, type ReactNode } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { supabase } from '@/src/lib/supabase';
 
 export function NotificationBell({ children }: { children: ReactNode }) {
@@ -28,7 +28,7 @@ export function NotificationBell({ children }: { children: ReactNode }) {
     const foreground = AppState.addEventListener('change', state => {
       if (state === 'active') void refresh();
     });
-    const incoming = Notifications.addNotificationReceivedListener(() => { void refresh(); });
+    const incoming = Platform.OS === 'web' ? null : Notifications.addNotificationReceivedListener(() => { void refresh(); });
     const { data: auth } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
         revision += 1;
@@ -40,7 +40,7 @@ export function NotificationBell({ children }: { children: ReactNode }) {
       alive = false;
       clearInterval(timer);
       foreground.remove();
-      incoming.remove();
+      incoming?.remove();
       auth.subscription.unsubscribe();
       setCount(0);
     };
