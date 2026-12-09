@@ -167,6 +167,7 @@ type RouteManeuver = {
   durationSeconds: number;
 };
 type RouteResult = {
+  provider?: string;
   coordinates: LatLng[];
   distanceMeters: number;
   durationSeconds: number;
@@ -2776,13 +2777,14 @@ export default function LiveMapScreen() {
               : "Route is unavailable right now. Please retry.";
       } else if (
         data &&
+        (data.provider === 'mapbox-driving-traffic' || data.provider === 'openrouteservice-fastest') &&
         Array.isArray(data.coordinates) &&
         data.coordinates.length >= 2 &&
         data.coordinates.every((point) =>
           hasValidLatLng(point.latitude, point.longitude),
         ) &&
         Number.isFinite(data.distanceMeters) && data.distanceMeters > 0 &&
-        Number.isFinite(data.durationSeconds) && data.durationSeconds >= 0
+        Number.isFinite(data.durationSeconds) && data.durationSeconds > 0
       ) {
         nextRoute = data;
       } else {
