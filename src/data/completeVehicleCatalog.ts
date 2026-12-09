@@ -11,6 +11,7 @@ import { vehicleCatalogPhase3 } from "./vehicleCatalogPhase3";
 import { vehicleCatalogPhase4 } from "./vehicleCatalogPhase4";
 import { vehicleCatalogPhase5 } from "./vehicleCatalogPhase5";
 import { vehicleCatalogPhase6 } from "./vehicleCatalogPhase6";
+import { vehicleModelExpansion } from "./vehicleModelExpansion";
 
 export const completeVehicleCatalog: VehicleCatalogMake[] = [
   ...vehicleCatalog,
@@ -19,7 +20,10 @@ export const completeVehicleCatalog: VehicleCatalogMake[] = [
   ...vehicleCatalogPhase4,
   ...vehicleCatalogPhase5,
   ...vehicleCatalogPhase6,
-];
+].map((make) => {
+  const extra = vehicleModelExpansion[make.id];
+  return extra?.length ? { ...make, models: [...make.models, ...extra] } : make;
+});
 
 export function getCompleteVehicleMake(makeId: string) {
   return completeVehicleCatalog.find((make) => make.id === makeId) ?? null;
