@@ -9,6 +9,10 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Allow remote push notifications": {"ru":"Разрешить push-уведомления","el":"Να επιτρέπονται οι ειδοποιήσεις push"},
+  "Remote push settings apply to all your devices. In-app history and saved event reminders remain separate.": {"ru":"Настройки push действуют на всех ваших устройствах. История и напоминания о сохранённых мероприятиях остаются отдельными.","el":"Οι ρυθμίσεις push ισχύουν για όλες τις συσκευές σας. Το ιστορικό και οι υπενθυμίσεις αποθηκευμένων εκδηλώσεων παραμένουν ξεχωριστά."},
+  "Device connected": {"ru":"Устройство подключено","el":"Η συσκευή συνδέθηκε"},
+  "Your account notification settings determine which push alerts you receive.": {"ru":"Настройки вашего аккаунта определяют, какие push-уведомления вы получаете.","el":"Οι ρυθμίσεις του λογαριασμού σας καθορίζουν ποιες ειδοποιήσεις push λαμβάνετε."},
   "Notification settings": {"ru":"Настройки уведомлений","el":"Ρυθμίσεις ειδοποιήσεων"},
   "Manage how NOXA notifies you": {"ru":"Управляйте уведомлениями NOXA","el":"Διαχειριστείτε τις ειδοποιήσεις NOXA"},
   "Device notifications": {"ru":"Уведомления устройства","el":"Ειδοποιήσεις συσκευής"},

@@ -7,6 +7,7 @@ declare const Deno: {
 };
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
 const JSON_HEADERS = {
   "Cache-Control": "no-store",
   "Content-Type": "application/json",
@@ -85,6 +86,55 @@ function categoryEnabled(
   return preferences?.[key] !== false;
 }
 
+// Read-only diagnostics: Expo provider acceptance is not handset delivery.
+async function checkPushReceipts(
+  admin: ReturnType<typeof createClient>,
+  notificationId: string,
+) {
+  const { data: row, error } = await admin.from("notifications")
+    .select("push_ticket_ids")
+    .eq("id", notificationId)
+    .maybeSingle();
+  if (error) return response({ error: "Receipt lookup failed." }, 500);
+  if (!row) return response({ error: "Notification not found." }, 404);
+
+  const ids = [...new Set(
+    (Array.isArray(row.push_ticket_ids) ? row.push_ticket_ids : [])
+      .filter((id): id is string => typeof id === "string" && id.length > 0),
+  )];
+  if (ids.length > 1000) return response({ error: "Too many receipt IDs." }, 400);
+  if (!ids.length) return response({ success: true, checked: 0, accepted_by_provider: 0, rejected: 0, unavailable: 0 });
+
+  try {
+    const result = await fetch(EXPO_RECEIPTS_URL, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!result.ok) return response({ error: "Expo receipt service unavailable." }, 502);
+    const payload = await result.json();
+    if (!payload?.data || typeof payload.data !== "object" || Array.isArray(payload.data) ||
+        (Array.isArray(payload.errors) && payload.errors.length > 0)) {
+      return response({ error: "Invalid Expo receipt response." }, 502);
+    }
+    let accepted = 0;
+    let rejected = 0;
+    let unavailable = 0;
+    for (const id of ids) {
+      const receipt = Object.hasOwn(payload.data, id) ? payload.data[id] : null;
+      if (receipt?.status === "ok") accepted += 1;
+      else if (receipt?.status === "error") rejected += 1;
+      else unavailable += 1;
+    }
+    // Never retry or disable devices from aggregate receipts: old ticket rows
+    // have no trustworthy ticket-to-device association.
+    return response({ success: true, checked: ids.length, accepted_by_provider: accepted, rejected, unavailable });
+  } catch {
+    return response({ error: "Expo receipt service unavailable." }, 502);
+  }
+}
+
 async function finishNotification(
   admin: ReturnType<typeof createClient>,
   notificationId: string,
@@ -145,6 +195,8 @@ Deno.serve(async (req) => {
   if (!notificationId) {
     return response({ error: "Notification ID is required." }, 400);
   }
+
+  if (body.action === "check_receipts") return checkPushReceipts(admin, notificationId);
 
   const { data: claimedRows, error: claimError } = await admin.rpc(
     "noxa_claim_push_notification",
@@ -218,7 +270,7 @@ Deno.serve(async (req) => {
             kind: notification.kind,
             notificationId: notification.id,
           },
-          priority: "default",
+          priority: notification.kind === "drive_invite" ? "high" : "default",
         })),
       ),
     });
