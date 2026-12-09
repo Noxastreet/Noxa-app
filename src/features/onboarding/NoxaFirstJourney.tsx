@@ -16,6 +16,7 @@ import { JourneyMap } from './JourneyMap';
 type Props = {
   mode: 'welcome' | 'replay';
   onFinish: () => void;
+  onLanguage?: () => void;
   onSignIn?: () => void;
   onTerms?: () => void;
   onPrivacy?: () => void;
@@ -43,7 +44,7 @@ const SECTIONS = [
 const ENTER = FadeIn.duration(220).reduceMotion(ReduceMotion.System);
 const EXIT = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
 
-export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy }: Props) {
+export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy, onLanguage }: Props) {
   const { t } = useLanguage();
   const { height, fontScale } = useWindowDimensions();
   const focused = useIsFocused();
@@ -71,8 +72,9 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
     <View style={styles.root}>
       <View style={styles.top}>
         {step > 0 ? <NoxaIconButton icon="chevron-back" accessibilityLabel={t("Previous step")} variant="ghost" onPress={previous} /> : <NoxaCompactLogo />}
-        <Text style={styles.progress} accessibilityLabel={'Step ' + (step + 1) + ' of ' + STEPS.length}>{step + 1} / {STEPS.length}</Text>
-        <NoxaMotionPressable accessibilityRole="button" onPress={onFinish} style={styles.linkTarget}><Text style={styles.link}>{replay ? t("Close") : 'Skip tour'}</Text></NoxaMotionPressable>
+        {!replay && onLanguage && <NoxaIconButton icon="globe-outline" accessibilityLabel={t('Change language')} variant="ghost" onPress={onLanguage} />}
+        <Text style={styles.progress} accessibilityLabel={t('Step {current} of {total}', {current: String(step + 1), total: String(STEPS.length)})}>{step + 1} / {STEPS.length}</Text>
+        <NoxaMotionPressable accessibilityRole="button" onPress={onFinish} style={styles.linkTarget}><Text style={styles.link}>{replay ? t("Close") : t('Skip tour')}</Text></NoxaMotionPressable>
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, compact && styles.pageCompact]} showsVerticalScrollIndicator={false}>
@@ -96,24 +98,24 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
               <View pointerEvents="box-none" style={styles.mapAction}>
                 {step === 0
                   ? <NoxaIconButton icon="navigate-outline" accessibilityLabel={t("Preview Drive Together")} variant="overlay" onPress={next} />
-                  : <NoxaIconButton icon={destinationSelected ? 'close-outline' : 'location-outline'} accessibilityLabel={destinationSelected ? 'Stop demo drive' : 'Preview group drive'} variant="overlay" onPress={() => setDestinationSelected(value => !value)} />}
+                  : <NoxaIconButton icon={destinationSelected ? 'close-outline' : 'location-outline'} accessibilityLabel={destinationSelected ? t('Stop demo drive') : t('Preview group drive')} variant="overlay" onPress={() => setDestinationSelected(value => !value)} />}
               </View>
             </View>
 
             <View style={styles.details}>
               <Animated.View key={STEPS[step]} entering={ENTER} exiting={EXIT} style={styles.copy}>
-                <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={styles.title}>{step === 0 ? 'Explore NOXA' : t("Drive together")}</Text>
-                <Text style={styles.body}>{step === 0 ? 'Discover drivers, crews and events on the map.' : 'Invite friends, choose a destination and follow a shared route.'}</Text>
+                <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={styles.title}>{step === 0 ? t('Explore NOXA') : t("Drive together")}</Text>
+                <Text style={styles.body}>{step === 0 ? t('Discover drivers, crews and events on the map.') : t('Invite friends, choose a destination and follow a shared route.')}</Text>
               </Animated.View>
               {privacyOpen ? (
                 <Animated.View entering={ENTER} style={styles.copy}>
                   <Text style={styles.sectionLabel}>{t("Visibility preview")}</Text>
-                  <NoxaSegmentedControl<Audience> accessibilityLabel={t("Preview audience")} value={audience} options={AUDIENCES} onChange={setAudience} />
-                  <Text style={styles.body}>{audienceDescription[audience]} {t("Live Drive lasts up to four hours and can be stopped at any time.")}</Text>
+                  <NoxaSegmentedControl<Audience> accessibilityLabel={t("Preview audience")} value={audience} options={AUDIENCES.map(option => ({...option, label: t(option.label)}))} onChange={setAudience} />
+                  <Text style={styles.body}>{t(audienceDescription[audience])} {t("Live Drive lasts up to four hours and can be stopped at any time.")}</Text>
                   <Text style={styles.note}>{t("Preview only. Your actual location sharing is unchanged.")}</Text>
                 </Animated.View>
               ) : step === 1 ? (
-                <NoxaButton variant="secondary" title={destinationSelected ? 'Stop demo drive' : 'Start demo drive'} onPress={() => setDestinationSelected(value => !value)} />
+                <NoxaButton variant="secondary" title={destinationSelected ? t('Stop demo drive') : t('Start demo drive')} onPress={() => setDestinationSelected(value => !value)} />
               ) : (
                 <NoxaMotionPressable accessibilityRole="button" onPress={() => setPrivacyOpen(true)} style={styles.inlineAction}>
                   <Ionicons name="eye-off-outline" size={18} color={colors.textMuted} />
@@ -127,7 +129,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
         ) : (
           <Animated.View entering={ENTER} style={styles.product}>
             <NoxaRootHeader title={t("Your NOXA")} subtitle={t("Explore the tools you'll use after signing in.")} />
-            <NoxaSegmentedControl<Section> accessibilityLabel={t("Explore NOXA sections")} value={section} options={SECTIONS} onChange={setSection} />
+            <NoxaSegmentedControl<Section> accessibilityLabel={t("Explore NOXA sections")} value={section} options={SECTIONS.map(option => ({...option, label: t(option.label)}))} onChange={setSection} />
             <Animated.View key={section} entering={ENTER} exiting={EXIT} style={styles.productContent}>
               {section === 'garage' ? (
                 <>
@@ -135,7 +137,7 @@ export function NoxaFirstJourney({ mode, onFinish, onSignIn, onTerms, onPrivacy 
                   {getVehicleTypePickerItems().map(item => (
                     <VehicleTypeCard key={item.motionKey} item={item} selected={vehicle === item.vehicleType} onPress={() => setVehicle(item.vehicleType)} />
                   ))}
-                  <Text style={styles.note}>{vehicle ? 'Selected for preview only. Add your vehicle after creating your account.' : 'Add a car or motorcycle whenever you are ready.'}</Text>
+                  <Text style={styles.note}>{vehicle ? t('Selected for preview only. Add your vehicle after creating your account.') : t('Add a car or motorcycle whenever you are ready.')}</Text>
                 </>
               ) : (
                 <>
