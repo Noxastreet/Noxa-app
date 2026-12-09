@@ -8,7 +8,7 @@ import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -945,17 +945,18 @@ export default function LiveMapScreen() {
   const [driveTogetherNavigation, setDriveTogetherNavigation] =
     useState<DriveTogetherNavigationOverlay | null>(null);
 
+  // Claim the bottom chrome before the opening animation begins, and
+  // release it only after the retained sheet has finished closing.
   const hideRootTabs =
-    driveTogetherPanelVisible || Boolean(driveTogetherNavigation) || isRouteFocusMode;
-  useEffect(() => {
+    driveTogetherPanelVisible || driveTogetherOpen || Boolean(driveTogetherNavigation) || isRouteFocusMode;
+  useLayoutEffect(() => {
     navigation.setOptions({
       tabBarStyle: hideRootTabs ? { display: "none" } : undefined,
     });
-
-    return () => {
-      navigation.setOptions({ tabBarStyle: undefined });
-    };
   }, [hideRootTabs, navigation]);
+  useLayoutEffect(() => () => {
+    navigation.setOptions({ tabBarStyle: undefined });
+  }, [navigation]);
   const [isDriveTogetherFollowing, setIsDriveTogetherFollowing] = useState(false);
   const [isDriveTogetherDestinationPicking, setIsDriveTogetherDestinationPicking] =
     useState(false);
@@ -3727,7 +3728,7 @@ export default function LiveMapScreen() {
           />
         ) : null}
 
-        {selectedDriverId && selectedDriver ? (
+        {selectedDriverId && selectedDriver && !hideRootTabs ? (
           <MapDriverCard
             key={`${selectedDriverId}:${Boolean(selectedDriver.is_relevant)}`}
             bottomOffset={eventCardBottom}

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -1698,13 +1698,13 @@ export function DriveTogetherMapLayer({
   const sheetVisible = panelOpen;
   const sheetPresented = sheetVisible || sheetRetained;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (sheetVisible) setSheetRetained(true);
   }, [sheetVisible]);
 
   const handleSheetHidden = useCallback(() => setSheetRetained(false), []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onPanelVisibilityChange(sheetPresented);
   }, [onPanelVisibilityChange, sheetPresented]);
 

@@ -46,18 +46,18 @@ export function DriveTogetherSheet({
   const reduceMotion = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
   const heights = useMemo(() => {
-    const available = Math.max(
-      COLLAPSED_HEIGHT + 160,
-      windowHeight - topOffset - bottomOffset,
-    );
+    // Respect the actual viewport even on compact or rotated devices.
+    const available = Math.max(0, windowHeight - topOffset - bottomOffset);
     const expanded = Math.min(EXPANDED_MAX_HEIGHT, available);
+    const collapsed = Math.min(COLLAPSED_HEIGHT, expanded);
     const medium = Math.min(
+      expanded,
       MEDIUM_HEIGHT,
-      Math.max(COLLAPSED_HEIGHT + 110, expanded - 140),
+      Math.max(collapsed, collapsed + 110, expanded - 140),
     );
 
     return {
-      collapsed: COLLAPSED_HEIGHT,
+      collapsed,
       medium,
       expanded,
     } satisfies Record<DriveTogetherSheetSnap, number>;
@@ -206,6 +206,17 @@ export function DriveTogetherSheet({
       <View
         accessibilityLabel={t("Drive Together panel")}
         accessibilityRole="adjustable"
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        accessibilityValue={{ min: 0, max: 2, now: snap === 'collapsed' ? 0 : snap === 'medium' ? 1 : 2 }}
+        onAccessibilityAction={({ nativeEvent }) => {
+          if (!visibleRef.current) return;
+          const target = nativeEvent.actionName === 'increment'
+            ? snap === 'collapsed' ? 'medium' : 'expanded'
+            : nativeEvent.actionName === 'decrement'
+              ? snap === 'expanded' ? 'medium' : 'collapsed'
+              : snap;
+          if (target !== snap) onSnapChange(target);
+        }}
         style={styles.handleArea}
         {...panResponder.panHandlers}>
         <View style={styles.handle} />
