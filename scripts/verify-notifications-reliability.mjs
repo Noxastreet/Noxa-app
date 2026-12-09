@@ -98,9 +98,12 @@ assert(
     && /syncUpcomingEventReminders\(session.user.id\)\.catch/.test(registerBody),
   'Remote registration must not depend on local event reminder success.',
 );
+const settingsScreen = fs.readFileSync('app/notification-settings.tsx', 'utf8');
+const settings = fs.readFileSync('app/settings.tsx', 'utf8');
+const layout = fs.readFileSync('app/_layout.tsx', 'utf8');
 assert(
-  /requestAndRegisterCurrentPushDevice\(\)/.test(source) && /Linking.openSettings\(\)/.test(source),
-  'Activity inbox must expose explicit push permission recovery.',
+  /requestAndRegisterCurrentPushDevice\(\)/.test(settingsScreen) && /Linking.openSettings\(\)/.test(settingsScreen),
+  'Dedicated settings must expose explicit push permission recovery.',
 );
 
 
@@ -114,7 +117,10 @@ assert(/clearInterval\(timer\)/.test(bell) && /auth.subscription.unsubscribe\(\)
 assert(/\.eq\('user_id', userId\)\.in\('id', ids\)\.is\('read_at', null\)/.test(history), 'Read updates must be restricted to the displayed notification IDs and current account.');
 assert(/nullsFirst: true/.test(history) && /openNotificationData\(/.test(history), 'Unread history must remain reachable and use the same safe notification route selection.');
 assert(/\.upsert\(\{ user_id: target.userId, \[key\]: enabled \}/.test(preferences) && /scope.current !== target/.test(preferences), 'Category writes must be scoped to the current account and change only the selected flag.');
-assert(/<NotificationPreferencesPanel \/>/.test(source) && /<NotificationHistory \/>/.test(source), 'Both notification panels must be reachable inside the activity inbox.');
+assert(/<NotificationPreferencesPanel \/>/.test(settingsScreen) && /<NotificationHistory \/>/.test(source), 'Separate settings and inbox must keep both panels reachable.');
+assert(!/NotificationPreferencesPanel|requestAndRegisterCurrentPushDevice/.test(source), 'Inbox must not contain configuration controls.');
+assert(/router.push\('\/notification-settings' as Href\)/.test(settings), 'Settings must link to the dedicated notification screen.');
+assert(/<Stack.Screen name="notification-settings"/.test(layout), 'Dedicated notification route must be registered.');
 
 if (!process.exitCode) {
   console.log('Notifications reliability contract passed.');
