@@ -9,6 +9,8 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Vehicle data sources": {"ru":"Источники данных об автомобилях","el":"Πηγές δεδομένων οχημάτων"},
+  "Vehicle model and year data includes UK DfT / DVLA and US DOE / EPA records.": {"ru":"Данные о моделях и годах выпуска включают записи британских DfT / DVLA и американских DOE / EPA.","el":"Τα δεδομένα μοντέλων και ετών περιλαμβάνουν αρχεία των βρετανικών DfT / DVLA και των αμερικανικών DOE / EPA."},
   "Choose your language": {"ru":"Выберите язык","el":"Επιλέξτε τη γλώσσα σας"},
   "You can change your language anytime in Settings.": {"ru":"Язык можно изменить в настройках в любой момент.","el":"Μπορείτε να αλλάξετε τη γλώσσα σας ανά πάσα στιγμή στις Ρυθμίσεις."},
   "Change language": {"ru":"Изменить язык","el":"Αλλαγή γλώσσας"},
