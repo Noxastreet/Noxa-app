@@ -158,6 +158,7 @@ export default function RootLayout() {
           <Stack.Screen name="reset-password" />
           <Stack.Screen name="auth/callback" options={{ gestureEnabled: false }} />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="notification-settings" options={detailScreenOptions} />
           <Stack.Screen name="settings" />
           <Stack.Screen name="languages" options={detailScreenOptions} />
           <Stack.Screen name="blocked-users" />

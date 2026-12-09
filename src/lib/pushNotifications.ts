@@ -63,6 +63,7 @@ async function ensureNotificationPermission() {
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
 
+  if (!current.canAskAgain) return false;
   const requested = await Notifications.requestPermissionsAsync();
   return requested.granted;
 }
@@ -275,11 +276,9 @@ export async function registerCurrentPushDevice() {
   if (!session?.user) return null;
 
   // Never show the system permission prompt just because the main tabs mounted.
-  // The prompt is requested from a clear user action (saving/organizing an event).
+  // The prompt is requested from a clear user action or onboarding.
   const permissions = await Notifications.getPermissionsAsync();
   if (!permissions.granted) return null;
-
-  await syncUpcomingEventReminders(session.user.id);
 
   const projectId = easProjectId();
   if (!projectId) {
@@ -290,6 +289,10 @@ export async function registerCurrentPushDevice() {
     await Notifications.getExpoPushTokenAsync({ projectId })
   ).data;
   await registerExpoToken(expoPushToken, session.access_token);
+  // Event reminder failures must not prevent receiving invitations or follows.
+  await syncUpcomingEventReminders(session.user.id).catch((error) => {
+    console.warn('[noxa-push] Event reminder sync failed.', error);
+  });
   return expoPushToken;
 }
 

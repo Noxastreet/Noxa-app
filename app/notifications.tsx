@@ -22,6 +22,7 @@ import {
   respondToDriveInvitation,
 } from '@/src/features/group-drive';
 import { supabase } from '@/src/lib/supabase';
+import { NotificationHistory } from '@/src/features/notifications/NotificationHistory';
 import { geometry, colors, radius, spacing, typography } from '@/src/theme';
 
 type ActivityKind = 'crew' | 'drive' | 'event' | 'follow';
@@ -34,6 +35,7 @@ type ActivityItem = {
   subtitle: string;
   timestamp: string;
   startsAt?: string;
+  actorName?: string;
   imageUrl: string | null;
   routeId: string;
 };
@@ -191,7 +193,7 @@ function ActivityRow({
       <ActivityArtwork item={item} />
       <View style={styles.activityCopy}>
         <Text numberOfLines={1} style={styles.activityTitle}>{item.title}</Text>
-        <Text numberOfLines={2} style={styles.activitySubtitle}>{item.kind === 'event' ? item.subtitle : t(item.subtitle)}</Text>
+        <Text numberOfLines={2} style={styles.activitySubtitle}>{item.kind === 'event' ? item.subtitle : t(item.subtitle, item.actorName ? { name: t(item.actorName) } : undefined)}</Text>
         {meta ? <Text style={styles.activityMeta}>{meta}</Text> : null}
 
         {item.kind === 'crew' || item.kind === 'drive' ? (
@@ -276,7 +278,6 @@ export default function NotificationsScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busyInvitationId, setBusyInvitationId] = useState<string | null>(null);
   const requestIdRef = useRef(0);
-
   const loadActivities = useCallback(async (refreshing = false) => {
     const requestId = ++requestIdRef.current;
     if (refreshing) setIsRefreshing(true);
@@ -387,7 +388,8 @@ export default function NotificationsScreen() {
             sourceId: row.id,
             kind: 'crew',
             title: crew.name,
-            subtitle: `${formatProfileName(profilesById.get(row.invited_by))} invited you to join`,
+            subtitle: '{name} invited you to join',
+            actorName: formatProfileName(profilesById.get(row.invited_by)),
             timestamp: row.created_at,
             imageUrl: crew.logo_url,
             routeId: row.crew_id,
@@ -581,7 +583,7 @@ export default function NotificationsScreen() {
             ) : activities.length === 0 ? (
               <NoxaEmptyState
                 icon="checkmark-circle-outline"
-                title={t("You’re all caught up")}
+                title={t("No pending invitations or community activity")}
                 body={t("Group Drive and Crew invitations, upcoming Events and community activity will show here automatically.")}
               />
             ) : (
@@ -612,6 +614,7 @@ export default function NotificationsScreen() {
                 />
               </>
             )}
+            {isSignedIn ? <NotificationHistory /> : null}
           </ScrollView>
         )}
       </View>

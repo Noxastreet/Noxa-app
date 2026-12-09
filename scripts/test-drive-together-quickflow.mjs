@@ -617,3 +617,91 @@ try {
 } finally {
   await db.close();
 }
+
+
+/* Exercise the production room subscription with a deferred HTTP snapshot. */
+{
+  const { default: ts } = await import('typescript');
+  const handlers = new Map();
+  const requests = [];
+  let removed = 0;
+  let ended = 0;
+  const versions = [];
+  const roomId = 'synthetic-room';
+  const channel = {
+    on(_kind, filter, callback) {
+      handlers.set(filter.event, callback);
+      return this;
+    },
+    subscribe(callback) {
+      handlers.set('status', callback);
+      return this;
+    },
+  };
+  const query = {
+    select() { return this; },
+    eq() { return this; },
+    maybeSingle() {
+      return new Promise((resolve) => requests.push(resolve));
+    },
+  };
+  const fakeSupabase = {
+    from() { return query; },
+    channel() { return channel; },
+    async removeChannel() { removed += 1; },
+  };
+  const filename = 'src/features/group-drive/runtime/quickRoomRealtime.ts';
+  const output = ts.transpileModule(fs.readFileSync(path.join(repoRoot, filename), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    fileName: filename,
+  }).outputText;
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', output)(
+    (id) => {
+      assert.equal(id, '@/src/lib/supabase');
+      return { supabase: fakeSupabase };
+    },
+    module, module.exports,
+  );
+  const row = (version) => ({
+    id: roomId, status: 'active', host_id: 'synthetic-host',
+    destination_latitude: 1, destination_longitude: 1,
+    destination_label: 'Synthetic destination', destination_version: version,
+    destination_updated_by: null, destination_updated_at: null,
+    proposed_destination_latitude: null, proposed_destination_longitude: null,
+    proposed_destination_by: null, proposed_destination_at: null,
+  });
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const pending = module.exports.subscribeToQuickDriveRoomState(roomId, {
+    onState: (room) => versions.push(room.destination.version),
+    onEnded: () => { ended += 1; },
+    onError: (error) => { throw error; },
+  });
+  assert.equal(requests.length, 1);
+  handlers.get('UPDATE')();
+  handlers.get('UPDATE')();
+  handlers.get('status')('SUBSCRIBED');
+  assert.equal(requests.length, 1, 'No concurrent HTTP reads');
+  requests[0]({ data: row(1), error: null });
+  const teardown = await pending;
+  try {
+    assert.equal(requests.length, 2, 'Updates during a read trigger one immediate follow-up');
+    requests[1]({ data: row(2), error: null });
+    await flush();
+    assert.deepEqual(versions, [1, 2]);
+    handlers.get('DELETE')({ old: { id: 'other-room' } });
+    assert.equal(requests.length, 2, 'Unrelated deletion must not affect current room');
+    handlers.get('DELETE')({ old: { id: roomId } });
+    assert.equal(ended, 0, 'Deletion event alone is not authoritative');
+    assert.equal(requests.length, 3);
+    requests[2]({ data: null, error: null });
+    await flush();
+    assert.equal(ended, 1);
+    assert.equal(removed, 1);
+    handlers.get('UPDATE')();
+    assert.equal(requests.length, 3, 'Closed room ignores late events');
+    console.log('Quick room reconciliation regression: PASS');
+  } finally {
+    await teardown();
+  }
+}

@@ -1,4 +1,5 @@
 import { useLanguage, getLanguage, translate, localeFor } from '@/src/i18n/language';
+import { NotificationBell } from '@/src/features/notifications/NotificationBell';
 import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
@@ -3466,6 +3467,7 @@ export default function LiveMapScreen() {
                   size={48}
                   variant="overlay"
                 />
+                <NotificationBell>
                 <NoxaIconButton
                   accessibilityHint={t("Open notifications and invitations")}
                   accessibilityLabel={t("Notifications")}
@@ -3478,6 +3480,7 @@ export default function LiveMapScreen() {
                   size={48}
                   variant="overlay"
                 />
+                </NotificationBell>
               </View>
             </View>
 

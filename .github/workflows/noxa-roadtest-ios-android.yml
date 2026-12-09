@@ -1,11 +1,11 @@
-name: NOXA Road Test - iOS TestFlight and Android AAB
+name: NOXA Notifications - iOS TestFlight and Android AAB
 
 # One-shot end-to-end QA build for the consolidated December release candidate.
 # No public release and absolutely no App Store Review submission.
 on:
   push:
     branches:
-      - fix/event-navigation-roadtest-release109
+      - release/notifications-test-20261209
     paths:
       - .github/workflows/noxa-roadtest-ios-android.yml
 
@@ -127,7 +127,7 @@ jobs:
             throw Error('This source commit already has an iOS build. Refusing duplicate paid build.');
           }
           NODE
-          eas build --platform ios --profile production --non-interactive --no-wait --message "NOXA road-test candidate; QA TestFlight only; source ${GITHUB_SHA:0:12}" | tee "$RUNNER_TEMP/noxa-build-start.txt"
+          eas build --platform ios --profile production --non-interactive --no-wait --message "NOXA notifications candidate; QA TestFlight only; source ${GITHUB_SHA:0:12}" | tee "$RUNNER_TEMP/noxa-build-start.txt"
           node - "$RUNNER_TEMP/noxa-build-start.txt" "$GITHUB_ENV" <<'NODE'
           const fs = require('node:fs');
           const text = fs.readFileSync(process.argv[2],'utf8');
@@ -202,8 +202,8 @@ jobs:
           if native.get('CFBundleIdentifier')!='com.karaketidis.noxa':
               raise RuntimeError('Wrong signed bundle identifier')
           version=str(native.get('CFBundleVersion',''))
-          if not version.isdecimal() or int(version)<=109:
-              raise RuntimeError('This build is not newer than previously tested iOS build 109')
+          if not version.isdecimal() or int(version)<=110:
+              raise RuntimeError('This build is not newer than previously tested iOS build 110')
           print('Signed iOS binary: PASS. Build version:',version)
           PY
           rm -f "$RUNNER_TEMP/review.ipa"
@@ -291,7 +291,7 @@ jobs:
           const fs=require('node:fs');
           const result=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
           const b=Array.isArray(result)?result[0]:result;
-          if(b.platform!=='ANDROID' || b.gitCommitHash!==process.env.SOURCE_SHA || b.status!=='FINISHED' || Number(b.appBuildVersion)<=7 || !b.artifacts?.buildUrl) throw Error('Invalid Android build identity, version, status or artifact');
+          if(b.platform!=='ANDROID' || b.gitCommitHash!==process.env.SOURCE_SHA || b.status!=='FINISHED' || Number(b.appBuildVersion)<=8 || !b.artifacts?.buildUrl) throw Error('Invalid Android build identity, version, status or artifact');
           fs.appendFileSync(process.env.GITHUB_ENV,'ARTIFACT_URL='+b.artifacts.buildUrl+'\n');
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Signed Android build: '+b.id+'; versionCode '+b.appBuildVersion+'; source '+b.gitCommitHash+'\n');
           NODE
@@ -305,7 +305,7 @@ jobs:
           grep -F 'jar verified.' "$RUNNER_TEMP/signature-verification.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: NOXA-roadtest-signed-Android-AAB
+          name: NOXA-notifications-signed-Android-AAB
           path: ${{ runner.temp }}/NOXA-android.aab
           if-no-files-found: error
           retention-days: 7
