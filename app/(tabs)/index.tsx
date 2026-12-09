@@ -1006,6 +1006,8 @@ export default function LiveMapScreen() {
   const activeDriversRequestIdRef = useRef(0);
   const activeDriversRefreshInFlightRef = useRef(false);
   const activeDriversRefreshQueuedRef = useRef(false);
+  const activeDriversAbortRef = useRef<AbortController | null>(null);
+  const activeDriversOwnerRef = useRef<string | null | undefined>(undefined);
   const activeDriversRef = useRef<ActiveDriver[]>([]);
   const mapFocusedRef = useRef(false);
   const [isMapFocused, setIsMapFocused] = useState(false);
@@ -1714,6 +1716,12 @@ export default function LiveMapScreen() {
       )
         return;
       const userId = sessionData.session?.user.id;
+      if (activeDriversOwnerRef.current !== (userId ?? null)) {
+        activeDriversOwnerRef.current = userId ?? null;
+        activeDriversRef.current = [];
+        driverBroadcastTargetsRef.current.clear();
+        setActiveDrivers([]);
+      }
       if (!userId) {
         visibilityModeRef.current = "ghost";
         setSharingError("Sign in to become visible on the map.");
@@ -2082,12 +2090,21 @@ export default function LiveMapScreen() {
     }
   }, []);
 
+  const cancelActiveDriverRefresh = useCallback(() => {
+    activeDriversRequestIdRef.current += 1;
+    activeDriversRefreshQueuedRef.current = false;
+    activeDriversAbortRef.current?.abort();
+  }, []);
+
   const refreshActiveDrivers = useCallback(async () => {
+    if (!isMountedRef.current || !mapFocusedRef.current || !isAppForegroundRef.current) return;
     if (activeDriversRefreshInFlightRef.current) {
       activeDriversRefreshQueuedRef.current = true;
       return;
     }
     activeDriversRefreshInFlightRef.current = true;
+    const controller = new AbortController();
+    activeDriversAbortRef.current = controller;
     const requestId = activeDriversRequestIdRef.current + 1;
     activeDriversRequestIdRef.current = requestId;
     // A background reconciliation must not flash the initial loading state.
@@ -2097,6 +2114,7 @@ export default function LiveMapScreen() {
       const { data: sessionData, error: sessionError } =
         await supabase.auth.getSession();
 
+      if (controller.signal.aborted || activeDriversRequestIdRef.current !== requestId) return;
       if (sessionError) {
         logMapDataFailure("drivers", sessionError);
         if (
@@ -2151,10 +2169,12 @@ export default function LiveMapScreen() {
         .gte("longitude", bounds.minLongitude)
         .lte("longitude", bounds.maxLongitude)
         .order("updated_at", { ascending: false })
+        .abortSignal(controller.signal)
         .limit(MAX_MAP_DRIVERS);
 
       if (
-        !isMountedRef.current ||
+        !isMountedRef.current || controller.signal.aborted ||
+        !mapFocusedRef.current || !isAppForegroundRef.current ||
         activeDriversRequestIdRef.current !== requestId
       ) {
         return;
@@ -2213,6 +2233,7 @@ export default function LiveMapScreen() {
       setActiveDrivers(stableDrivers);
       setActiveDriversRequestState("ready");
     } catch (error) {
+      if (controller.signal.aborted) return;
       logMapDataFailure("drivers", error);
       if (
         isMountedRef.current &&
@@ -2221,9 +2242,11 @@ export default function LiveMapScreen() {
         setActiveDriversRequestState("error");
       }
     } finally {
+      activeDriversAbortRef.current = null;
       activeDriversRefreshInFlightRef.current = false;
-      if (activeDriversRefreshQueuedRef.current) {
-        activeDriversRefreshQueuedRef.current = false;
+      const queued = activeDriversRefreshQueuedRef.current;
+      activeDriversRefreshQueuedRef.current = false;
+      if (queued && isMountedRef.current && mapFocusedRef.current && isAppForegroundRef.current) {
         void refreshActiveDrivers();
       }
     }
@@ -2251,6 +2274,15 @@ export default function LiveMapScreen() {
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (!isActive) return;
+        const nextUserId = session?.user.id ?? null;
+        const changedAccount = activeDriversOwnerRef.current !== undefined && activeDriversOwnerRef.current !== nextUserId;
+        if (changedAccount || event === "SIGNED_OUT") {
+          cancelActiveDriverRefresh();
+          activeDriversRef.current = [];
+          driverBroadcastTargetsRef.current.clear();
+          setActiveDrivers([]);
+        }
+        activeDriversOwnerRef.current = nextUserId;
         if (event === "SIGNED_OUT" || !session) {
           activeDriversRef.current = [];
           driverBroadcastTargetsRef.current.clear();
@@ -2268,6 +2300,7 @@ export default function LiveMapScreen() {
           if (!isActive) return;
           void loadCurrentProfile();
           void loadMyDriverIds();
+          if (changedAccount && mapFocusedRef.current && isAppForegroundRef.current) void refreshActiveDrivers();
         }, 0);
       },
     );
@@ -2277,15 +2310,17 @@ export default function LiveMapScreen() {
       liveDriveStartGenerationRef.current += 1;
       isMountedRef.current = false;
       mapFocusedRef.current = false;
-      activeDriversRequestIdRef.current += 1;
+      cancelActiveDriverRefresh();
       activeDriversRef.current = [];
       latestPresencePayloadRef.current = null;
       sharingUserIdRef.current = null;
       authListener.subscription.unsubscribe();
     };
   }, [
+    cancelActiveDriverRefresh,
     loadCurrentProfile,
     loadMyDriverIds,
+    refreshActiveDrivers,
     restoreLiveDriveSession,
     stopSharing,
   ]);
@@ -2306,9 +2341,9 @@ export default function LiveMapScreen() {
         mapFocusedRef.current = false;
         setIsMapFocused(false);
         clearInterval(refreshInterval);
-        activeDriversRequestIdRef.current += 1;
+        cancelActiveDriverRefresh();
       };
-    }, [loadMyDriverIds, refreshActiveDrivers]),
+    }, [cancelActiveDriverRefresh, loadMyDriverIds, refreshActiveDrivers]),
   );
 
   useEffect(() => {
@@ -2320,6 +2355,7 @@ export default function LiveMapScreen() {
       // Mapbox owns location while active; the existing personal background
       // task takes over only when the app leaves the foreground.
       if (nextState === "inactive" || nextState === "background") {
+        cancelActiveDriverRefresh();
         if (getLiveDriveSession()) {
           void startLiveDriveBackgroundUpdates().catch(async () => {
             const accessStillValid = await hasLiveDriveRuntimeAccess();
@@ -2375,6 +2411,7 @@ export default function LiveMapScreen() {
     });
     return () => subscription.remove();
   }, [
+    cancelActiveDriverRefresh,
     loadDriverLocation,
     loadMyDriverIds,
     pendingLiveDrivePermissionRecovery,
