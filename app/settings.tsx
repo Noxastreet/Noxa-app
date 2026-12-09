@@ -302,6 +302,21 @@ export default function SettingsScreen() {
                   onPress={() => void contactSupport()}
                 />
                 <SettingsRow
+                  caption="UK DfT / DVLA · US DOE / EPA"
+                  icon="information-circle-outline"
+                  label={t('Vehicle data sources')}
+                  onPress={() => Alert.alert(
+                    t('Vehicle data sources'),
+                    t('Vehicle model and year data includes UK DfT / DVLA and US DOE / EPA records.') + '\n\n' +
+                    'Contains public sector information licensed under the Open Government Licence v3.0.',
+                    [
+                      { text: 'UK DfT', onPress: () => void Linking.openURL('https://www.gov.uk/government/statistical-data-sets/vehicle-licensing-statistics-data-files').catch(() => undefined) },
+                      { text: 'US DOE / EPA', onPress: () => void Linking.openURL('https://www.fueleconomy.gov/feg/download.shtml').catch(() => undefined) },
+                      { text: t('Close'), style: 'cancel' },
+                    ],
+                  )}
+                />
+                <SettingsRow
                   icon="information-circle-outline"
                   isLast
                   label={t('App Version')}
