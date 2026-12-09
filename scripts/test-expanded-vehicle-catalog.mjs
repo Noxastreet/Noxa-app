@@ -63,8 +63,8 @@ const normalize=s=>s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
 assert.equal(baseCatalog.length,90);
 assert.equal(baseCatalog.reduce((n,m)=>n+m.models.length,0),594);
 assert.equal(Object.keys(expansion).length,64);
-assert.equal(Object.values(expansion).reduce((n,m)=>n+m.length,0),938);
-assert.equal(c.completeVehicleCatalog.reduce((n,m)=>n+m.models.length,0),1532);
+assert.equal(Object.values(expansion).reduce((n,m)=>n+m.length,0),942);
+assert.equal(c.completeVehicleCatalog.reduce((n,m)=>n+m.models.length,0),1536);
 assert.deepEqual(c.findVehicleCatalogIdentityIssues(),[]);
 for(const make of baseCatalog){
   const final=registry.getCatalogVehicleMake('car',make.id);
@@ -86,4 +86,20 @@ for(const make of baseCatalog){
   }
 }
 assert.ok(Object.keys(expansion).every(id=>baseCatalog.some(m=>m.id===id)));
-console.log('Model expansion PASS: 90 makes, 1532 total models, 938 additions across 64 makes; all 594 previous models preserved.');
+console.log('Model expansion PASS: 90 makes, 1536 total models, 942 additions across 64 makes; all 594 previous models preserved.');
+
+const greekNameplates = [
+  ['fiat', 'grande-panda', 'Grande Panda', [2026, 2025]],
+  ['opel', 'frontera', 'Frontera', [2026, 2025, ...Array.from({ length: 14 }, (_, index) => 2004 - index)]],
+  ['toyota', 'c-hr-plus', 'C-HR+', [2026]],
+  ['mg', 'zs-max', 'ZS Max', [2026, 2025]],
+];
+for (const [make, id, label, expectedYears] of greekNameplates) {
+  assert.equal(registry.getCatalogVehicleModel('car', make, id)?.name, label);
+  assert.deepEqual([...registry.getCatalogVehicleYears('car', make, id)].sort((a, b) => b - a), expectedYears);
+  assert.equal(registry.getCatalogVehicleMake('car', make).models.filter((model) => model.name === label).length, 1);
+}
+assert.equal(registry.getCatalogVehicleModel('car', 'toyota', 'c-hr')?.name, 'C-HR');
+assert.equal(registry.getCatalogVehicleModel('car', 'mg', 'zs')?.name, 'ZS');
+assert.ok(registry.getCatalogVehicleModel('car', 'mg', 'zs-ev'));
+console.log('Greek nameplates PASS: all four selectable; C-HR, ZS and ZS EV unchanged.');
