@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { useLanguage } from '@/src/i18n/language';
@@ -30,7 +30,7 @@ export function NotificationHistory() {
         if (!userId) { setLoading(false); return; }
         const { data, error: loadError } = await supabase.from('notifications')
           .select('id,kind,title,body,data,read_at,created_at,actor_id')
-          .eq('user_id', userId).order('created_at', { ascending: false }).limit(50);
+          .eq('user_id', userId).order('read_at', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false }).limit(50);
         if (!alive || current !== revision.current) return;
         if (loadError) throw loadError;
         setRows((data ?? []) as AlertRow[]); setError(false);
@@ -38,24 +38,25 @@ export function NotificationHistory() {
       finally { if (alive && current === revision.current) setLoading(false); }
     };
     void refresh();
-    const incoming = Notifications.addNotificationReceivedListener(() => { if (!writing.current) void refresh(); });
-    const timer = setInterval(() => { if (!writing.current) void refresh(); }, 30_000);
+    const incoming = Platform.OS === 'web' ? null : Notifications.addNotificationReceivedListener(() => { if (!writing.current) void refresh(); });
+    const timer = setInterval(() => { if (AppState.currentState === 'active' && !writing.current) void refresh(); }, 30_000);
+    const foreground = AppState.addEventListener('change', state => { if (state === 'active' && !writing.current) void refresh(); });
     const { data: auth } = supabase.auth.onAuthStateChange(event => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
         owner.current = null; revision.current += 1; setRows([]);
         setTimeout(() => { if (alive) void refresh(); }, 0);
       }
     });
-    return () => { alive = false; revision.current += 1; owner.current = null; clearInterval(timer); incoming.remove(); auth.subscription.unsubscribe(); };
+    return () => { alive = false; revision.current += 1; owner.current = null; clearInterval(timer); foreground.remove(); incoming?.remove(); auth.subscription.unsubscribe(); };
   }, []));
   const markRead = async (ids: string[]) => {
-    if (!ids.length) return true;
     const userId = owner.current;
     if (!userId || writing.current) return false;
     writing.current = true; setBusy(true); revision.current += 1;
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user.id !== userId || owner.current !== userId) return false;
+      if (!ids.length) return true;
       const readAt = new Date().toISOString();
       const { error: saveError } = await supabase.from('notifications').update({ read_at: readAt })
         .eq('user_id', userId).in('id', ids).is('read_at', null);
