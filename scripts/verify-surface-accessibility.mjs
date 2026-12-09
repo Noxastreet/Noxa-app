@@ -38,7 +38,7 @@ const drive = fs.readFileSync('src/features/group-drive/DriveTogetherMapLayer.ts
 for (const label of ['Accept destination request', 'Decline destination request', 'Share my location with Drive Together participants', 'Stop sharing my Drive Together location', 'Retry clearing my last Drive Together location', 'Clear destination search']) {
   assert.ok((drive.includes('accessibilityLabel="' + label + '"') || drive.includes('accessibilityLabel={t(' + JSON.stringify(label) + ')}')), label + ' must stay discoverable with a screen reader');
 }
-assert.ok(/accessibilityRole="checkbox" accessibilityState=\{\{ checked: selected \}\}/.test(drive), 'Driver invitation selection must expose checked state');
+assert.ok(/accessibilityRole="checkbox" accessibilityState=\{\{ checked: selected, disabled: working \}\}/.test(drive) && /disabled=\{working\}\s*onPress=\{\(\) => toggleFriend\(friend.id\)\}/.test(drive), 'Driver invitation selection must expose checked state');
 const map = fs.readFileSync('src/features/mapbox/MapboxLiveMap.tsx', 'utf8');
 assert.ok(/accessibilityState=\{\{ selected: selectedDriverId === driver.user_id \}\}/.test(map), 'Map driver selection must be announced without changing privacy-safe labels');
 const auth = fs.readFileSync('src/components/auth/NoxaAuthField.tsx', 'utf8');
