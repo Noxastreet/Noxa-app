@@ -37,6 +37,9 @@ jobs:
       - name: Event navigation road-test regression
         run: node ./scripts/test-event-navigation-roadtest.mjs
 
+      - name: Automotive route provider safety regression
+        run: node ./scripts/test-driving-route-safety.mjs
+
       - name: Navigation stability — bounded peer motion and speech
         run: node ./scripts/test-navigation-stability.mjs
 
