@@ -153,9 +153,22 @@ export function PushNotificationBridge() {
   useEffect(() => {
     let mounted = true;
     let responseGeneration = 0;
+    let lastAuthUserId: string | null = null;
     const handleResponse = (response: Notifications.NotificationResponse) => {
+      const identifier = response.notification.request.identifier;
+      // Startup read and live listener may report the same tap. Do not cancel
+      // the first in-flight handler when that duplicate arrives.
+      if (handledResponses.has(identifier)) return;
       const current = ++responseGeneration;
-      void openNotificationResponse(response, () => mounted && current === responseGeneration);
+      const isCurrent = () => mounted && current === responseGeneration;
+      void openNotificationResponse(response, isCurrent).finally(() => {
+        if (!isCurrent()) return;
+        void Notifications.getLastNotificationResponseAsync().then(latest => {
+          if (isCurrent() && latest?.notification.request.identifier === identifier) {
+            return Notifications.clearLastNotificationResponseAsync();
+          }
+        }).catch(() => undefined);
+      });
     };
 
     const syncDevice = () => void registerCurrentPushDevice().catch((error) => {
@@ -190,7 +203,9 @@ export function PushNotificationBridge() {
       });
     });
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') responseGeneration += 1;
+      const nextUserId = session?.user.id ?? null;
+      if (event === 'SIGNED_OUT' || (lastAuthUserId !== null && lastAuthUserId !== nextUserId)) responseGeneration += 1;
+      lastAuthUserId = nextUserId;
       if (event === 'TOKEN_REFRESHED') rememberCurrentAccessToken(session?.access_token);
 
       if (event === 'SIGNED_IN') {
