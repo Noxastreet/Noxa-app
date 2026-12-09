@@ -419,9 +419,20 @@ export async function calculateDriveRoute(
     data.geometry?.type !== 'LineString' ||
     !Array.isArray(data.geometry.coordinates) ||
     data.geometry.coordinates.length < 2 ||
-    !Number.isFinite(data.distanceMeters) ||
-    !Number.isFinite(data.durationSeconds) ||
-    !data.provider ||
+    !data.geometry.coordinates.every(point =>
+      Array.isArray(point) && point.length >= 2 &&
+      typeof point[0] === 'number' && Number.isFinite(point[0]) && Math.abs(point[0]) <= 180 &&
+      typeof point[1] === 'number' && Number.isFinite(point[1]) && Math.abs(point[1]) <= 90
+    ) ||
+    !Array.isArray(data.coordinates) ||
+    data.coordinates.length !== data.geometry.coordinates.length ||
+    !data.coordinates.every((point, index) => point &&
+      point.longitude === data.geometry.coordinates[index][0] &&
+      point.latitude === data.geometry.coordinates[index][1]
+    ) ||
+    !Number.isFinite(data.distanceMeters) || data.distanceMeters <= 0 ||
+    !Number.isFinite(data.durationSeconds) || data.durationSeconds <= 0 ||
+    !['mapbox-driving-traffic', 'openrouteservice-fastest'].includes(data.provider) ||
     !Array.isArray(data.maneuvers)
   ) {
     throw new Error('The route response was invalid. Please retry.');
