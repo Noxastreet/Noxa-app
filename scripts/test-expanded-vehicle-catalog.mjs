@@ -63,8 +63,8 @@ const normalize=s=>s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
 assert.equal(baseCatalog.length,90);
 assert.equal(baseCatalog.reduce((n,m)=>n+m.models.length,0),594);
 assert.equal(Object.keys(expansion).length,64);
-assert.equal(Object.values(expansion).reduce((n,m)=>n+m.length,0),797);
-assert.equal(c.completeVehicleCatalog.reduce((n,m)=>n+m.models.length,0),1391);
+assert.equal(Object.values(expansion).reduce((n,m)=>n+m.length,0),938);
+assert.equal(c.completeVehicleCatalog.reduce((n,m)=>n+m.models.length,0),1532);
 assert.deepEqual(c.findVehicleCatalogIdentityIssues(),[]);
 for(const make of baseCatalog){
   const final=registry.getCatalogVehicleMake('car',make.id);
@@ -86,4 +86,4 @@ for(const make of baseCatalog){
   }
 }
 assert.ok(Object.keys(expansion).every(id=>baseCatalog.some(m=>m.id===id)));
-console.log('Model expansion PASS: 90 makes, 1391 total models, 797 additions across 64 makes; all 594 previous models preserved.');
+console.log('Model expansion PASS: 90 makes, 1532 total models, 938 additions across 64 makes; all 594 previous models preserved.');
