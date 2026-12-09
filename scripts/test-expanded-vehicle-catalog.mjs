@@ -18,3 +18,21 @@ for (const [make,models] of [['byd',['atto-3','dolphin','seal','seal-u','han','t
   for(const model of models) {assert.ok(c.getCompleteVehicleModel(make,model));assert.ok(c.getCompleteVehicleYears(make,model).length>0);}
 }
 console.log('Expanded catalog PASS: '+c.completeVehicleCatalog.length+' makes, no duplicate IDs; 11 new models available');
+
+const greek=load('src/data/vehicleCatalogPhase5.ts').vehicleCatalogPhase5;
+assert.equal(greek.length,20);
+assert.equal(greek.reduce((sum,make)=>sum+make.models.length,0),63);
+const registry=load('src/data/vehicleCatalogRegistry.ts');
+assert.equal(registry.getCatalogForVehicleType('car').length,70);
+for (const make of greek) {
+  assert.equal(registry.getCatalogVehicleMake('car',make.id)?.name,make.name);
+  for (const model of make.models) {
+    assert.equal(registry.getCatalogVehicleModel('car',make.id,model.id)?.name,model.name);
+    const years=registry.getCatalogVehicleYears('car',make.id,model.id);
+    assert.ok(years.length>0,make.id+'/'+model.id);
+    assert.ok(years.includes(model.yearRanges[0].from));
+    const last=model.yearRanges[0].to;
+    if(last!==null) { assert.ok(years.includes(last)); assert.ok(!years.includes(last+1)); }
+  }
+}
+console.log('Greek catalog PASS: 20 additional makes, 63 models, 70 total car makes; registry and year ranges verified');
