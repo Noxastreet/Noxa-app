@@ -34,7 +34,7 @@ export default function NotificationSettingsScreen() {
       const current = await Notifications.getPermissionsAsync();
       setPermission(current.granted);
       if (token) {
-        Alert.alert(t('Push notifications enabled'), t('You can receive invitations and new follower alerts.'));
+        Alert.alert(t('Device connected'), t('Your account notification settings determine which push alerts you receive.'));
       } else if (!current.granted) {
         Alert.alert(t('Enable push notifications'), t('Allow notifications in your device settings to receive alerts.'), [
           { text: t('Cancel'), style: 'cancel' },
