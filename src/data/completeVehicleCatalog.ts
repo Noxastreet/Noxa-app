@@ -8,11 +8,13 @@ import {
 } from "./vehicleCatalog";
 import { vehicleCatalogPhase2 } from "./vehicleCatalogPhase2";
 import { vehicleCatalogPhase3 } from "./vehicleCatalogPhase3";
+import { vehicleCatalogPhase4 } from "./vehicleCatalogPhase4";
 
 export const completeVehicleCatalog: VehicleCatalogMake[] = [
   ...vehicleCatalog,
   ...vehicleCatalogPhase2,
   ...vehicleCatalogPhase3,
+  ...vehicleCatalogPhase4,
 ];
 
 export function getCompleteVehicleMake(makeId: string) {

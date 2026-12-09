@@ -22,3 +22,12 @@ const animation = read('src/screens/NoxaSplashScreen.tsx');
 assert.ok(!animation.includes('SPLASH_DURATION') && animation.includes('SPLASH_FALLBACK_MS = 1000') && animation.includes('useReducedMotion()'), 'Approved fast animated splash must remain');
 assert.ok(read('App.tsx').includes("isSplashComplete ? '#080A0F' : '#0A0A0A'"), 'Native and animated splash backgrounds must match');
 console.log('Dedicated language settings and approved splash contract passed.');
+
+const welcome = read('app/welcome.tsx');
+const journey = read('src/features/onboarding/NoxaFirstJourney.tsx');
+assert.ok(welcome.includes('!hasSavedLanguage()') && welcome.includes('languages.map(') && welcome.includes('option.flag'), 'Language choice must be visible before the welcome tour for first-time users');
+assert.ok(welcome.includes('setLanguage(language); setChoosingLanguage(false);'), 'Continue must persist the explicitly chosen language, including English');
+assert.ok(welcome.includes('onLanguage={() => setChoosingLanguage(true)}') && journey.includes('onPress={onLanguage}'), 'Welcome tour must allow a language change');
+assert.ok(dictionary.indexOf('localStorage.setItem(storageKey, next)') < dictionary.indexOf('if (!changed) return;'), 'Default English must be persisted too');
+for (const key of ['Choose your language', 'Change language', 'Skip tour', 'Explore NOXA']) assert.ok(dictionary.includes(JSON.stringify(key)+':'));
+console.log('First-launch language selection contract passed.');
