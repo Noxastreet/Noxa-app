@@ -218,21 +218,23 @@ export function NoxaConfirmationSheet({
         />
 
         <Animated.View
-          onLayout={({ nativeEvent }) => { sheetHeight.current = Math.max(1, nativeEvent.layout.height); }}
+          onLayout={({ nativeEvent }) => { sheetHeight.current = Math.max(1, nativeEvent.layout.height + insets.bottom + geometry.sheet.floatingBottomGap); }}
           style={[
             styles.motionLayer,
             {
+              marginBottom: insets.bottom + geometry.sheet.floatingBottomGap,
+              marginLeft: Math.max(insets.left, geometry.sheet.floatingInset),
+              marginRight: Math.max(insets.right, geometry.sheet.floatingInset),
               transform: [{ translateY }],
             },
           ]}>
           <NoxaSurface
-            corners="top"
-            cut={geometry.cut.lg}
+            roundedRadius={geometry.sheet.floatingRadius}
             level="sheet"
             style={styles.shell}>
             <ScrollView
-              style={{ maxHeight: Math.max(44, windowHeight - insets.top - spacing.lg) }}
-              contentContainerStyle={[styles.sheet, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}
+              style={{ maxHeight: Math.max(44, windowHeight - insets.top - insets.bottom - geometry.sheet.floatingBottomGap - spacing.lg) }}
+              contentContainerStyle={[styles.sheet, { paddingBottom: spacing.lg }]}
               keyboardShouldPersistTaps="handled">
               <View style={styles.iconWrap}>
                 <Ionicons
@@ -288,7 +290,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.scrim,
   },
   motionLayer: {
-    width: '100%',
+    alignSelf: 'stretch',
   },
   shell: { overflow: 'hidden' },
   sheet: {
