@@ -57,7 +57,7 @@ assert(
     && /visible=\{sheetVisible\}/.test(layer)
     && /onHidden=\{handleSheetHidden\}/.test(layer)
     && /onPanelVisibilityChange\(sheetPresented\)/.test(layer)
-    && /toValue: heights\.expanded/.test(sheet)
+    && /toValue: hiddenTravel/.test(sheet)
     && /motionEpoch\.current === epoch && !visibleRef\.current/.test(sheet)
     && /pointerEvents=\{visible \? 'auto' : 'none'\}/.test(sheet)
     && /visible \? children : lastVisibleContent\.current/.test(sheet),
