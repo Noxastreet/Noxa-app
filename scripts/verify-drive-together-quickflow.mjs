@@ -185,11 +185,11 @@ assert(
 assert(
   /topOffset: number/.test(sheet)
     && /bottomInset: number/.test(sheet)
-    && /windowHeight - topOffset - bottomOffset/.test(sheet)
+    && /windowHeight - topOffset - floatingBottom/.test(sheet)
     && /COLLAPSED_HEIGHT = 108/.test(sheet)
-    && /left: 0/.test(sheet)
-    && /right: 0/.test(sheet),
-  'Drive Together must use a compact attached map sheet that respects safe-area chrome.',
+    && /left: Math\.max\(insets\.left, geometry\.sheet\.floatingInset\)/.test(sheet)
+    && /right: Math\.max\(insets\.right, geometry\.sheet\.floatingInset\)/.test(sheet),
+  'Drive Together must use a compact floating map sheet that respects safe-area chrome.',
 );
 assert(
   /distanceLabel/.test(participantRail)
