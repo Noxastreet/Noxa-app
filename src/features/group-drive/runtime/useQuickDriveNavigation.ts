@@ -15,6 +15,7 @@ import {
   prepareQuickRoute,
   projectQuickNavigation,
   QUICK_DRIVE_REROUTE_COOLDOWN_MS,
+  QUICK_DRIVE_REROUTE_METERS,
   updateQuickRerouteState,
   type QuickNavigationProjection,
   type QuickRerouteState,
@@ -73,6 +74,9 @@ export function useQuickDriveNavigation({
   const locationRef = useRef<LocalNavigationLocation | null>(null);
   const destinationRef = useRef<RouteTarget | null>(null);
   const routingPromiseRef = useRef<Promise<void> | null>(null);
+  const routingAbortRef = useRef<AbortController | null>(null);
+  const routeFailuresRef = useRef(0);
+  const nextRetryAtRef = useRef(0);
   const routeGenerationRef = useRef(0);
   const lastRouteAttemptAtRef = useRef(0);
   const rerouteStateRef = useRef<QuickRerouteState>(emptyQuickRerouteState());
@@ -84,7 +88,11 @@ export function useQuickDriveNavigation({
   const resetRoute = useCallback(() => {
     routeGenerationRef.current += 1;
     // Detach an obsolete request; its generation guard still rejects its result.
+    routingAbortRef.current?.abort();
+    routingAbortRef.current = null;
     routingPromiseRef.current = null;
+    routeFailuresRef.current = 0;
+    nextRetryAtRef.current = 0;
     lastRouteAttemptAtRef.current = 0;
     routeRef.current = null;
     preparedRouteRef.current = null;
@@ -174,10 +182,14 @@ export function useQuickDriveNavigation({
     const target = destinationRef.current;
     if (!active || !driveSessionId || !target || !isReliableNavigationFix(origin)) return;
     if (routingPromiseRef.current) return routingPromiseRef.current;
+    if (Date.now() < nextRetryAtRef.current) return;
 
     const generation = ++routeGenerationRef.current;
     lastRouteAttemptAtRef.current = Date.now();
+    const controller = new AbortController();
+    routingAbortRef.current = controller;
     if (mountedRef.current) {
+      setProjection(null);
       setStatus(rerouting ? 'rerouting' : 'routing');
       setError(null);
     }
@@ -185,7 +197,7 @@ export function useQuickDriveNavigation({
     const promise = calculateDriveRoute([
       { latitude: origin.latitude, longitude: origin.longitude },
       { latitude: target.latitude, longitude: target.longitude },
-    ])
+    ], controller.signal)
       .then((nextRoute) => {
         if (
           !mountedRef.current
@@ -198,6 +210,8 @@ export function useQuickDriveNavigation({
         const prepared = prepareQuickRoute(nextRoute);
         if (!prepared) throw new Error('The route could not be prepared.');
 
+        routeFailuresRef.current = 0;
+        nextRetryAtRef.current = 0;
         routeRef.current = nextRoute;
         preparedRouteRef.current = prepared;
         projectionHistoryRef.current = null;
@@ -214,17 +228,22 @@ export function useQuickDriveNavigation({
         if (latest && nextProjection && nextProjection.distanceFromRouteMeters <= 45) {
           projectionHistoryRef.current = { route: prepared, fix: latest, progressFraction: nextProjection.progressFraction, distanceFromRouteMeters: nextProjection.distanceFromRouteMeters };
         }
-        setProjection(nextProjection);
-        setStatus(!nextProjection ? 'locating' : nextProjection.arrived ? 'arrived' : 'navigating');
-        if (latest && nextProjection) void publishProgressRef.current(latest, nextProjection);
+        const onRoad = nextProjection && nextProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS;
+        setProjection(onRoad ? nextProjection : null);
+        setStatus(!nextProjection ? 'locating' : !onRoad ? 'rerouting' : nextProjection.arrived ? 'arrived' : 'navigating');
+        if (latest && nextProjection && onRoad) void publishProgressRef.current(latest, nextProjection);
       })
       .catch((routeError) => {
         if (!mountedRef.current || generation !== routeGenerationRef.current) return;
+        routeFailuresRef.current += 1;
+        nextRetryAtRef.current = Date.now() + Math.min(60_000, 8_000 * 2 ** Math.min(3, routeFailuresRef.current - 1));
+        setProjection(null);
         setStatus('error');
         setError(routeError instanceof Error ? routeError.message : 'Route unavailable.');
       })
       .finally(() => {
         if (routingPromiseRef.current === promise) routingPromiseRef.current = null;
+        if (routingAbortRef.current === controller) routingAbortRef.current = null;
       });
 
     routingPromiseRef.current = promise;
@@ -236,7 +255,8 @@ export function useQuickDriveNavigation({
     if (!isReliableNavigationFix(nextLocation)) {
       setProjection(null);
       setStatus('locating');
-      rerouteStateRef.current = emptyQuickRerouteState();
+      rerouteStateRef.current = { ...rerouteStateRef.current, offRouteConfirmations: 0 };
+      projectionHistoryRef.current = null;
       return;
     }
     // Keep the rerouting state visible until the replacement request settles.
@@ -259,16 +279,18 @@ export function useQuickDriveNavigation({
       projectionHistoryRef.current,
     );
     if (!nextProjection) return;
+    const onRoad = nextProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS;
     if (nextProjection.distanceFromRouteMeters <= 45) {
       projectionHistoryRef.current = { route: prepared, fix: nextLocation, progressFraction: nextProjection.progressFraction, distanceFromRouteMeters: nextProjection.distanceFromRouteMeters };
     }
 
     if (mountedRef.current) {
-      setProjection(nextProjection);
-      setStatus(nextProjection.arrived ? 'arrived' : 'navigating');
+      setProjection(onRoad ? nextProjection : null);
+      setStatus(onRoad ? (nextProjection.arrived ? 'arrived' : 'navigating') : 'rerouting');
+      if (onRoad) setError(null);
     }
 
-    void publishProgressRef.current(nextLocation, nextProjection);
+    if (onRoad) void publishProgressRef.current(nextLocation, nextProjection);
     if (nextProjection.arrived) return;
 
     const reroute = updateQuickRerouteState(
@@ -278,13 +300,14 @@ export function useQuickDriveNavigation({
       nextLocation,
     );
     rerouteStateRef.current = reroute.state;
-    if (reroute.shouldReroute) void buildRoute(nextLocation, true);
+    if (reroute.shouldReroute && Date.now() >= nextRetryAtRef.current) void buildRoute(nextLocation, true);
   }, [buildRoute]);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      routingAbortRef.current?.abort();
       routeGenerationRef.current += 1;
     };
   }, []);
@@ -324,7 +347,8 @@ export function useQuickDriveNavigation({
       // arrival/progress from an old position. Retain the road geometry only.
       setProjection(null);
       setStatus('locating');
-      rerouteStateRef.current = emptyQuickRerouteState();
+      rerouteStateRef.current = { ...rerouteStateRef.current, offRouteConfirmations: 0 };
+      projectionHistoryRef.current = null;
       return;
     }
     handleLocation(location);
@@ -346,7 +370,8 @@ export function useQuickDriveNavigation({
       if (!isReliableNavigationFix(current)) {
         setProjection(null);
         setStatus('locating');
-        rerouteStateRef.current = emptyQuickRerouteState();
+        rerouteStateRef.current = { ...rerouteStateRef.current, offRouteConfirmations: 0 };
+        projectionHistoryRef.current = null;
         return;
       }
       if (!routeRef.current && !routingPromiseRef.current

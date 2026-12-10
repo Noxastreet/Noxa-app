@@ -59,3 +59,16 @@ assert.match(nav, /if \(progressInFlightRef\.current\) return;/);
 assert.match(nav, /finally \{\s*progressInFlightRef\.current = false;/);
 assert.match(nav, /!publishProgressEnabled/);
 console.log('Navigation stability: bounded peer rendering, cancellation, single-flight publishing and localized speech checks passed.');
+
+assert.match(nav, /routingAbortRef\.current\?\.abort\(\)/);
+assert.match(nav, /\], controller\.signal\)/);
+assert.match(nav, /setProjection\(onRoad \? nextProjection : null\)/);
+assert.match(nav, /if \(onRoad\) void publishProgressRef\.current/);
+assert.match(nav, /Math\.min\(60_000, 8_000 \* 2 \*\*/);
+const api = fs.readFileSync('src/features/group-drive/api.ts','utf8');
+assert.match(api, /setTimeout\(abort, 15_000\)/);
+assert.match(api, /!isPlausibleRoadGeometry\(points, data\.coordinates, data\.distanceMeters\)/);
+const map = fs.readFileSync('app/(tabs)/index.tsx','utf8');
+assert.match(map,/navigationActive \? 50 : 100/);
+assert.match(map,/isPlausibleRoadGeometry\(\[origin, selectedEvent\], data\.coordinates, data\.distanceMeters\)/);
+console.log('PASS: group cancellation, timeout, retry bounds, off-route progress and shared route validation contracts');

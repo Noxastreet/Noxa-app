@@ -47,7 +47,7 @@ assert.match(manualShare, /startGroupDriveLocationSession\(consent, isCurrent, u
 assert.match(layer, /Share your location \(optional\)/);
 assert.match(layer, /Share my location with Drive Together participants/);
 assert.doesNotMatch(layer, /title=(?:"Join & share"|\{t\(["']Join & share["']\)\})/, 'Joining Drive Together must not imply location consent');
-assert.match(layer, /title=(?:"Join drive"|\{t\(["']Join drive["']\)\})/);
+assert.match(layer, /title=(?:"Join (?:drive|lobby)"|\{t\(["']Join (?:drive|lobby)["']\)\})/);
 assert.match(layer, /accessibilityLabel=(?:"Stop sharing my Drive Together location"|\{t\(["']Stop sharing my Drive Together location["']\)\})/);
 assert.match(layer, /accessibilityLabel=(?:"Retry clearing my last Drive Together location"|\{t\(["']Retry clearing my last Drive Together location["']\)\})/);
 assert.match(layer, /await stopGroupDriveLocationSharing\(roomId\)/, 'Stop button must request server cleanup');

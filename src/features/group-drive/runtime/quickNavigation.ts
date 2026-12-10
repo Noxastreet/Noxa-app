@@ -128,7 +128,7 @@ export function updateQuickRerouteState(
   nowMs: number,
   fix?: NavigationFix,
 ) {
-  if (fix && !isReliableNavigationFix(fix, nowMs)) {
+  if (fix && !isReliableNavigationFix(fix, nowMs, 50)) {
     return { state: { ...current, offRouteConfirmations: 0 }, shouldReroute: false };
   }
   if (fix?.timestamp !== undefined && current.lastFixTimestamp !== undefined
