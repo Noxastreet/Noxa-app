@@ -30,6 +30,12 @@ assert.ok(total / (broadcast.DRIVER_BROADCAST_SEND_MS / 1000) * (1 + cap) <= 60)
 assert.match(home, /selectLiveDriverPeers\(candidates,/);
 assert.match(nativeMap, /cluster=\{shouldClusterDrivers\}/);
 const uuid = n => '00000000-0000-4000-8000-' + String(n + 1).padStart(12, '0');
+// Periodic snapshots remain bounded and account-stable instead of all firing on a shared interval.
+const jitters = Array.from({ length: total }, (_, i) => broadcast.driverSnapshotJitterMs(uuid(i)));
+assert.ok(jitters.every(value => Number.isInteger(value) && value >= 0 && value < 5000));
+assert.ok(new Set(jitters).size >= 100);
+assert.equal(broadcast.driverSnapshotJitterMs(uuid(0)), jitters[0]);
+assert.equal(broadcast.driverSnapshotJitterMs(null), 0);
 const candidates = Array.from({length: total}, (_, i) => ({userId: uuid(i), key: uuid(i + 1000), distance: 100 + i * 10, trusted: false}));
 const initial = broadcast.selectLiveDriverPeers(candidates, new Set(), null);
 assert.equal(initial.split('|').length, 2);
