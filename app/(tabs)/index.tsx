@@ -3782,7 +3782,7 @@ export default function LiveMapScreen() {
           />
         ) : null}
 
-        {isRouteFocusMode && selectedEvent && !driveTogetherNavigation ? (
+        {isRouteFocusMode && selectedEvent && !driveTogetherNavigation && !driveTogetherPanelVisible && !driveTogetherOpen ? (
           <RouteFocusOverlay
             arrived={routeArrived}
             bottomInset={insets.bottom}
