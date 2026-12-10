@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { getVehicleMakeLogo } from '@/src/data/vehicleMakeArtwork';
 import type { VehicleMakePickerItem } from '../types';
-import { colors, radius } from '@/src/theme';
+import { radius } from '@/src/theme';
 
 export function VehicleMakeBadge({ item }: { item: VehicleMakePickerItem }) {
   // A motorcycle may share a manufacturer name but not its exact emblem.
