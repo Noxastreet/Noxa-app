@@ -37,7 +37,7 @@ assert(
 );
 
 assert(
-  /<NoxaSurface[\s\S]*corners="top"[\s\S]*level="sheet"/.test(sheet)
+  /<NoxaSurface[\s\S]*roundedRadius=\{geometry\.sheet\.floatingRadius\}[\s\S]*level="sheet"/.test(sheet)
     && /<NoxaSurface[\s\S]*corners="signature"[\s\S]*maskChildren/.test(sheet),
   'EntityActionSheet must use canonical NOXA surface geometry.',
 );
