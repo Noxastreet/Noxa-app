@@ -5,6 +5,7 @@ import { colors, spacing, typography } from '@/src/theme';
 
 import type { VehicleMakePickerItem } from '../types';
 import { PickerCardFrame } from './PickerCardFrame';
+import { VehicleMakeBadge } from './VehicleMakeBadge';
 
 type PopularMakeCardProps = {
   item: VehicleMakePickerItem;
@@ -23,6 +24,7 @@ export function PopularMakeCard({ item, onPress }: PopularMakeCardProps) {
       motionKey={`${item.motionKey}:popular`}
       onPress={onPress}>
       <View style={styles.row}>
+        <VehicleMakeBadge item={item} />
         <Text numberOfLines={1} style={styles.label}>{item.label}</Text>
         <Ionicons name="arrow-forward" size={14} color={colors.textQuiet} />
       </View>
