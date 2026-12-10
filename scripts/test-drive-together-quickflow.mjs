@@ -22,11 +22,11 @@ const quickSql = fs.readFileSync(
   'utf8',
 );
 const activeCancelGuardSql = fs.readFileSync(
-  path.join(repoRoot, 'supabase/migrations/20260927174500_drive_together_active_cancel_guard.sql'),
+  path.join(repoRoot, 'supabase/migrations/20260927173821_drive_together_active_cancel_guard.sql'),
   'utf8',
 );
 const sharedDestinationSql = fs.readFileSync(
-  path.join(repoRoot, 'supabase/migrations/20260928130000_drive_together_shared_destination.sql'),
+  path.join(repoRoot, 'supabase/migrations/20260928154656_drive_together_shared_destination.sql'),
   'utf8',
 );
 
@@ -613,7 +613,7 @@ try {
   pass('all participants arriving automatically ends and deletes the quick room without History');
 
   // Candidate opt-in flow runs after the full legacy quick-drive regression.
-  await db.exec(fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261210200734_quick_lobby_manual_start.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261210231412_quick_lobby_manual_start.sql'), 'utf8'));
   const rpcPerms = await db.query(`select
     has_function_privilege('anon','public.noxa_start_quick_lobby(uuid)','EXECUTE') anon_start,
     has_function_privilege('authenticated','public.noxa_start_quick_lobby(uuid)','EXECUTE') authenticated_start`);

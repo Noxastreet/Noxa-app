@@ -10,7 +10,7 @@ function assert(condition, message) {
 }
 
 const migration = fs.readFileSync(
-  'supabase/migrations/20260929103000_quick_connect_friends.sql',
+  'supabase/migrations/20260929013254_quick_connect_friends.sql',
   'utf8',
 );
 const api = fs.readFileSync('src/features/quick-connect/api.ts', 'utf8');

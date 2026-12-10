@@ -10,7 +10,7 @@ import { PGlite } from '@electric-sql/pglite';
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '..');
 const migration = fs.readFileSync(
-  path.join(repoRoot, 'supabase/migrations/20260929103000_quick_connect_friends.sql'),
+  path.join(repoRoot, 'supabase/migrations/20260929013254_quick_connect_friends.sql'),
   'utf8',
 );
 

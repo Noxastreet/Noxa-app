@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const home = fs.readFileSync('app/(tabs)/index.tsx', 'utf8');
 const runtime = fs.readFileSync('src/features/map/liveDriverBroadcast.ts', 'utf8');
 const migration = fs.readFileSync(
-  'supabase/migrations/20261007112000_add_private_driver_broadcast.sql',
+  'supabase/migrations/20261007085016_add_private_driver_broadcast.sql',
   'utf8',
 );
 

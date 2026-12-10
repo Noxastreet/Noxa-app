@@ -14,11 +14,11 @@ const quickMigration = fs.readFileSync(
   'utf8',
 );
 const destinationMigration = fs.readFileSync(
-  'supabase/migrations/20260928130000_drive_together_shared_destination.sql',
+  'supabase/migrations/20260928154656_drive_together_shared_destination.sql',
   'utf8',
 );
 const arrivalGuardMigration = fs.readFileSync(
-  'supabase/migrations/20261001115500_guard_quick_drive_arrival.sql',
+  'supabase/migrations/20261001090038_guard_quick_drive_arrival.sql',
   'utf8',
 );
 const api = fs.readFileSync('src/features/group-drive/api.ts', 'utf8');
