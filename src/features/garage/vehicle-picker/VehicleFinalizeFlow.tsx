@@ -46,6 +46,7 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
   const [selectedColor, setSelectedColor] = useState<VehicleColorOption | null>(null);
   const [coverAsset, setCoverAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [failedCoverUri, setFailedCoverUri] = useState<string | null>(null);
+  const [coverRevision, setCoverRevision] = useState(0);
   const coverFailed = Boolean(coverAsset && failedCoverUri === coverAsset.uri);
   const [isSaving, setIsSaving] = useState(false);
   const saving = useRef(false);
@@ -98,6 +99,7 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
         return;
       }
       setFailedCoverUri(null);
+      setCoverRevision(value => value + 1);
       setCoverAsset(asset);
       setSaveError(null);
     }
@@ -154,7 +156,7 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
           <View pointerEvents={isSaving ? 'none' : 'auto'} style={styles.colorGrid}>
             {vehicleColorOptions.map(option => <View key={option.id} style={styles.colorCell}><ColorCard color={option} selected={selectedColor?.id === option.id} onPress={() => { if (!isSaving) { setSelectedColor(option); setSaveError(null); } }} /></View>)}
           </View>
-          <VehiclePhotoCard disabled={isSaving} onChoose={() => void choosePhoto()} onPhotoError={setFailedCoverUri} onRemove={() => { if (!isSaving) setCoverAsset(null); }} photoUri={coverAsset?.uri ?? null} vehicleType={vehicleType} />
+          <VehiclePhotoCard key={coverRevision} disabled={isSaving} onChoose={() => void choosePhoto()} onPhotoError={setFailedCoverUri} onRemove={() => { if (!isSaving) setCoverAsset(null); }} photoUri={coverAsset?.uri ?? null} vehicleType={vehicleType} />
           <Text style={styles.finalNoteText}>{t("Your vehicle is public by default. Change its visibility later in Garage.")}</Text>
           {saveError ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{t(saveError)}</Text> : null}
         </VehiclePickerStage>
@@ -226,15 +228,18 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
               year={selection.year}
             />
             <VehiclePhotoCard
+              key={coverRevision}
               disabled={isSaving}
               onChoose={() => void choosePhoto()} onPhotoError={setFailedCoverUri}
               onRemove={() => setCoverAsset(null)}
               photoUri={coverAsset?.uri ?? null}
               vehicleType={vehicleType}
             />
+            {saveError ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{t(saveError)}</Text> : null}
             <NoxaMotionPressable
               accessibilityRole="button"
-              onPress={() => { setDirection('forward'); setStep('confirm'); }}
+              disabled={coverFailed}
+              onPress={() => { if (!coverFailed) { setDirection('forward'); setStep('confirm'); } }}
               style={[styles.primaryButton]}>
               <Text style={styles.primaryButtonText}>{coverAsset ? t("CONTINUE") : t("CONTINUE WITHOUT PHOTO")}</Text>
               <Ionicons name="arrow-forward" size={17} color={colors.text} />
@@ -272,13 +277,14 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
               </View>
             </View>
 
+            {coverFailed ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{t('Choose another photo or remove the current one.')}</Text> : null}
             {saveError ? <Text style={styles.errorText}>{t(saveError)}</Text> : null}
 
             <NoxaMotionPressable
               accessibilityRole="button"
               disabled={isSaving || coverFailed}
               onPress={() => void saveVehicle()}
-              style={[styles.primaryButton, isSaving && styles.disabled]}>
+              style={[styles.primaryButton, (isSaving || coverFailed) && styles.disabled]}>
               {isSaving ? <ActivityIndicator color={colors.text} size="small" /> : <Ionicons name="add" size={18} color={colors.text} />}
               <Text style={styles.primaryButtonText}>{isSaving ? t("ADDING…") : t("ADD TO GARAGE")}</Text>
             </NoxaMotionPressable>
