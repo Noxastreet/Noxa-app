@@ -500,3 +500,27 @@ export function deriveGroupDriveParticipantProgress(
     lastStableProgressFractionByUserId,
   };
 }
+
+// The routing service may snap to a road, but never silently accept a route
+// whose endpoints or reported distance disagree with its actual geometry.
+export function isPlausibleRoadGeometry(
+  requested: readonly { latitude: number; longitude: number }[],
+  coordinates: readonly { latitude: number; longitude: number }[],
+  distanceMeters: number,
+) {
+  if (requested.length < 2 || coordinates.length < 2 || !Number.isFinite(distanceMeters) || distanceMeters <= 0) return false;
+  const distance = (a: {latitude:number;longitude:number}, b: {latitude:number;longitude:number}) =>
+    geodesicDistanceMeters(a.latitude, a.longitude, b.latitude, b.longitude);
+  const start = distance(requested[0], coordinates[0]);
+  const end = distance(requested[requested.length - 1], coordinates[coordinates.length - 1]);
+  if (start === null || end === null || start > 80 || end > 80) return false;
+  let length = 0;
+  for (let i = 1; i < coordinates.length; i++) {
+    const segment = distance(coordinates[i - 1], coordinates[i]);
+    if (segment === null) return false;
+    length += segment;
+  }
+  // Full-resolution provider geometry cannot have a zero length or a major
+  // discrepancy with the stated road distance. Tolerate rounding and short trips.
+  return length > 0 && Math.abs(length - distanceMeters) <= Math.max(100, distanceMeters * 0.25);
+}
