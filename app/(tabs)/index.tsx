@@ -204,7 +204,6 @@ const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const TAB_BAR_HEIGHT = 64;
-const TAB_BAR_BOTTOM_GAP = 0;
 const FLOATING_GAP = spacing.sm;
 const VISIBILITY_MODES: {
   id: LocationVisibilityMode;
@@ -416,6 +415,7 @@ const MAP_HEADER_EXIT = FadeOut.duration(animations.fast).reduceMotion(ReduceMot
 
 const MAP_CONTEXT_ENTER = FadeInDown
   .withInitialValues({ opacity: 0, transform: [{ translateY: 72 }] })
+  .delay(animations.fast)
   .duration(animations.sheetRise)
   .reduceMotion(ReduceMotion.System);
 const MAP_CONTEXT_EXIT = FadeOutDown
