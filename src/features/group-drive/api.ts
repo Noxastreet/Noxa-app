@@ -1,5 +1,6 @@
 import { getLanguage } from '@/src/i18n/language';
 import { FunctionsHttpError } from '@supabase/supabase-js';
+import { isPlausibleRoadGeometry } from './runtime/routeProgress';
 
 import {
   isJwtValidationError,
@@ -425,10 +426,21 @@ export async function updateDriveDetails(
 
 export async function calculateDriveRoute(
   points: { latitude: number; longitude: number }[],
+  signal?: AbortSignal,
 ): Promise<DriveRouteResult> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  const timeout = setTimeout(abort, 15_000);
   const { data, error } = await supabase.functions.invoke<DriveRouteResult>('drive-route', {
     body: { points, language: getLanguage() },
+    signal: controller.signal,
+  }).finally(() => {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
   });
+  if (controller.signal.aborted) throw new Error('Route request timed out or was cancelled.');
   if (error) {
     const status = error instanceof FunctionsHttpError ? error.context.status : undefined;
     if (status === 401) throw new Error('Your session expired. Sign in again, then retry.');
@@ -455,7 +467,8 @@ export async function calculateDriveRoute(
     !Number.isFinite(data.distanceMeters) || data.distanceMeters <= 0 ||
     !Number.isFinite(data.durationSeconds) || data.durationSeconds <= 0 ||
     !['mapbox-driving-traffic', 'openrouteservice-fastest'].includes(data.provider) ||
-    !Array.isArray(data.maneuvers)
+    !Array.isArray(data.maneuvers) ||
+    !isPlausibleRoadGeometry(points, data.coordinates, data.distanceMeters)
   ) {
     throw new Error('The route response was invalid. Please retry.');
   }
