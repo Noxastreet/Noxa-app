@@ -24,7 +24,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NoxaSurface } from '@/src/components/ui';
-import { animations, colors, geometry, radius, spacing } from '@/src/theme';
+import { animations, colors, geometry } from '@/src/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -126,6 +126,7 @@ export function NoxaBottomTabBar({
   navigation,
 }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   const [keyboardVisible, setKeyboardVisible] = useState(Keyboard.isVisible());
   useEffect(() => {
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardVisible(true));
@@ -138,22 +139,34 @@ export function NoxaBottomTabBar({
     activeOptions?.tabBarStyle as StyleProp<ViewStyle>,
   );
 
-  if (activeTabBarStyle?.display === 'none' || (activeOptions?.tabBarHideOnKeyboard && keyboardVisible)) {
-    return null;
-  }
+  const hidden = activeTabBarStyle?.display === 'none' || Boolean(activeOptions?.tabBarHideOnKeyboard && keyboardVisible);
+  const visibility = useSharedValue(hidden ? 0 : 1);
+  useEffect(() => {
+    cancelAnimation(visibility);
+    visibility.value = reduceMotion ? (hidden ? 0 : 1)
+      : withTiming(hidden ? 0 : 1, { duration: hidden ? animations.fast : animations.sheetRise });
+    return () => cancelAnimation(visibility);
+  }, [hidden, reduceMotion, visibility]);
+  const visibilityMotion = useAnimatedStyle(() => ({
+    opacity: visibility.value,
+    transform: [{ translateY: reduceMotion ? 0 : (1 - visibility.value) * (58 + insets.bottom + geometry.sheet.floatingBottomGap) }],
+  }));
 
   return (
-    <View
-      pointerEvents="box-none"
+    <Animated.View
+      pointerEvents={hidden ? 'none' : 'box-none'}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
       style={[
         styles.positioner,
+        visibilityMotion,
         {
-          bottom: insets.bottom + spacing.xs,
+          bottom: insets.bottom + geometry.sheet.floatingBottomGap,
         },
       ]}>
       <NoxaSurface
         cut={geometry.cut.lg}
-        roundedRadius={radius.xxl}
+        roundedRadius={geometry.sheet.floatingRadius}
         level="overlay"
         style={styles.bar}>
         {state.routes.map((route, index) => {
@@ -196,15 +209,15 @@ export function NoxaBottomTabBar({
           );
         })}
       </NoxaSurface>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   positioner: {
     position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
+    left: geometry.sheet.floatingInset,
+    right: geometry.sheet.floatingInset,
     height: 58,
   },
   bar: {
