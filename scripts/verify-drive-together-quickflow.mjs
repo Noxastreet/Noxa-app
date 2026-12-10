@@ -156,7 +156,7 @@ assert(
 );
 assert(
   /onPanelVisibilityChange\(sheetPresented\)/.test(layer)
-    && /!driveTogetherPanelVisible && !driveTogetherNavigation && selectedEvent/.test(map),
+    && /!exclusiveDriveChrome && selectedEvent/.test(map),
   'Drive Together must suppress competing event/route cards while its panel is visible.',
 );
 assert(
@@ -173,7 +173,7 @@ assert(
 );
 assert(
   /useNavigation/.test(map)
-    && /const hideRootTabs =[\s\S]{0,180}driveTogetherPanelVisible[\s\S]{0,120}Boolean\(driveTogetherNavigation\)[\s\S]{0,120}isRouteFocusMode/.test(map)
+    && /const exclusiveDriveChrome =[\s\S]{0,180}driveTogetherPanelVisible[\s\S]{0,120}Boolean\(driveTogetherNavigation\)[\s\S]{0,120}isRouteFocusMode/.test(map)
     && /tabBarStyle: hideRootTabs \? \{ display: "none" \} : undefined/.test(map),
   'Root navigation must hide while Drive Together or focused navigation owns the bottom chrome.',
 );
@@ -185,11 +185,11 @@ assert(
 assert(
   /topOffset: number/.test(sheet)
     && /bottomInset: number/.test(sheet)
-    && /windowHeight - topOffset - bottomOffset/.test(sheet)
+    && /windowHeight - topOffset - floatingBottom/.test(sheet)
     && /COLLAPSED_HEIGHT = 108/.test(sheet)
-    && /left: 0/.test(sheet)
-    && /right: 0/.test(sheet),
-  'Drive Together must use a compact attached map sheet that respects safe-area chrome.',
+    && /left: Math\.max\(insets\.left, geometry\.sheet\.floatingInset\)/.test(sheet)
+    && /right: Math\.max\(insets\.right, geometry\.sheet\.floatingInset\)/.test(sheet),
+  'Drive Together must use a compact floating map sheet that respects safe-area chrome.',
 );
 assert(
   /distanceLabel/.test(participantRail)
@@ -380,7 +380,7 @@ assert(
 );
 
 assert(
-  /const hideRootTabs =\s*driveTogetherPanelVisible \|\| driveTogetherOpen \|\| Boolean\(driveTogetherNavigation\) \|\| isRouteFocusMode;/.test(map),
+  /const exclusiveDriveChrome =\s*driveTogetherPanelVisible \|\| driveTogetherOpen \|\| Boolean\(driveTogetherNavigation\) \|\| isRouteFocusMode;/.test(map) && /const hideRootTabs = exclusiveDriveChrome \|\| contextualPanelVisible \|\| contextualPanelRetained;/.test(map),
   "Root tabs must yield immediately to a requested Drive Together panel.",
 );
 
@@ -390,7 +390,7 @@ assert(
 );
 
 assert(
-  /\{selectedDriverId && selectedDriver && !hideRootTabs \? \(/.test(map),
+  /\{selectedDriverId && selectedDriver && !exclusiveDriveChrome \? \(/.test(map),
   "Driver card must not overlap exclusive bottom chrome.",
 );
 
@@ -400,7 +400,7 @@ assert(
 );
 
 assert(
-  /const available = Math\.max\(0, windowHeight - topOffset - bottomOffset\);[\s\S]{0,380}const medium = Math\.min\(\s*expanded,/.test(sheet),
+  /const available = Math\.max\(0, windowHeight - topOffset - floatingBottom\);[\s\S]{0,380}const medium = Math\.min\(expanded,/.test(sheet),
   "All sheet snap heights must fit the current viewport.",
 );
 

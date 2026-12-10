@@ -68,7 +68,7 @@ assert(
 assert(
   /<NoxaSurface/.test(tab)
     && /styles\.indicator/.test(tab)
-    && /roundedRadius=\{radius\.xxl\}/.test(tab)
+    && /roundedRadius=\{geometry\.sheet\.floatingRadius\}/.test(tab)
     && /labelActive/.test(tab),
   'Root navigation must use the shared rounded surface, readable labels and animated indicator.',
 );

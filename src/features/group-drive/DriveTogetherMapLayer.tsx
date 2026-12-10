@@ -1775,7 +1775,7 @@ export function DriveTogetherMapLayer({
 
   const renderDestinationComposer = () => (
     <View style={styles.composer}>
-      <View style={styles.sheetHeader}>
+      {!mapPicking ? <View style={styles.sheetHeader}>
         <NoxaMotionPressable accessibilityRole="button"
           accessibilityLabel={t("Back")}
           onPress={() => {
@@ -1804,16 +1804,13 @@ export function DriveTogetherMapLayer({
               : t("Choose the destination first.")}
           </Text>
         </View>
-      </View>
+      </View> : null}
 
       {mapPicking ? (
         <View style={styles.mapPickNotice}>
           <Ionicons name="location-outline" size={20} color={colors.primaryHover} />
           <View style={styles.flexCopy}>
-            <Text style={styles.mapPickTitle}>{t("Tap anywhere on the map")}</Text>
-            <Text style={styles.mapPickBody}>
-              {t("That point becomes the shared destination.")}
-            </Text>
+            <Text numberOfLines={2} style={styles.mapPickTitle}>{t("Tap anywhere on the map")}</Text>
           </View>
           <NoxaMotionPressable accessibilityRole="button" onPress={cancelMapPick} style={styles.smallGhostButton}>
             <Text style={styles.smallGhostText}>{t("Cancel")}</Text>

@@ -25,7 +25,7 @@ assert(
 );
 
 assert(
-  /corners="top"/.test(component)
+  /roundedRadius=\{geometry\.sheet\.floatingRadius\}/.test(component)
     && /level="sheet"/.test(component)
     && /confirmVariant/.test(component)
     && /variant=\{content\.confirmVariant\}/.test(component),

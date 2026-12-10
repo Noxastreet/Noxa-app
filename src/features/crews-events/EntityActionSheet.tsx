@@ -238,18 +238,20 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
         />
 
         <Animated.View
-          onLayout={({ nativeEvent }) => { sheetHeight.current = Math.max(1, nativeEvent.layout.height); }}
+          onLayout={({ nativeEvent }) => { sheetHeight.current = Math.max(1, nativeEvent.layout.height + insets.bottom + geometry.sheet.floatingBottomGap); }}
           style={[
             styles.motionLayer,
             {
+              marginBottom: insets.bottom + geometry.sheet.floatingBottomGap,
+              marginLeft: Math.max(insets.left, geometry.sheet.floatingInset),
+              marginRight: Math.max(insets.right, geometry.sheet.floatingInset),
               transform: [{ translateY }],
             },
           ]}>
           <NoxaSurface
-            corners="top"
-            cut={geometry.cut.lg}
+            roundedRadius={geometry.sheet.floatingRadius}
             level="sheet"
-            style={[styles.sheet, { paddingBottom: Math.max(spacing.xl, insets.bottom + spacing.sm) }]}>
+            style={[styles.sheet, { paddingBottom: spacing.xl }]}>
             <View {...panResponder.panHandlers} style={styles.dragArea}>
               <View style={styles.handle} />
               <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
@@ -321,7 +323,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.scrim,
   },
   motionLayer: {
-    width: "100%",
+    alignSelf: 'stretch',
   },
   sheet: {
     paddingHorizontal: geometry.sheet.gutter,

@@ -91,6 +91,9 @@ jobs:
       - name: NOXA motion foundation contract
         run: npm run verify:motion-foundation
 
+      - name: Floating map panels and interrupted detents
+        run: node ./scripts/test-floating-map-panels.mjs
+
       - name: NOXA detail navigation motion contract
         run: npm run verify:motion-detail-navigation
 

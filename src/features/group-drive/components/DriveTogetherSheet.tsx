@@ -10,7 +10,10 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import Reanimated, {
+  cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NoxaSurface } from '@/src/components/ui';
 import { animations, colors, geometry, spacing } from '@/src/theme';
@@ -28,96 +31,74 @@ type Props = {
   children: React.ReactNode;
 };
 
-const COLLAPSED_HEIGHT = 108;
-const MEDIUM_HEIGHT = 286;
-const EXPANDED_MAX_HEIGHT = 480;
+export const COLLAPSED_HEIGHT = 108;
+const MEDIUM_HEIGHT = 380;
+const EXPANDED_MAX_HEIGHT = 560;
+
+export function computeFloatingDetents(windowHeight: number, topOffset: number, floatingBottom: number) {
+  const available = Math.max(0, windowHeight - topOffset - floatingBottom);
+  const expanded = Math.min(EXPANDED_MAX_HEIGHT, available);
+  const collapsed = Math.min(COLLAPSED_HEIGHT, expanded);
+  const medium = Math.min(expanded, MEDIUM_HEIGHT, Math.max(collapsed, expanded - 120));
+  return { collapsed, medium, expanded } satisfies Record<DriveTogetherSheetSnap, number>;
+}
 
 export function DriveTogetherSheet({
-  bottomOffset,
-  bottomInset,
-  topOffset,
-  snap,
-  onSnapChange,
-  visible,
-  onHidden,
-  children,
+  bottomOffset, bottomInset, topOffset, snap, onSnapChange, visible, onHidden, children,
 }: Props) {
   const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
-  const heights = useMemo(() => {
-    // Respect the actual viewport even on compact or rotated devices.
-    const available = Math.max(0, windowHeight - topOffset - bottomOffset);
-    const expanded = Math.min(EXPANDED_MAX_HEIGHT, available);
-    const collapsed = Math.min(COLLAPSED_HEIGHT, expanded);
-    const medium = Math.min(
-      expanded,
-      MEDIUM_HEIGHT,
-      Math.max(collapsed, collapsed + 110, expanded - 140),
-    );
+  const insets = useSafeAreaInsets();
+  const floatingBottom = Math.max(bottomOffset, bottomInset) + geometry.sheet.floatingBottomGap;
+  const heights = useMemo(() => computeFloatingDetents(windowHeight, topOffset, floatingBottom), [floatingBottom, topOffset, windowHeight]);
 
-    return {
-      collapsed,
-      medium,
-      expanded,
-    } satisfies Record<DriveTogetherSheetSnap, number>;
-  }, [bottomOffset, topOffset, windowHeight]);
-
-  const translateForSnap = useCallback(
-    (target: DriveTogetherSheetSnap) => heights.expanded - heights[target],
-    [heights],
-  );
-
-  const translateY = useRef(
-    new Animated.Value(
-      reduceMotion ? translateForSnap(snap) : heights.expanded,
-    ),
-  ).current;
-  const startTranslateRef = useRef(reduceMotion ? translateForSnap(snap) : heights.expanded);
+  // Detents change real layout height, not a full-height sheet translated past
+  // the bottom edge. This keeps both rounded corners and the safe-area gap
+  // visible at every detent. The separate native transform handles entrances.
+  const height = useSharedValue(heights[snap]);
+  const heightStyle = useAnimatedStyle(() => ({ height: height.value }));
+  const hiddenTravel = heights.expanded + floatingBottom + 16;
+  const translateY = useRef(new Animated.Value(reduceMotion && visible ? 0 : hiddenTravel)).current;
   const visibleRef = useRef(visible);
   const motionEpoch = useRef(0);
   const lastVisibleContent = useRef(children);
+  const dragStart = useRef(heights[snap]);
+
   useLayoutEffect(() => {
     visibleRef.current = visible;
     if (visible) lastVisibleContent.current = children;
   }, [children, visible]);
 
-  const settleTo = useCallback(
-    (target: DriveTogetherSheetSnap) => {
-      if (!visibleRef.current) return;
-      const next = translateForSnap(target);
-      startTranslateRef.current = next;
-      translateY.stopAnimation();
+  const settleTo = useCallback((target: DriveTogetherSheetSnap) => {
+    if (!visibleRef.current) return;
+    cancelAnimation(height);
+    height.value = reduceMotion ? heights[target] : withSpring(heights[target], animations.spring.sheet);
+  }, [height, heights, reduceMotion]);
 
-      if (reduceMotion) {
-        translateY.setValue(next);
-        return;
-      }
-
-      Animated.spring(translateY, {
-        toValue: next,
-        ...animations.spring.sheet,
-        useNativeDriver: true,
-      }).start();
-    },
-    [reduceMotion, translateForSnap, translateY],
-  );
+  useEffect(() => {
+    if (visible) settleTo(snap);
+    return () => cancelAnimation(height);
+  }, [height, settleTo, snap, visible]);
 
   useEffect(() => {
     const epoch = ++motionEpoch.current;
+    translateY.stopAnimation();
     if (visible) {
-      settleTo(snap);
+      if (reduceMotion) translateY.setValue(0);
+      else Animated.spring(translateY, {
+        toValue: 0, ...animations.spring.sheet, delay: animations.fast, useNativeDriver: true,
+      }).start();
     } else {
-      translateY.stopAnimation();
       const finish = () => {
         if (motionEpoch.current === epoch && !visibleRef.current) onHidden();
       };
       if (reduceMotion) {
-        translateY.setValue(heights.expanded);
+        translateY.setValue(hiddenTravel);
         finish();
       } else {
         Animated.timing(translateY, {
-          toValue: heights.expanded,
+          toValue: hiddenTravel,
           duration: animations.step,
           easing: Easing.inOut(Easing.cubic),
           useNativeDriver: true,
@@ -128,66 +109,34 @@ export function DriveTogetherSheet({
       motionEpoch.current += 1;
       translateY.stopAnimation();
     };
-  }, [heights.expanded, onHidden, reduceMotion, settleTo, snap, translateY, visible]);
+  }, [hiddenTravel, onHidden, reduceMotion, translateY, visible]);
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          visibleRef.current && Math.abs(gesture.dy) > 5 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-        onPanResponderGrant: () => {
-          if (!visibleRef.current) return;
-          startTranslateRef.current = translateForSnap(snap);
-          translateY.stopAnimation((value) => {
-            startTranslateRef.current = value;
-          });
-        },
-        onPanResponderMove: (_, gesture) => {
-          if (!visibleRef.current) return;
-          const next = Math.max(
-            0,
-            Math.min(
-              translateForSnap('collapsed'),
-              startTranslateRef.current + gesture.dy,
-            ),
-          );
-          translateY.setValue(next);
-        },
-        onPanResponderRelease: (_, gesture) => {
-          if (!visibleRef.current) return;
-          const projected = Math.max(
-            0,
-            Math.min(
-              translateForSnap('collapsed'),
-              startTranslateRef.current + gesture.dy + gesture.vy * 64,
-            ),
-          );
-          const candidates: DriveTogetherSheetSnap[] = [
-            'expanded',
-            'medium',
-            'collapsed',
-          ];
-          const closest = candidates.reduce((best, candidate) => {
-            const bestDistance = Math.abs(projected - translateForSnap(best));
-            const candidateDistance = Math.abs(
-              projected - translateForSnap(candidate),
-            );
-            return candidateDistance < bestDistance ? candidate : best;
-          }, 'medium' as DriveTogetherSheetSnap);
-          settleTo(closest);
-          if (closest !== snap) {
-            if (Platform.OS === 'ios') {
-              void Haptics.selectionAsync().catch(() => undefined);
-            }
-            onSnapChange(closest);
-          }
-        },
-        onPanResponderTerminate: () => {
-          settleTo(snap);
-        },
-      }),
-    [onSnapChange, settleTo, snap, translateForSnap, translateY],
-  );
+  const panResponder = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) =>
+      visibleRef.current && Math.abs(gesture.dy) > 5 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+    onPanResponderGrant: () => {
+      if (!visibleRef.current) return;
+      cancelAnimation(height);
+      dragStart.current = height.value;
+    },
+    onPanResponderMove: (_, gesture) => {
+      if (!visibleRef.current) return;
+      height.value = Math.max(heights.collapsed, Math.min(heights.expanded, dragStart.current - gesture.dy));
+    },
+    onPanResponderRelease: (_, gesture) => {
+      if (!visibleRef.current) return;
+      const projected = Math.max(heights.collapsed, Math.min(heights.expanded, dragStart.current - gesture.dy - gesture.vy * 64));
+      const candidates: DriveTogetherSheetSnap[] = ['expanded', 'medium', 'collapsed'];
+      const closest = candidates.reduce((best, candidate) =>
+        Math.abs(projected - heights[candidate]) < Math.abs(projected - heights[best]) ? candidate : best, snap);
+      settleTo(closest);
+      if (closest !== snap) {
+        if (Platform.OS === 'ios') void Haptics.selectionAsync().catch(() => undefined);
+        onSnapChange(closest);
+      }
+    },
+    onPanResponderTerminate: () => settleTo(snap),
+  }), [height, heights, onSnapChange, settleTo, snap]);
 
   return (
     <Animated.View
@@ -197,57 +146,46 @@ export function DriveTogetherSheet({
       style={[
         styles.sheet,
         {
-          bottom: bottomOffset,
-          height: heights.expanded,
+          left: Math.max(insets.left, geometry.sheet.floatingInset),
+          right: Math.max(insets.right, geometry.sheet.floatingInset),
+          bottom: floatingBottom,
           transform: [{ translateY }],
         },
       ]}>
-      <NoxaSurface corners="top" cut={geometry.cut.lg} level="sheet" style={styles.shell}>
-      <View
-        accessibilityLabel={t("Drive Together panel")}
-        accessibilityRole="adjustable"
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        accessibilityValue={{ min: 0, max: 2, now: snap === 'collapsed' ? 0 : snap === 'medium' ? 1 : 2 }}
-        onAccessibilityAction={({ nativeEvent }) => {
-          if (!visibleRef.current) return;
-          const target = nativeEvent.actionName === 'increment'
-            ? snap === 'collapsed' ? 'medium' : 'expanded'
-            : nativeEvent.actionName === 'decrement'
-              ? snap === 'expanded' ? 'medium' : 'collapsed'
-              : snap;
-          if (target !== snap) onSnapChange(target);
-        }}
-        style={styles.handleArea}
-        {...panResponder.panHandlers}>
-        <View style={styles.handle} />
-      </View>
-      <View
-        style={[
-          styles.content,
-          { paddingBottom: Math.max(spacing.md, bottomInset + spacing.sm) },
-        ]}>
-        {visible ? children : lastVisibleContent.current}
-      </View>
-      </NoxaSurface>
+      <Reanimated.View style={[styles.heightFrame, heightStyle]}>
+        <NoxaSurface roundedRadius={geometry.sheet.floatingRadius} level="sheet" style={styles.shell}>
+          <View
+            accessibilityLabel={t("Drive Together panel")}
+            accessibilityRole="adjustable"
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            accessibilityValue={{ min: 0, max: 2, now: snap === 'collapsed' ? 0 : snap === 'medium' ? 1 : 2 }}
+            onAccessibilityAction={({ nativeEvent }) => {
+              if (!visibleRef.current) return;
+              const target = nativeEvent.actionName === 'increment'
+                ? snap === 'collapsed' ? 'medium' : 'expanded'
+                : nativeEvent.actionName === 'decrement'
+                  ? snap === 'expanded' ? 'medium' : 'collapsed'
+                  : snap;
+              if (target !== snap) onSnapChange(target);
+            }}
+            style={styles.handleArea}
+            {...panResponder.panHandlers}>
+            <View style={styles.handle} />
+          </View>
+          <View style={styles.content}>
+            {visible ? children : lastVisibleContent.current}
+          </View>
+        </NoxaSurface>
+      </Reanimated.View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    zIndex: 55,
-    overflow: 'hidden',
-
-  },
+  sheet: { position: 'absolute', zIndex: 55 },
+  heightFrame: { overflow: 'hidden', borderRadius: geometry.sheet.floatingRadius },
   shell: { flex: 1 },
-  handleArea: {
-    height: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  handleArea: { height: 26, alignItems: 'center', justifyContent: 'center' },
   handle: {
     width: geometry.sheet.handleWidth,
     height: geometry.sheet.handleHeight,
@@ -256,6 +194,8 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    minHeight: 0,
     paddingHorizontal: geometry.sheet.gutter,
+    paddingBottom: spacing.sm,
   },
 });
