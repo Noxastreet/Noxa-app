@@ -24,7 +24,7 @@ function harness({ relevant = true, presence = {}, result = () => ({ data: null,
   let stateCursor = 0;
   let refCursor = 0;
   const tokens = new Proxy({}, { get: () => 16 });
-  const motion = { duration() { return this; }, reduceMotion() { return this; } };
+  const motion = { duration() { return this; }, delay() { return this; }, withInitialValues() { return this; }, reduceMotion() { return this; } };
   const ui = new Proxy({}, { get: (_, name) => name });
   const react = {
     useState(initial) {
@@ -73,7 +73,7 @@ function harness({ relevant = true, presence = {}, result = () => ({ data: null,
       if (name === 'expo-router') return { router: { push: (route) => pushes.push(route) }, useFocusEffect: (fn) => effects.push(fn) };
       if (name.endsWith('/supabase')) return { supabase };
       if (name.endsWith('/ui')) return ui;
-      if (name.endsWith('/theme')) return { animations: tokens, colors: tokens, geometry: { controlHeight: tokens }, radius: tokens, spacing: tokens, typography: { fontFamily: tokens, v2: { label: tokens } } };
+      if (name.endsWith('/theme')) return { animations: tokens, colors: tokens, geometry: { controlHeight: tokens, sheet: tokens }, radius: tokens, spacing: tokens, typography: { fontFamily: tokens, v2: { label: tokens } } };
       throw new Error('Unexpected import: ' + name);
     },
   });
