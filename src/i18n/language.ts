@@ -9,6 +9,18 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Join lobby": {"ru":"Войти в лобби","el":"Είσοδος στο λόμπι"},
+  "Drive Together lobby": {"ru":"Лобби совместной поездки","el":"Λόμπι κοινής διαδρομής"},
+  "Start Drive Together": {"ru":"Начать совместную поездку","el":"Έναρξη κοινής διαδρομής"},
+  "Waiting for host to start": {"ru":"Ожидаем старта от ведущего","el":"Αναμονή έναρξης από τον διοργανωτή"},
+  "Your group is ready. Start when you want to leave.": {"ru":"Группа готова. Начните поездку, когда будете готовы выехать.","el":"Η ομάδα είναι έτοιμη. Ξεκινήστε όταν θέλετε να φύγετε."},
+  "Wait for at least one driver to join.": {"ru":"Дождитесь хотя бы одного водителя.","el":"Περιμένετε να συνδεθεί τουλάχιστον ένας οδηγός."},
+  "Joined lobby": {"ru":"В лобби","el":"Στο λόμπι"},
+  "Finish or leave the current Drive Together lobby first.": {"ru":"Сначала завершите текущее лобби или выйдите из него.","el":"Ολοκληρώστε ή αποχωρήστε πρώτα από το τρέχον λόμπι."},
+  "Choose a destination before starting the drive.": {"ru":"Выберите точку назначения перед стартом.","el":"Επιλέξτε προορισμό πριν την έναρξη."},
+  "Drive Together lobby could not be started.": {"ru":"Не удалось начать совместную поездку.","el":"Δεν ήταν δυνατή η έναρξη της κοινής διαδρομής."},
+  "Choose at least one driver.": {"ru":"Выберите хотя бы одного водителя.","el":"Επιλέξτε τουλάχιστον έναν οδηγό."},
+  "Declined": {"ru":"Отклонено","el":"Απορρίφθηκε"},
   "Vehicle data sources": {"ru":"Источники данных об автомобилях","el":"Πηγές δεδομένων οχημάτων"},
   "Vehicle model and year data includes UK DfT / DVLA and US DOE / EPA records.": {"ru":"Данные о моделях и годах выпуска включают записи британских DfT / DVLA и американских DOE / EPA.","el":"Τα δεδομένα μοντέλων και ετών περιλαμβάνουν αρχεία των βρετανικών DfT / DVLA και των αμερικανικών DOE / EPA."},
   "Choose your language": {"ru":"Выберите язык","el":"Επιλέξτε τη γλώσσα σας"},
