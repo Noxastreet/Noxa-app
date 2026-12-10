@@ -178,8 +178,10 @@ assert.match(source, /\.abortSignal\(controller.signal\)\s*\.limit\(MAX_MAP_DRIV
 assert.match(source, /if \(controller.signal.aborted \|\| activeDriversRequestIdRef.current !== requestId\) return;/);
 assert.match(source, /if \(queued && isMountedRef.current && mapFocusedRef.current && isAppForegroundRef.current\) \{\s*void refreshActiveDrivers\(\)/);
 assert.match(source, /if \(changedAccount \|\| event === "SIGNED_OUT"\) \{\s*cancelActiveDriverRefresh\(\);\s*activeDriversRef.current = \[\];\s*driverBroadcastTargetsRef.current.clear\(\)/);
-assert.match(source, /clearInterval\(refreshInterval\);\s*cancelActiveDriverRefresh\(\)/);
+assert.match(source, /if \(refreshInterval\) clearTimeout\(refreshInterval\);\s*cancelActiveDriverRefresh\(\)/);
 assert.match(source, /if \(nextState === "inactive" \|\| nextState === "background"\) \{\s*cancelActiveDriverRefresh\(\)/);
+assert.match(source, /timedOut = true;\s*controller\.abort\(\);\s*\}, 8_000\)/);
+assert.match(source, /DRIVER_LIST_REFRESH_MS \+ driverSnapshotJitterMs\(activeDriversOwnerRef\.current\)/);
 console.log('Map, image rendering and cancelable account reads: PASS');
 
 await import('./test-map-load-200.mjs');
