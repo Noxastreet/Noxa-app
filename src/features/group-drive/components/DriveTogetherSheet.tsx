@@ -85,7 +85,7 @@ export function DriveTogetherSheet({
     if (visible) {
       if (reduceMotion) translateY.setValue(0);
       else Animated.spring(translateY, {
-        toValue: 0, ...animations.spring.sheet, useNativeDriver: true,
+        toValue: 0, ...animations.spring.sheet, delay: animations.fast, useNativeDriver: true,
       }).start();
     } else {
       const finish = () => {
