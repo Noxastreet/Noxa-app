@@ -33,10 +33,11 @@ import { supabase } from '@/src/lib/supabase';
 import { animations, colors, geometry, radius, spacing, typography } from '@/src/theme';
 
 const DRIVER_CARD_ENTER = FadeInDown
-  .duration(animations.step)
+  .withInitialValues({ opacity: 0, transform: [{ translateY: 72 }] })
+  .duration(animations.sheetRise)
   .reduceMotion(ReduceMotion.System);
 const DRIVER_CARD_EXIT = FadeOutDown
-  .duration(animations.fast)
+  .duration(animations.step)
   .reduceMotion(ReduceMotion.System);
 
 type Relationship = 'self' | 'none' | 'outgoing' | 'incoming' | 'mutual';
@@ -395,7 +396,7 @@ export function MapDriverCard({
       exiting={DRIVER_CARD_EXIT}
       style={[styles.cardPosition, { bottom: bottomOffset }]}>
       <Animated.View style={dragStyle}>
-      <NoxaSurface level="overlay" style={styles.card}>
+      <NoxaSurface roundedRadius={geometry.sheet.floatingRadius} level="overlay" style={styles.card}>
       <View {...dragHandle.panHandlers} style={styles.dragArea}>
         <View style={styles.handle} />
       </View>
@@ -524,8 +525,8 @@ export function MapDriverCard({
 const styles = StyleSheet.create({
   cardPosition: {
     position: 'absolute',
-    left: spacing.sm,
-    right: spacing.sm,
+    left: geometry.sheet.floatingInset,
+    right: geometry.sheet.floatingInset,
     zIndex: 52,
   },
   card: {
