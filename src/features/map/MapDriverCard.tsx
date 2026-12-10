@@ -34,6 +34,7 @@ import { animations, colors, geometry, radius, spacing, typography } from '@/src
 
 const DRIVER_CARD_ENTER = FadeInDown
   .withInitialValues({ opacity: 0, transform: [{ translateY: 72 }] })
+  .delay(animations.fast)
   .duration(animations.sheetRise)
   .reduceMotion(ReduceMotion.System);
 const DRIVER_CARD_EXIT = FadeOutDown
