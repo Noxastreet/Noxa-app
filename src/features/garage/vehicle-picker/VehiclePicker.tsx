@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { NoxaButton } from '@/src/components/ui';
+import { NoxaButton, NoxaInput } from '@/src/components/ui';
+import { normalizeManualVehicleIdentity } from './identity';
 
 import {
   getCatalogVehicleGeneration,
@@ -51,6 +52,7 @@ const stepNumber: Partial<Record<VehiclePickerStep, number>> = {
   generation: 4,
   year: 5,
   confirm: 6,
+  manual: 4,
 };
 
 const preferredPopularMakeIds: Record<SupportedVehicleType, string[]> = {
@@ -99,9 +101,13 @@ function ManualEntryAction({ onPress }: { onPress: () => void }) {
 
 export function VehiclePicker({ quickSetup = false, initialSelection = null, onCancel, onComplete, onManualEntry, onSkip }: VehiclePickerProps) {
   const { t } = useLanguage();
-  const [step, setStep] = useState<VehiclePickerStep>(initialSelection?.year ? 'year' : 'type');
+  const [step, setStep] = useState<VehiclePickerStep>(initialSelection?.manualIdentity ? 'manual' : initialSelection?.year ? 'year' : 'type');
   const [selection, setSelection] = useState<VehiclePickerSelection>(initialSelection ? { ...initialSelection, generationId: quickSetup ? null : initialSelection.generationId } : emptyVehiclePickerSelection);
   const [query, setQuery] = useState('');
+  const [manualBrand, setManualBrand] = useState(initialSelection?.manualIdentity?.brand ?? '');
+  const [manualModel, setManualModel] = useState(initialSelection?.manualIdentity?.model ?? '');
+  const [manualYear, setManualYear] = useState(initialSelection?.manualIdentity && initialSelection.year ? String(initialSelection.year) : '');
+  const [manualBackStep, setManualBackStep] = useState<VehiclePickerStep>('make');
   const [direction, setDirection] = useState<'forward' | 'back'>('forward');
   const scrollRef = useRef<ScrollView>(null);
   const reduceMotion = useReducedMotion();
@@ -205,9 +211,25 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
     setStep('confirm');
   };
 
+  const openManual = () => {
+    if (!selection.vehicleType) return;
+    if (onManualEntry) { onManualEntry(selection.vehicleType); return; }
+    setManualBrand(make?.name ?? (step === 'make' ? query.trim() : ''));
+    setManualModel(model?.name ?? (step === 'model' ? query.trim() : ''));
+    setManualYear(selection.year ? String(selection.year) : '');
+    setManualBackStep(step);
+    setDirection('forward');
+    setStep('manual');
+  };
+  const manualValue = normalizeManualVehicleIdentity(manualBrand, manualModel, manualYear);
   const goBack = () => {
     setDirection('back');
     setQuery('');
+    if (step === 'manual') {
+      if (selection.manualIdentity) { setSelection({ ...emptyVehiclePickerSelection, vehicleType: selection.vehicleType }); setStep('make'); }
+      else setStep(manualBackStep);
+      return;
+    }
     if (step === 'type') {
       onCancel();
       return;
@@ -318,7 +340,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
             )}
 
             {filteredMakes.length === 0 ? <Text style={styles.emptyText}>{t("No matching makes.")}</Text> : null}
-            {onManualEntry ? <ManualEntryAction onPress={() => onManualEntry(selection.vehicleType)} /> : null}
+            <ManualEntryAction onPress={openManual} />
           </VehiclePickerStage>
         ) : null}
 
@@ -337,7 +359,7 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
               ))}
             </View>
             {filteredModels.length === 0 ? <Text style={styles.emptyText}>{t("No matching models.")}</Text> : null}
-            {onManualEntry ? <ManualEntryAction onPress={() => onManualEntry(selection.vehicleType)} /> : null}
+            <ManualEntryAction onPress={openManual} />
           </VehiclePickerStage>
         ) : null}
 
@@ -377,6 +399,22 @@ export function VehiclePicker({ quickSetup = false, initialSelection = null, onC
                 </View>
               ))}
             </View>
+            <ManualEntryAction onPress={openManual} />
+          </VehiclePickerStage>
+        ) : null}
+
+        {step === 'manual' && selection.vehicleType ? (
+          <VehiclePickerStage direction={direction} eyebrow={t("YOUR VEHICLE")} title={t("Add vehicle manually")}
+            subtitle={t("Enter your actual make, model and year if the catalog does not match.")} onBack={goBack}>
+            <NoxaInput label={t("Brand · required")} value={manualBrand} onChangeText={setManualBrand} maxLength={60} autoCapitalize="words" />
+            <NoxaInput label={t("Model")} value={manualModel} onChangeText={setManualModel} maxLength={60} autoCapitalize="words" />
+            <NoxaInput label={t("Year")} value={manualYear} onChangeText={setManualYear} maxLength={4} keyboardType="number-pad" />
+            <Text style={styles.emptyText}>{t("Use a four-digit year. Manual details do not change the shared catalog.")}</Text>
+            <NoxaButton fullWidth title={t("Continue")} disabled={!manualValue} onPress={() => {
+              if (!manualValue || !selection.vehicleType) return;
+              onComplete({ ...emptyVehiclePickerSelection, vehicleType: selection.vehicleType, year: manualValue.year,
+                manualIdentity: { brand: manualValue.brand, model: manualValue.model } });
+            }} />
           </VehiclePickerStage>
         ) : null}
 

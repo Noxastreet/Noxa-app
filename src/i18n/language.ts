@@ -9,6 +9,18 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Add vehicle manually": {"ru":"Добавить транспорт вручную","el":"Χειροκίνητη προσθήκη οχήματος"},
+  "Enter your actual make, model and year if the catalog does not match.": {"ru":"Укажите свою марку, модель и год, если их нет в каталоге.","el":"Εισαγάγετε τη μάρκα, το μοντέλο και το έτος του οχήματός σας αν δεν υπάρχουν στον κατάλογο."},
+  "Use a four-digit year. Manual details do not change the shared catalog.": {"ru":"Введите год четырьмя цифрами. Ваши данные не изменяют общий каталог.","el":"Χρησιμοποιήστε τετραψήφιο έτος. Τα στοιχεία σας δεν αλλάζουν τον κοινό κατάλογο."},
+  "Photo unavailable. Choose another photo.": {"ru":"Фотография недоступна. Выберите другую фотографию.","el":"Η φωτογραφία δεν είναι διαθέσιμη. Επιλέξτε άλλη φωτογραφία."},
+  "A cover photo is optional.": {"ru":"Фото автомобиля необязательно.","el":"Η φωτογραφία του οχήματος είναι προαιρετική."},
+  "CHANGE PHOTO": {"ru":"ИЗМЕНИТЬ ФОТО","el":"ΑΛΛΑΓΗ ΦΩΤΟΓΡΑΦΙΑΣ"},
+  "CHOOSE PHOTO": {"ru":"ВЫБРАТЬ ФОТО","el":"ΕΠΙΛΟΓΗ ΦΩΤΟΓΡΑΦΙΑΣ"},
+  "Photo access needed": {"ru":"Нужен доступ к фотографиям","el":"Απαιτείται πρόσβαση στις φωτογραφίες"},
+  "Allow photo library access to choose a vehicle cover. You can continue without a photo.": {"ru":"Разрешите доступ к фотографиям для выбора обложки автомобиля. Можно продолжить без фото.","el":"Επιτρέψτε την πρόσβαση στις φωτογραφίες για να επιλέξετε φωτογραφία οχήματος. Μπορείτε να συνεχίσετε χωρίς φωτογραφία."},
+  "Please choose an image smaller than 6 MB.": {"ru":"Выберите изображение размером менее 6 МБ.","el":"Επιλέξτε εικόνα μικρότερη από 6 MB."},
+  "Vehicle selection is no longer valid for the catalog.": {"ru":"Проверьте выбранные данные автомобиля.","el":"Ελέγξτε τα στοιχεία του οχήματος που επιλέξατε."},
+  "Choose another photo or remove the current one.": {"ru":"Выберите другую фотографию или удалите текущую.","el":"Επιλέξτε άλλη φωτογραφία ή αφαιρέστε την τρέχουσα."},
   "Join lobby": {"ru":"Войти в лобби","el":"Είσοδος στο λόμπι"},
   "Drive Together lobby": {"ru":"Лобби совместной поездки","el":"Λόμπι κοινής διαδρομής"},
   "Start Drive Together": {"ru":"Начать совместную поездку","el":"Έναρξη κοινής διαδρομής"},

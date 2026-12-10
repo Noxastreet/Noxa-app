@@ -120,6 +120,7 @@ export const vehicleCatalog: VehicleCatalogMake[] = [
         name: "Golf",
         yearRanges: [current(1974)],
         generations: [
+          { id: "mk1", label: "Mk1", yearRanges: [range(1974, 1983)] },
           { id: "mk2", label: "Mk2", yearRanges: [range(1983, 1992)] },
           { id: "mk3", label: "Mk3", yearRanges: [range(1991, 1998)] },
           { id: "mk4", label: "Mk4", yearRanges: [range(1997, 2006)] },
@@ -233,7 +234,14 @@ export const vehicleCatalog: VehicleCatalogMake[] = [
     popular: true,
     models: [
       { id: "corsa", name: "Corsa", yearRanges: [current(1982)] },
-      { id: "astra", name: "Astra", yearRanges: [current(1991)] },
+      { id: "astra", name: "Astra", yearRanges: [current(1991)], generations: [
+        { id: "f", label: "Astra F", yearRanges: [range(1991, 1997)] },
+        { id: "g", label: "Astra G", yearRanges: [range(1998, 2004)] },
+        { id: "h", label: "Astra H", yearRanges: [range(2004, 2009)] },
+        { id: "j", label: "Astra J", yearRanges: [range(2009, 2015)] },
+        { id: "k", label: "Astra K", yearRanges: [range(2015, 2021)] },
+        { id: "l", label: "Astra L", yearRanges: [current(2021)] },
+      ] },
       { id: "vectra", name: "Vectra", yearRanges: [range(1988, 2008)] },
       { id: "insignia", name: "Insignia", yearRanges: [range(2008, 2022)] },
       { id: "zafira", name: "Zafira", yearRanges: [range(1999, 2019)] },

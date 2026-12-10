@@ -1,12 +1,8 @@
 import type * as ImagePicker from 'expo-image-picker';
 
-import {
-  getCatalogVehicleMake,
-  getCatalogVehicleModel,
-} from '@/src/data/vehicleCatalogRegistry';
 import { supabase } from '@/src/lib/supabase';
 
-import { isValidVehiclePickerSelection } from './vehicle-picker/selectors';
+import { resolveVehiclePickerIdentity } from './vehicle-picker/identity';
 import type { VehiclePickerSelection } from './vehicle-picker/types';
 import type { VehicleColorOption } from './vehicle-picker/vehicleColors';
 
@@ -52,7 +48,10 @@ async function uploadVehicleCover(asset: ImagePicker.ImagePickerAsset, userId: s
     throw new Error('Please choose an image smaller than 6 MB.');
   }
 
-  const arrayBuffer = await fetch(asset.uri).then((response) => response.arrayBuffer());
+  const response = await fetch(asset.uri);
+  if (!response.ok) throw new Error('Photo unavailable. Choose another photo.');
+  const arrayBuffer = await response.arrayBuffer();
+  if (!arrayBuffer.byteLength) throw new Error('Photo unavailable. Choose another photo.');
 
   if (arrayBuffer.byteLength > maxCoverImageBytes) {
     throw new Error('Please choose an image smaller than 6 MB.');
@@ -86,25 +85,9 @@ export function getVehicleQuickAddErrorMessage(error: unknown) {
 }
 
 export async function createVehicleFromPicker({ color, coverAsset, selection }: CreateVehicleFromPickerInput) {
-  const vehicleType = selection.vehicleType;
-  const makeId = selection.makeId;
-  const modelId = selection.modelId;
-  const year = selection.year;
-
-  if (!vehicleType || !makeId || !modelId || !year) {
-    throw new Error('Vehicle selection is incomplete.');
-  }
-
-  if (!isValidVehiclePickerSelection(vehicleType, makeId, modelId, selection.generationId, year)) {
-    throw new Error('Vehicle selection is no longer valid for the catalog.');
-  }
-
-  const make = getCatalogVehicleMake(vehicleType, makeId);
-  const model = getCatalogVehicleModel(vehicleType, makeId, modelId);
-
-  if (!make || !model) {
-    throw new Error('This catalog vehicle could not be resolved.');
-  }
+  const identity = resolveVehiclePickerIdentity(selection);
+  if (!identity) throw new Error('Vehicle selection is no longer valid for the catalog.');
+  const { vehicleType, makeId, modelId, generationId, brand, model, year } = identity;
 
   const { data: authData, error: authError } = await supabase.auth.getUser();
   const user = authData.user;
@@ -127,9 +110,9 @@ export async function createVehicleFromPicker({ color, coverAsset, selection }: 
         vehicle_type: vehicleType,
         catalog_make_id: makeId,
         catalog_model_id: modelId,
-        catalog_generation_id: selection.generationId,
-        brand: make.name,
-        model: model.name,
+        catalog_generation_id: generationId,
+        brand,
+        model,
         year,
         horsepower: null,
         color: color.name,

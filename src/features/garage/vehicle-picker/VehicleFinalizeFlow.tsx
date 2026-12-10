@@ -45,17 +45,21 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
   const [direction, setDirection] = useState<'forward' | 'back'>('forward');
   const [selectedColor, setSelectedColor] = useState<VehicleColorOption | null>(null);
   const [coverAsset, setCoverAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [failedCoverUri, setFailedCoverUri] = useState<string | null>(null);
+  const [coverRevision, setCoverRevision] = useState(0);
+  const coverFailed = Boolean(coverAsset && failedCoverUri === coverAsset.uri);
   const [isSaving, setIsSaving] = useState(false);
   const saving = useRef(false);
+  const choosingPhoto = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const vehicleType = selection.vehicleType ?? 'car';
   const make = selection.vehicleType && selection.makeId
     ? getCatalogVehicleMake(selection.vehicleType, selection.makeId)
-    : null;
+    : selection.manualIdentity ? { name: selection.manualIdentity.brand } : null;
   const model = selection.vehicleType && selection.makeId && selection.modelId
     ? getCatalogVehicleModel(selection.vehicleType, selection.makeId, selection.modelId)
-    : null;
+    : selection.manualIdentity ? { name: selection.manualIdentity.model } : null;
   const generation = selection.vehicleType && selection.makeId && selection.modelId && selection.generationId
     ? getCatalogVehicleGeneration(selection.vehicleType, selection.makeId, selection.modelId, selection.generationId)
     : null;
@@ -66,14 +70,15 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
   );
 
   const choosePhoto = async () => {
-    if (isSaving) return;
-
+    if (isSaving || choosingPhoto.current) return;
+    choosingPhoto.current = true;
+    try {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (!permission.granted) {
       Alert.alert(
-        'Photo access needed',
-        'Allow photo library access to choose a vehicle cover. You can continue without a photo.',
+        t('Photo access needed'),
+        t('Allow photo library access to choose a vehicle cover. You can continue without a photo.'),
       );
       return;
     }
@@ -88,9 +93,19 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
     });
 
     if (!result.canceled && result.assets[0]) {
-      setCoverAsset(result.assets[0]);
+      const asset = result.assets[0];
+      if (asset.fileSize && asset.fileSize > 6 * 1024 * 1024) {
+        setSaveError('Please choose an image smaller than 6 MB.');
+        return;
+      }
+      setFailedCoverUri(null);
+      setCoverRevision(value => value + 1);
+      setCoverAsset(asset);
       setSaveError(null);
     }
+    } catch {
+      setSaveError('Photo unavailable. Choose another photo.');
+    } finally { choosingPhoto.current = false; }
   };
 
   const goBack = () => {
@@ -112,7 +127,7 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
   };
 
   const saveVehicle = async () => {
-    if (!selectedColor || saving.current) return;
+    if (!selectedColor || saving.current || coverFailed) return;
     saving.current = true;
 
     setIsSaving(true);
@@ -141,13 +156,13 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
           <View pointerEvents={isSaving ? 'none' : 'auto'} style={styles.colorGrid}>
             {vehicleColorOptions.map(option => <View key={option.id} style={styles.colorCell}><ColorCard color={option} selected={selectedColor?.id === option.id} onPress={() => { if (!isSaving) { setSelectedColor(option); setSaveError(null); } }} /></View>)}
           </View>
-          <VehiclePhotoCard disabled={isSaving} onChoose={() => void choosePhoto()} onRemove={() => { if (!isSaving) setCoverAsset(null); }} photoUri={coverAsset?.uri ?? null} vehicleType={vehicleType} />
+          <VehiclePhotoCard key={coverRevision} disabled={isSaving} onChoose={() => void choosePhoto()} onPhotoError={setFailedCoverUri} onRemove={() => { if (!isSaving) setCoverAsset(null); }} photoUri={coverAsset?.uri ?? null} vehicleType={vehicleType} />
           <Text style={styles.finalNoteText}>{t("Your vehicle is public by default. Change its visibility later in Garage.")}</Text>
           {saveError ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{t(saveError)}</Text> : null}
         </VehiclePickerStage>
       </ScrollView>
       <View style={styles.quickFooter}>
-        <NoxaButton fullWidth title={t("Add to Garage")} disabled={!selectedColor || isSaving} loading={isSaving} onPress={() => void saveVehicle()} />
+        <NoxaButton fullWidth title={t("Add to Garage")} disabled={!selectedColor || isSaving || coverFailed} loading={isSaving} onPress={() => void saveVehicle()} />
       </View>
     </View>
   );
@@ -213,15 +228,18 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
               year={selection.year}
             />
             <VehiclePhotoCard
+              key={coverRevision}
               disabled={isSaving}
-              onChoose={() => void choosePhoto()}
+              onChoose={() => void choosePhoto()} onPhotoError={setFailedCoverUri}
               onRemove={() => setCoverAsset(null)}
               photoUri={coverAsset?.uri ?? null}
               vehicleType={vehicleType}
             />
+            {saveError ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{t(saveError)}</Text> : null}
             <NoxaMotionPressable
               accessibilityRole="button"
-              onPress={() => { setDirection('forward'); setStep('confirm'); }}
+              disabled={coverFailed}
+              onPress={() => { if (!coverFailed) { setDirection('forward'); setStep('confirm'); } }}
               style={[styles.primaryButton]}>
               <Text style={styles.primaryButtonText}>{coverAsset ? t("CONTINUE") : t("CONTINUE WITHOUT PHOTO")}</Text>
               <Ionicons name="arrow-forward" size={17} color={colors.text} />
@@ -238,8 +256,8 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
             title={t("Add to garage")}>
             <View style={styles.finalCard}>
               <View style={styles.finalArtwork}>
-                {coverAsset ? (
-                  <Image source={{ uri: coverAsset.uri }} style={styles.finalImage} />
+                {coverAsset && !coverFailed ? (
+                  <Image source={{ uri: coverAsset.uri }} onError={() => setFailedCoverUri(coverAsset.uri)} style={styles.finalImage} />
                 ) : (
                   <View style={styles.finalPlaceholder}>
                     <VehicleTypeIcon vehicleType={vehicleType} size={56} color={colors.primaryHover} />
@@ -259,13 +277,14 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
               </View>
             </View>
 
+            {coverFailed ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{t('Choose another photo or remove the current one.')}</Text> : null}
             {saveError ? <Text style={styles.errorText}>{t(saveError)}</Text> : null}
 
             <NoxaMotionPressable
               accessibilityRole="button"
-              disabled={isSaving}
+              disabled={isSaving || coverFailed}
               onPress={() => void saveVehicle()}
-              style={[styles.primaryButton, isSaving && styles.disabled]}>
+              style={[styles.primaryButton, (isSaving || coverFailed) && styles.disabled]}>
               {isSaving ? <ActivityIndicator color={colors.text} size="small" /> : <Ionicons name="add" size={18} color={colors.text} />}
               <Text style={styles.primaryButtonText}>{isSaving ? t("ADDING…") : t("ADD TO GARAGE")}</Text>
             </NoxaMotionPressable>

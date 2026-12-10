@@ -49,6 +49,9 @@ jobs:
       - name: Expanded vehicle catalog regression
         run: node ./scripts/test-expanded-vehicle-catalog.mjs
 
+      - name: Vehicle catalog integrity, manual entry and artwork
+        run: node ./scripts/test-vehicle-catalog-quality.mjs
+
       - name: Localization catalog
         run: node ./scripts/verify-localization.mjs
 

@@ -14,11 +14,12 @@ type VehiclePhotoCardProps = {
   disabled?: boolean;
   onChoose: () => void;
   onRemove: () => void;
+  onPhotoError?: (uri: string) => void;
   photoUri: string | null;
   vehicleType: SupportedVehicleType;
 };
 
-export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUri, vehicleType }: VehiclePhotoCardProps) {
+export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, onPhotoError, photoUri, vehicleType }: VehiclePhotoCardProps) {
   const { t } = useLanguage();
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const photoAvailable = Boolean(photoUri && photoUri !== failedUri);
@@ -29,7 +30,7 @@ export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUr
           <Animated.Image
             entering={pickerMotion.contentEnter}
             exiting={pickerMotion.contentExit}
-            onError={() => setFailedUri(photoUri)}
+            onError={() => { setFailedUri(photoUri); if (photoUri) onPhotoError?.(photoUri); }}
             source={{ uri: photoUri! }}
             style={styles.image}
           />
@@ -40,7 +41,7 @@ export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUr
             style={styles.placeholder}>
             <VehicleTypeIcon vehicleType={vehicleType} size={46} color={colors.primaryHover} />
             <Text style={styles.placeholderTitle}>{t("YOUR VEHICLE")}</Text>
-            <Text style={styles.placeholderCopy}>{failedUri && failedUri === photoUri ? 'Photo unavailable. Choose another photo.' : 'A cover photo is optional.'}</Text>
+            <Text style={styles.placeholderCopy}>{t(failedUri && failedUri === photoUri ? 'Photo unavailable. Choose another photo.' : 'A cover photo is optional.')}</Text>
           </Animated.View>
         )}
         <View style={styles.scrim} />
@@ -59,7 +60,7 @@ export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUr
           onPress={onChoose}
           style={[styles.action, disabled && styles.disabled]}>
           <Ionicons name="images-outline" size={17} color={colors.text} />
-          <Text style={styles.actionText}>{photoUri ? 'CHANGE PHOTO' : 'CHOOSE PHOTO'}</Text>
+          <Text style={styles.actionText}>{t(photoUri ? 'CHANGE PHOTO' : 'CHOOSE PHOTO')}</Text>
         </NoxaMotionPressable>
         {photoUri ? (
           <Animated.View entering={pickerMotion.contentEnter} exiting={pickerMotion.contentExit}>

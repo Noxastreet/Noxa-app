@@ -13,6 +13,7 @@ function closePicker() {
 }
 
 export default function VehiclePickerScreen() {
+  const [draft, setDraft] = useState<VehiclePickerSelection | null>(null);
   const [selection, setSelection] = useState<VehiclePickerSelection | null>(null);
 
   return (
@@ -20,11 +21,11 @@ export default function VehiclePickerScreen() {
       {selection ? (
         <VehicleFinalizeFlow
           selection={selection}
-          onBackToPicker={() => setSelection(null)}
+          onBackToPicker={() => { setDraft(selection); setSelection(null); }}
           onSaved={() => router.replace('/garage')}
         />
       ) : (
-        <VehiclePicker onCancel={closePicker} onComplete={setSelection} />
+        <VehiclePicker initialSelection={draft} onCancel={closePicker} onComplete={setSelection} />
       )}
     </NoxaScreen>
   );
