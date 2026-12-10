@@ -47,15 +47,16 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
   const [coverAsset, setCoverAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const saving = useRef(false);
+  const choosingPhoto = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const vehicleType = selection.vehicleType ?? 'car';
   const make = selection.vehicleType && selection.makeId
     ? getCatalogVehicleMake(selection.vehicleType, selection.makeId)
-    : null;
+    : selection.manualIdentity ? { name: selection.manualIdentity.brand } : null;
   const model = selection.vehicleType && selection.makeId && selection.modelId
     ? getCatalogVehicleModel(selection.vehicleType, selection.makeId, selection.modelId)
-    : null;
+    : selection.manualIdentity ? { name: selection.manualIdentity.model } : null;
   const generation = selection.vehicleType && selection.makeId && selection.modelId && selection.generationId
     ? getCatalogVehicleGeneration(selection.vehicleType, selection.makeId, selection.modelId, selection.generationId)
     : null;
@@ -66,14 +67,15 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
   );
 
   const choosePhoto = async () => {
-    if (isSaving) return;
-
+    if (isSaving || choosingPhoto.current) return;
+    choosingPhoto.current = true;
+    try {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (!permission.granted) {
       Alert.alert(
-        'Photo access needed',
-        'Allow photo library access to choose a vehicle cover. You can continue without a photo.',
+        t('Photo access needed'),
+        t('Allow photo library access to choose a vehicle cover. You can continue without a photo.'),
       );
       return;
     }
@@ -88,9 +90,17 @@ export function VehicleFinalizeFlow({ quickSetup = false, onBackToPicker, onSave
     });
 
     if (!result.canceled && result.assets[0]) {
-      setCoverAsset(result.assets[0]);
+      const asset = result.assets[0];
+      if (asset.fileSize && asset.fileSize > 6 * 1024 * 1024) {
+        setSaveError('Please choose an image smaller than 6 MB.');
+        return;
+      }
+      setCoverAsset(asset);
       setSaveError(null);
     }
+    } catch {
+      setSaveError('Photo unavailable. Choose another photo.');
+    } finally { choosingPhoto.current = false; }
   };
 
   const goBack = () => {
