@@ -58,6 +58,7 @@ import {
 import {
   prepareDriveRoute,
   isReliableNavigationFix,
+  isPlausibleRoadGeometry,
   isConfirmedNavigationArrival,
   projectContinuousNavigationLocation,
   type NavigationProjectionHistory,
@@ -1110,7 +1111,7 @@ export default function LiveMapScreen() {
     return () => clearInterval(interval);
   }, [navigationActive, isAppForeground, isMapFocused]);
   const navigationLocation = !permissionDenied && !locationError
-    && isReliableNavigationFix(driverLocation, Math.max(navigationClock, Date.now()), isRouteMode && !driveTogetherNavigation ? 50 : 100)
+    && isReliableNavigationFix(driverLocation, Math.max(navigationClock, Date.now()), navigationActive ? 50 : 100)
     ? driverLocation : null;
 
   const preparedEventRoute = useMemo(
@@ -1145,14 +1146,15 @@ export default function LiveMapScreen() {
   const currentGuidance = useMemo(() => eventGuidance && eventRouteProjection
     ? eventGuidanceAt(eventGuidance, eventRouteProjection.progressFraction)
     : null, [eventGuidance, eventRouteProjection]);
-  const routeRemainingDistanceMeters = routeArrived ? 0 : eventRouteProjection && navigationLocation && selectedEvent
+  const routeRemainingDistanceMeters = routeArrived ? 0 : eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS && routeStatus === "ready" && navigationLocation && selectedEvent
     ? Math.max(eventRouteProjection.remainingMeters, distanceBetweenMeters(navigationLocation, selectedEvent))
     : isRouteFocusMode ? null : route?.distanceMeters ?? null;
   const routeRemainingDurationSeconds = routeArrived ? 0
-    : eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS
+    : routeStatus === "ready" && eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS
       ? currentGuidance?.remainingDurationSeconds ?? null
       : isRouteFocusMode ? null : route?.durationSeconds ?? null;
-  const routeNextManeuver = currentGuidance?.nextManeuver ?? null;
+  const routeNextManeuver = routeStatus === "ready" && eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS
+    ? currentGuidance?.nextManeuver ?? null : null;
 
   useEffect(() => {
     if (!isRouteFocusMode || !isRouteMode || !isAppForeground || !isMapFocused || driveTogetherNavigation
@@ -2684,7 +2686,7 @@ export default function LiveMapScreen() {
   }, [focusEventId, isRouteMode]);
 
   const requestRoute = useCallback(async (retry = false, rerouting = false) => {
-    if (!isRouteMode || !focusEventId || !selectedEvent) return;
+    if (!isRouteMode || !focusEventId || !selectedEvent || !isAppForeground || !isMapFocused) return;
     if (selectedEvent.id !== focusEventId) return;
     if (!hasValidCoordinates(selectedEvent)) {
       setRoute(null);
@@ -2785,7 +2787,8 @@ export default function LiveMapScreen() {
           hasValidLatLng(point.latitude, point.longitude),
         ) &&
         Number.isFinite(data.distanceMeters) && data.distanceMeters > 0 &&
-        Number.isFinite(data.durationSeconds) && data.durationSeconds > 0
+        Number.isFinite(data.durationSeconds) && data.durationSeconds > 0 &&
+        isPlausibleRoadGeometry([origin, selectedEvent], data.coordinates, data.distanceMeters)
       ) {
         nextRoute = data;
       } else {
@@ -2861,6 +2864,8 @@ export default function LiveMapScreen() {
     fitRouteToMap,
     focusEventId,
     isRouteMode,
+    isMapFocused,
+    isAppForeground,
     permissionDenied,
     selectedEvent,
   ]);
