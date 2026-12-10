@@ -81,7 +81,7 @@ assert(
 );
 
 assert(
-  /NoxaSurface[\s\S]*corners="top"[\s\S]*level="sheet"/.test(map)
+  /NoxaSurface[\s\S]*roundedRadius=\{geometry\.sheet\.floatingRadius\}[\s\S]*level="sheet"/.test(map)
     && /NoxaSurface level="overlay"/.test(map),
   'Map event, route, navigation, visibility and notice chrome must use shared NOXA surfaces.',
 );
