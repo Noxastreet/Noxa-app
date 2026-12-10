@@ -61,7 +61,7 @@ assert(
 
 assert(
   /!isRouteFocusMode && !driveTogetherPanelVisible/.test(home)
-    && /!isRouteFocusMode && !driveTogetherPanelVisible && !driveTogetherNavigation && selectedEvent/.test(home),
+    && /!exclusiveDriveChrome && selectedEvent/.test(home),
   'Normal map chrome and the old RouteCard/EventCard must stay out of Navigation Focus Mode.',
 );
 
