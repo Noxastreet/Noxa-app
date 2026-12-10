@@ -104,7 +104,7 @@ assert(
   /sheet:\s*\{/.test(animations)
     && /animations\.spring\.sheet/.test(driveSheet)
     && /useReducedMotion/.test(driveSheet)
-    && /reduceMotion \? translateForSnap\(snap\) : heights\.expanded/.test(driveSheet)
+    && /reduceMotion && visible \? 0 : hiddenTravel/.test(driveSheet) && /height\.value = reduceMotion \? heights\[target\] : withSpring/.test(driveSheet)
     && /translateY\.stopAnimation/.test(driveSheet)
     && /Haptics\.selectionAsync/.test(driveSheet)
     && /settleTo\(closest\)/.test(driveSheet),
