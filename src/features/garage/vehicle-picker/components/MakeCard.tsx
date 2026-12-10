@@ -5,6 +5,7 @@ import { colors, spacing, typography } from '@/src/theme';
 
 import type { VehicleMakePickerItem } from '../types';
 import { PickerCardFrame } from './PickerCardFrame';
+import { VehicleMakeBadge } from './VehicleMakeBadge';
 
 type MakeCardProps = {
   item: VehicleMakePickerItem;
@@ -19,6 +20,7 @@ export function MakeCard({ item, onPress }: MakeCardProps) {
       motionKey={item.motionKey}
       onPress={onPress}>
       <View style={styles.row}>
+        <VehicleMakeBadge item={item} />
         <Text numberOfLines={1} style={styles.label}>{item.label}</Text>
         <Ionicons name="chevron-forward" size={16} color={colors.textQuiet} />
       </View>
