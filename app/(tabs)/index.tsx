@@ -415,10 +415,12 @@ const MAP_HEADER_ENTER = FadeIn.duration(animations.step).reduceMotion(ReduceMot
 const MAP_HEADER_EXIT = FadeOut.duration(animations.fast).reduceMotion(ReduceMotion.System);
 
 const MAP_CONTEXT_ENTER = FadeInDown
-  .duration(animations.step)
+  .withInitialValues({ opacity: 0, transform: [{ translateY: 72 }] })
+  .duration(animations.sheetRise)
   .reduceMotion(ReduceMotion.System);
 const MAP_CONTEXT_EXIT = FadeOutDown
-  .duration(animations.fast)
+  .withInitialValues({ opacity: 1, transform: [{ translateY: 0 }] })
+  .duration(animations.step)
   .reduceMotion(ReduceMotion.System);
 const ROUTE_STATE_ENTER = FadeIn
   .duration(animations.micro)
@@ -453,7 +455,7 @@ function EventCard({
       exiting={MAP_CONTEXT_EXIT}
       style={[styles.contextualSheetPosition, { bottom: bottomOffset }]}>
       <NoxaSurface
-        corners="top"
+        roundedRadius={geometry.sheet.floatingRadius}
         level="sheet"
         style={styles.eventCard}>
       <View style={styles.eventCardHeader}>
@@ -548,7 +550,7 @@ function RouteCard({
       exiting={MAP_CONTEXT_EXIT}
       style={[styles.contextualSheetPosition, { bottom: bottomOffset }]}>
       <NoxaSurface
-        corners="top"
+        roundedRadius={geometry.sheet.floatingRadius}
         level="sheet"
         style={styles.routeCard}>
       <View style={styles.routeHeader}>
@@ -802,7 +804,7 @@ function RouteFocusOverlay({
 
       <View pointerEvents="box-none"
         onLayout={({ nativeEvent }) => onBottomHeightChange(nativeEvent.layout.height)}
-        style={[styles.routeFocusBottom, { bottom: bottomInset + spacing.md }]}>
+        style={[styles.routeFocusBottom, { bottom: bottomInset + geometry.sheet.floatingBottomGap }]}>
         {!following && !arrived ? (
           <View pointerEvents="box-none" style={styles.drivingRecenterRow}>
             <NoxaIconButton
@@ -892,7 +894,7 @@ function DriveTogetherNavigationChrome({
       {!panelVisible ? (
         <View pointerEvents="box-none"
           onLayout={({ nativeEvent }) => onBottomHeightChange(nativeEvent.layout.height)}
-          style={[styles.driveNavigationBottom, { bottom: bottomInset + spacing.md }]}>
+          style={[styles.driveNavigationBottom, { bottom: bottomInset + geometry.sheet.floatingBottomGap }]}>
           {!following ? (
             <View pointerEvents="box-none" style={styles.drivingRecenterRow}>
               <NoxaIconButton
@@ -946,18 +948,6 @@ export default function LiveMapScreen() {
   const [driveTogetherNavigation, setDriveTogetherNavigation] =
     useState<DriveTogetherNavigationOverlay | null>(null);
 
-  // Claim the bottom chrome before the opening animation begins, and
-  // release it only after the retained sheet has finished closing.
-  const hideRootTabs =
-    driveTogetherPanelVisible || driveTogetherOpen || Boolean(driveTogetherNavigation) || isRouteFocusMode;
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      tabBarStyle: hideRootTabs ? { display: "none" } : undefined,
-    });
-  }, [hideRootTabs, navigation]);
-  useLayoutEffect(() => () => {
-    navigation.setOptions({ tabBarStyle: undefined });
-  }, [navigation]);
   const [isDriveTogetherFollowing, setIsDriveTogetherFollowing] = useState(false);
   const [isDriveTogetherDestinationPicking, setIsDriveTogetherDestinationPicking] =
     useState(false);
@@ -3382,9 +3372,37 @@ export default function LiveMapScreen() {
   const noticesTop = headerBottom + spacing.sm;
   const mapDataNoticeTop =
     noticesTop + (activeNotice || ghostToastVisible ? 42 : 0);
-  const eventCardBottom =
-    insets.bottom + TAB_BAR_BOTTOM_GAP + TAB_BAR_HEIGHT + FLOATING_GAP;
-  const routeCardBottom = eventCardBottom;
+  // Context cards replace, rather than stack above, the root tab bar.
+  // Keep ownership through their exit animation; Drive Together owns its
+  // own retained sheet and takes precedence over all contextual cards.
+  const exclusiveDriveChrome = driveTogetherPanelVisible || driveTogetherOpen || Boolean(driveTogetherNavigation) || isRouteFocusMode;
+  const contextualPanelVisible = !exclusiveDriveChrome && Boolean(selectedDriverId ? selectedDriver : selectedEvent);
+  const reduceBottomMotion = useReducedMotion();
+  const [contextualPanelRetained, setContextualPanelRetained] = useState(false);
+  useLayoutEffect(() => {
+    if (contextualPanelVisible) {
+      setContextualPanelRetained(true);
+      return;
+    }
+    if (reduceBottomMotion) {
+      setContextualPanelRetained(false);
+      return;
+    }
+    const timer = setTimeout(() => setContextualPanelRetained(false), animations.step);
+    return () => clearTimeout(timer);
+  }, [contextualPanelVisible, reduceBottomMotion]);
+  const hideRootTabs = exclusiveDriveChrome || contextualPanelVisible || contextualPanelRetained;
+  useLayoutEffect(() => {
+    navigation.setOptions({ tabBarStyle: hideRootTabs ? { display: "none" } : undefined });
+  }, [hideRootTabs, navigation]);
+  useLayoutEffect(() => () => {
+    navigation.setOptions({ tabBarStyle: undefined });
+  }, [navigation]);
+  const floatingCardBottom = insets.bottom + geometry.sheet.floatingBottomGap;
+  const eventCardBottom = hideRootTabs
+    ? floatingCardBottom
+    : insets.bottom + geometry.sheet.floatingBottomGap + TAB_BAR_HEIGHT + FLOATING_GAP;
+  const routeCardBottom = floatingCardBottom;
   const driveTogetherOwnsNavigation = Boolean(driveTogetherNavigation);
   const effectiveRoute = driveTogetherNavigation?.route ?? route;
   const effectiveRouteMode = driveTogetherOwnsNavigation || isRouteMode;
@@ -3708,7 +3726,7 @@ export default function LiveMapScreen() {
           </NoxaSurface>
         ) : null}
 
-        {!selectedDriverId && !isRouteFocusMode && !driveTogetherPanelVisible && !driveTogetherNavigation && selectedEvent && isRouteMode ? (
+        {!selectedDriverId && !exclusiveDriveChrome && selectedEvent && isRouteMode ? (
           <RouteCard
             event={selectedEvent}
             route={route}
@@ -3724,19 +3742,19 @@ export default function LiveMapScreen() {
             remainingDistanceMeters={routeRemainingDistanceMeters}
             remainingDurationSeconds={routeRemainingDurationSeconds}
           />
-        ) : !selectedDriverId && !isRouteFocusMode && !driveTogetherPanelVisible && !driveTogetherNavigation && selectedEvent ? (
+        ) : !selectedDriverId && !exclusiveDriveChrome && selectedEvent ? (
           <EventCard
             event={selectedEvent}
-            bottomOffset={eventCardBottom}
+            bottomOffset={floatingCardBottom}
             onClose={() => setSelectedEvent(null)}
             onRoute={() => routeToEvent(selectedEvent)}
           />
         ) : null}
 
-        {selectedDriverId && selectedDriver && !hideRootTabs ? (
+        {selectedDriverId && selectedDriver && !exclusiveDriveChrome ? (
           <MapDriverCard
             key={`${selectedDriverId}:${Boolean(selectedDriver.is_relevant)}`}
-            bottomOffset={eventCardBottom}
+            bottomOffset={floatingCardBottom}
             driverId={selectedDriverId}
             fallbackProfile={selectedDriverProfile}
             lastUpdatedAt={selectedPresence?.updated_at}
@@ -3759,7 +3777,7 @@ export default function LiveMapScreen() {
             onOpenPanel={() => setDriveTogetherOpen(true)}
             onBottomHeightChange={setDrivingBottomHeight}
             onRecenter={recenterDriveTogether}
-            panelVisible={driveTogetherPanelVisible}
+            panelVisible={driveTogetherPanelVisible || driveTogetherOpen}
             topInset={insets.top}
           />
         ) : null}
@@ -4161,8 +4179,8 @@ const styles = StyleSheet.create({
   },
   contextualSheetPosition: {
     position: "absolute",
-    left: 0,
-    right: 0,
+    left: geometry.sheet.floatingInset,
+    right: geometry.sheet.floatingInset,
   },
   eventCard: {
     padding: spacing.lg,
