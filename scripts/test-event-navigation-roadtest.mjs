@@ -63,3 +63,19 @@ assert.equal(updateEventRerouteState(attempt.state, 100, time + 2000, {timestamp
 assert.equal(updateEventRerouteState(reroute, 100, time, {timestamp: time - 40_000, accuracy: 10}).state.offRouteConfirmations, 0);
 assert.equal(updateEventRerouteState(reroute, 55, time, {timestamp: time, accuracy: 45}).state.offRouteConfirmations, 0);
 console.log('PASS: earlier accurate wrong-turn confirmation, duplicate and coarse GPS rejection');
+
+// Shared client geometry guard: synthetic road points, no live location data.
+const start = {latitude:40,longitude:22};
+const end = {latitude:40.01,longitude:22.01};
+const mid = {latitude:40.005,longitude:22.005};
+const line = [start,mid,end];
+const distance = progress.geodesicDistanceMeters(start.latitude,start.longitude,end.latitude,end.longitude);
+assert.equal(progress.isPlausibleRoadGeometry([start,end],line,distance),true);
+assert.equal(progress.isPlausibleRoadGeometry([start,end],[...line].reverse(),distance),false);
+assert.equal(progress.isPlausibleRoadGeometry([start,end],[{...start,latitude:40.002},end],distance),false);
+assert.equal(progress.isPlausibleRoadGeometry([start,end],line,distance*3),false);
+assert.equal(progress.isPlausibleRoadGeometry([start,end],[start,{latitude:42,longitude:24},end],distance),false);
+assert.equal(progress.isPlausibleRoadGeometry([start,start],[start,start],1),false);
+assert.equal(progress.isPlausibleRoadGeometry([start,end],[start,{latitude:NaN,longitude:22},end],distance),false);
+assert.equal(progress.isPlausibleRoadGeometry([start,end],line,0),false);
+console.log('PASS: 8 client geometry checks, wrong endpoint, reverse line, major length discrepancy and invalid GPS');
