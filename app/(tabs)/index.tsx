@@ -46,6 +46,7 @@ import {
   DRIVER_BROADCAST_EVENT,
   DRIVER_BROADCAST_LEAVE_EVENT,
   DRIVER_BROADCAST_SEND_MS,
+  driverSnapshotJitterMs,
   interpolateDriverPoint,
   selectLiveDriverPeers,
   parseDriverBroadcastPayload,
@@ -2092,6 +2093,8 @@ export default function LiveMapScreen() {
     }
     activeDriversRefreshInFlightRef.current = true;
     const controller = new AbortController();
+    let readTimeout: ReturnType<typeof setTimeout> | null = null;
+    let timedOut = false;
     activeDriversAbortRef.current = controller;
     const requestId = activeDriversRequestIdRef.current + 1;
     activeDriversRequestIdRef.current = requestId;
@@ -2151,6 +2154,10 @@ export default function LiveMapScreen() {
       ).toISOString();
       const bounds = nearbyBounds(origin, NEARBY_RADIUS_METERS);
 
+      readTimeout = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 8_000);
       const { data, error } = await supabase
         .from("driver_locations")
         .select(
@@ -2236,6 +2243,11 @@ export default function LiveMapScreen() {
         setActiveDriversRequestState("error");
       }
     } finally {
+      if (readTimeout) clearTimeout(readTimeout);
+      if (timedOut && isMountedRef.current && mapFocusedRef.current && isAppForegroundRef.current && activeDriversRequestIdRef.current === requestId) {
+        setActiveDriversRequestState("error");
+        activeDriversRefreshQueuedRef.current = false; // Let the next periodic tick retry, not a burst of queued requests.
+      }
       activeDriversAbortRef.current = null;
       activeDriversRefreshInFlightRef.current = false;
       const queued = activeDriversRefreshQueuedRef.current;
@@ -2327,14 +2339,20 @@ export default function LiveMapScreen() {
       void loadMyDriverIds();
       void refreshActiveDrivers();
 
-      const refreshInterval = setInterval(() => {
-        if (isActive && isAppForegroundRef.current) void refreshActiveDrivers();
-      }, DRIVER_LIST_REFRESH_MS);
+      let refreshInterval: ReturnType<typeof setTimeout> | null = null;
+      const scheduleRefresh = () => {
+        if (!isActive) return;
+        refreshInterval = setTimeout(() => {
+          if (isActive && isAppForegroundRef.current) void refreshActiveDrivers();
+          scheduleRefresh();
+        }, DRIVER_LIST_REFRESH_MS + driverSnapshotJitterMs(activeDriversOwnerRef.current));
+      };
+      scheduleRefresh();
       return () => {
         isActive = false;
         mapFocusedRef.current = false;
         setIsMapFocused(false);
-        clearInterval(refreshInterval);
+        if (refreshInterval) clearTimeout(refreshInterval);
         cancelActiveDriverRefresh();
       };
     }, [cancelActiveDriverRefresh, loadMyDriverIds, refreshActiveDrivers]),
