@@ -31,9 +31,17 @@ type Props = {
   children: React.ReactNode;
 };
 
-const COLLAPSED_HEIGHT = 108;
+export const COLLAPSED_HEIGHT = 108;
 const MEDIUM_HEIGHT = 380;
 const EXPANDED_MAX_HEIGHT = 560;
+
+export function computeFloatingDetents(windowHeight: number, topOffset: number, floatingBottom: number) {
+  const available = Math.max(0, windowHeight - topOffset - floatingBottom);
+  const expanded = Math.min(EXPANDED_MAX_HEIGHT, available);
+  const collapsed = Math.min(COLLAPSED_HEIGHT, expanded);
+  const medium = Math.min(expanded, MEDIUM_HEIGHT, Math.max(collapsed, expanded - 120));
+  return { collapsed, medium, expanded } satisfies Record<DriveTogetherSheetSnap, number>;
+}
 
 export function DriveTogetherSheet({
   bottomOffset, bottomInset, topOffset, snap, onSnapChange, visible, onHidden, children,
@@ -43,13 +51,7 @@ export function DriveTogetherSheet({
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const floatingBottom = Math.max(bottomOffset, bottomInset) + geometry.sheet.floatingBottomGap;
-  const heights = useMemo(() => {
-    const available = Math.max(0, windowHeight - topOffset - floatingBottom);
-    const expanded = Math.min(EXPANDED_MAX_HEIGHT, available);
-    const collapsed = Math.min(COLLAPSED_HEIGHT, expanded);
-    const medium = Math.min(expanded, MEDIUM_HEIGHT, Math.max(collapsed, expanded - 120));
-    return { collapsed, medium, expanded } satisfies Record<DriveTogetherSheetSnap, number>;
-  }, [floatingBottom, topOffset, windowHeight]);
+  const heights = useMemo(() => computeFloatingDetents(windowHeight, topOffset, floatingBottom), [floatingBottom, topOffset, windowHeight]);
 
   // Detents change real layout height, not a full-height sheet translated past
   // the bottom edge. This keeps both rounded corners and the safe-area gap
