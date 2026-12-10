@@ -71,12 +71,12 @@ assert(
 );
 
 assert(
-  /createQuickDriveRoom\([\s\S]{0,120}\[\.\.\.selectedFriendIds\][\s\S]{0,120}draftDestination/.test(layer),
+  /createQuickDriveRoom\(eligible, draftDestination\)/.test(layer) && /friends\.filter\(friend => selectedFriendIds\.has\(friend\.id\)\)/.test(layer),
   'New Event-driven rooms must keep using the existing quick-room creation path.',
 );
 
 assert(
-  /noxa_create_quick_drive_with_destination/.test(api)
+  /noxa_create_quick_lobby_with_destination/.test(api)
     && /noxa_propose_quick_drive_destination/.test(api),
   'Event bridge must reuse existing quick-drive backend RPCs.',
 );
