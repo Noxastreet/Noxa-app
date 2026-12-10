@@ -5,10 +5,20 @@ const UUID_PATTERN =
 
 export const DRIVER_BROADCAST_EVENT = "location";
 export const DRIVER_BROADCAST_LEAVE_EVENT = "leave";
-export const DRIVER_BROADCAST_SEND_MS = 5_000;
-export const DRIVER_BROADCAST_ANIMATION_MS = 4_850;
+export const DRIVER_BROADCAST_SEND_MS = 10_000;
+export const DRIVER_BROADCAST_ANIMATION_MS = 9_850;
 export const DRIVER_BROADCAST_ANIMATION_TICK_MS = 100;
-export const MAX_LIVE_DRIVER_CHANNELS = 8;
+// Public map only: keep modeled steady-state fan-out below 60 events/s at 200 foreground publishers.
+// This is not a project-wide cap: group navigation and other Realtime traffic are separate.
+export const MAX_LIVE_DRIVER_CHANNELS = 2;
+
+// Stagger periodic map reads across account IDs without a shared clock or random rejoin churn.
+export function driverSnapshotJitterMs(userId: string | null | undefined) {
+  if (!userId) return 0;
+  let hash = 0;
+  for (let i = 0; i < userId.length; i++) hash = (Math.imul(hash, 31) + userId.charCodeAt(i)) >>> 0;
+  return hash % 5000;
+}
 
 export type DriverBroadcastPayload = {
   user_id: string;

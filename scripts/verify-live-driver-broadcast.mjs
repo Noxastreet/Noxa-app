@@ -10,17 +10,17 @@ const migration = fs.readFileSync(
 
 assert.match(
   runtime,
-  /DRIVER_BROADCAST_SEND_MS = 5_000/,
-  'Foreground live movement must publish at a five-second public-map cadence.',
+  /DRIVER_BROADCAST_SEND_MS = 10_000/,
+  'Foreground live movement must publish at a ten-second public-map cadence.',
 );
 assert.match(
   runtime,
-  /DRIVER_BROADCAST_ANIMATION_MS = 4_850/,
+  /DRIVER_BROADCAST_ANIMATION_MS = 9_850/,
   'Remote markers must interpolate between network samples.',
 );
 assert.match(
   runtime,
-  /MAX_LIVE_DRIVER_CHANNELS = 8/,
+  /MAX_LIVE_DRIVER_CHANNELS = 2/,
   'Home Map must cap private live subscriptions.',
 );
 assert.match(
