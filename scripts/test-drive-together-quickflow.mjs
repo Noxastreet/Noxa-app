@@ -612,6 +612,57 @@ try {
   );
   pass('all participants arriving automatically ends and deletes the quick room without History');
 
+  // Candidate opt-in flow runs after the full legacy quick-drive regression.
+  await db.exec(fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261210200734_quick_lobby_manual_start.sql'), 'utf8'));
+  const rpcPerms = await db.query(`select
+    has_function_privilege('anon','public.noxa_start_quick_lobby(uuid)','EXECUTE') anon_start,
+    has_function_privilege('authenticated','public.noxa_start_quick_lobby(uuid)','EXECUTE') authenticated_start`);
+  assert.deepEqual(rpcPerms.rows, [{anon_start:false, authenticated_start:true}]);
+  pass('manual lobby start RPC grants authenticated access only');
+
+  const lobbyRoom = await asRole(db, 'authenticated', ids.host, () =>
+    scalar(db,'select public.noxa_create_quick_lobby_with_destination($1,$2,$3,$4)',
+      [[ids.friend, ids.secondFriend],40.6264,22.9484,'Shared destination']));
+  const lobbyId = lobbyRoom.drive_session_id;
+  assert.equal(await scalar(db,'select quick_manual_start from public.drive_sessions where id=$1',[lobbyId]),true);
+  await expectError('host cannot start alone',()=>asRole(db,'authenticated',ids.host,()=>
+    scalar(db,'select public.noxa_start_quick_lobby($1)',[lobbyId])),/at least one driver/i);
+  const lobbyInviteRows = await db.query('select id,invited_user_id from public.drive_invitations where drive_session_id=$1',[lobbyId]);
+  const lobbyInvites = new Map(lobbyInviteRows.rows.map(r=>[r.invited_user_id,r.id]));
+  assert.equal(await asRole(db,'authenticated',ids.friend,()=>scalar(db,
+    'select public.noxa_respond_to_drive_invitation($1,true)',[lobbyInvites.get(ids.friend)])),true);
+  assert.equal(await scalar(db,'select status from public.drive_sessions where id=$1',[lobbyId]),'draft');
+  assert.equal(await scalar(db,'select count(*)::int from public.drive_participants where drive_session_id=$1 and status=\'accepted\'',[lobbyId]),2);
+  assert.equal(await scalar(db,'select count(*)::int from public.drive_location_state where drive_session_id=$1',[lobbyId]),0);
+  pass('acceptance joins the lobby without starting or creating location records');
+  assert.equal(await asRole(db,'authenticated',ids.friend,()=>scalar(db,'select count(*)::int from public.drive_sessions where id=$1',[lobbyId])),1);
+  assert.equal(await asRole(db,'authenticated',ids.outsider,()=>scalar(db,'select count(*)::int from public.drive_sessions where id=$1',[lobbyId])),0);
+  pass('accepted guest can recover draft room, outsider cannot read it');
+  for(const actor of [ids.friend,ids.outsider]) await expectError('non-host cannot start',()=>asRole(db,'authenticated',actor,()=>
+    scalar(db,'select public.noxa_start_quick_lobby($1)',[lobbyId])),/unavailable/i);
+  assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_propose_quick_drive_destination($1,$2,$3,$4)',[lobbyId,40.6401,22.9444,'Updated point'])),true);
+  assert.equal(await scalar(db,'select destination_version from public.drive_sessions where id=$1',[lobbyId]),2);
+  pass('host can update the common destination in the existing lobby');
+  assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_start_quick_lobby($1)',[lobbyId])),true);
+  const startedLobby=await db.query("select status,started_at::text,destination_version from public.drive_sessions where id=$1",[lobbyId]);
+  assert.equal(startedLobby.rows[0].status,'active');
+  assert.equal(startedLobby.rows[0].destination_version,2);
+  assert.equal(await scalar(db,"select count(*)::int from public.drive_participants where drive_session_id=$1 and status='active'",[lobbyId]),2);
+  assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_start_quick_lobby($1)',[lobbyId])),true);
+  assert.deepEqual((await db.query("select status,started_at::text,destination_version from public.drive_sessions where id=$1",[lobbyId])).rows,startedLobby.rows);
+  pass('host starts the same room atomically, duplicate Start does not reset the drive');
+  assert.equal(await asRole(db,'authenticated',ids.secondFriend,()=>scalar(db,'select public.noxa_respond_to_drive_invitation($1,true)',[lobbyInvites.get(ids.secondFriend)])),true);
+  assert.equal(await scalar(db,"select count(*)::int from public.drive_participants where drive_session_id=$1 and status='active'",[lobbyId]),3);
+  pass('late invitation joins the already-active room');
+  assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_end_drive($1)',[lobbyId])),true);
+
+  const legacyRoom=await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_create_quick_drive_with_destination($1,$2,$3,$4)',[[ids.friend],40.6264,22.9484,'Legacy']));
+  assert.equal(await scalar(db,'select quick_manual_start from public.drive_sessions where id=$1',[legacyRoom.drive_session_id]),false);
+  assert.equal(await asRole(db,'authenticated',ids.friend,()=>scalar(db,'select public.noxa_respond_to_drive_invitation($1,true)',[legacyRoom.invitation_ids[0]])),true);
+  assert.equal(await scalar(db,'select status from public.drive_sessions where id=$1',[legacyRoom.drive_session_id]),'active');
+  pass('previous builds keep the legacy first-join auto-start behavior');
+  assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_end_drive($1)',[legacyRoom.drive_session_id])),true);
+
   console.log(`\nDrive Together quick-flow local database smoke: PASS (${checks} checks)`);
   console.log('Production and hosted Supabase were not contacted.');
 } finally {

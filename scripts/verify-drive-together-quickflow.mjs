@@ -412,3 +412,29 @@ assert(
 if (!process.exitCode) {
   console.log('Drive Together shared-destination static contract passed.');
 }
+
+// New builds opt into the manual lobby. Historical migration assertions above
+// intentionally preserve legacy clients' first-join behavior.
+assert(
+  /noxa_create_quick_lobby_with_destination/.test(api)
+    && /noxa_start_quick_lobby/.test(api)
+    && /findMyJoinedQuickDriveLobbyId\(\)/.test(layer),
+  'Manual lobby creation, host start and waiting guest recovery must be wired.',
+);
+assert(
+  /const lobbyReady = Boolean\(!roomActive && isHost && destination && joinedDrivers >= 2\)/.test(layer)
+    && /title=\{t\("Start Drive Together"\)\}[\s\S]{0,150}onPress=\{\(\) => void startLobby\(\)\}/.test(layer)
+    && /if \(!roomId \|\| !lobbyReady \|\| working \|\| inviteBusyRef\.current\) return/.test(layer),
+  'Only a ready host can issue a single explicit Start action.',
+);
+assert(
+  /if \(roomActive \|\| !isHost\) finishActive\(\)/.test(layer)
+    && /if \(working \|\| \(!roomActive && !isHost\)\) return/.test(layer),
+  'Waiting guests must be able to leave and cannot change the destination before start.',
+);
+assert(
+  /active: Boolean\(roomId && roomActive && destination\)/.test(layer)
+    && /verifiedActive/.test(layer),
+  'Navigation and location sharing must remain gated on active room state.',
+);
+console.log('Explicit lobby UI contract passed.');

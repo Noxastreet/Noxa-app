@@ -44,6 +44,9 @@ function publicGroupDriveError(error: { code?: string; message?: string } | null
   if (/2 to 8 drivers|up to 8 drivers/i.test(message)) {
     return 'Drive Together supports 2 to 8 drivers.';
   }
+  if (/Finish or leave the current Drive Together lobby/i.test(message)) return 'Finish or leave the current Drive Together lobby first.';
+  if (/Invite at least one driver before starting/i.test(message)) return 'Wait for at least one driver to join.';
+  if (/Choose a destination before starting/i.test(message)) return 'Choose a destination before starting the drive.';
   if (/destination changed/i.test(message)) {
     return 'The destination changed. Recalculating your route.';
   }
@@ -206,7 +209,7 @@ export async function createQuickDriveRoom(
   destination: { latitude: number; longitude: number; label: string },
 ): Promise<DriveTogetherRoomCreateResult> {
   const result = await rpc<Record<string, unknown>>(
-    'noxa_create_quick_drive_with_destination',
+    'noxa_create_quick_lobby_with_destination',
     {
       target_user_ids: targetUserIds,
       destination_latitude: destination.latitude,
@@ -222,6 +225,10 @@ export async function createQuickDriveRoom(
     throw new Error('Drive Together could not be created.');
   }
   return { driveSessionId, invitationIds };
+}
+
+export async function startQuickDriveLobby(driveSessionId: string) {
+  return rpc<boolean>('noxa_start_quick_lobby', { target_drive_session_id: driveSessionId });
 }
 
 export async function inviteQuickDriveUser(driveSessionId: string, userId: string) {
@@ -346,6 +353,21 @@ export async function findMyActiveQuickDriveId() {
     .limit(1);
   if (sessionsResult.error) throw new Error('Drive Together state could not be loaded.');
   return sessionsResult.data?.[0]?.id ? String(sessionsResult.data[0].id) : null;
+}
+
+// Reconnect a guest who accepted but whose host has not started yet.
+export async function findMyJoinedQuickDriveLobbyId() {
+  const userId = await currentUserId();
+  const membership = await supabase.from('drive_participants')
+    .select('drive_session_id').eq('user_id', userId).eq('status', 'accepted');
+  if (membership.error) throw new Error('Drive Together state could not be loaded.');
+  const ids = (membership.data ?? []).map(row => String(row.drive_session_id));
+  if (!ids.length) return null;
+  const rooms = await supabase.from('drive_sessions')
+    .select('id,updated_at').in('id', ids).eq('drive_mode', 'quick').eq('status', 'draft')
+    .order('updated_at', { ascending: false }).limit(1);
+  if (rooms.error) throw new Error('Drive Together state could not be loaded.');
+  return rooms.data?.[0]?.id ? String(rooms.data[0].id) : null;
 }
 
 export async function findMyWaitingQuickDrive() {
