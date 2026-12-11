@@ -15,3 +15,6 @@ NOXA production healthy at inspection; staging inactive. Zero public tables with
 
 ## Release gate
 Do not distribute a client from this branch until its exact source passes GitHub Quality, the new migrations and account-delete function have been staged and verified, real Storage upload/read/delete and public/private transitions are tested, old-client compatibility is established, and the required physical road, multi-device and notification checks pass. No production changes, paid upgrades, main merge, or store upload were made during this audit. Preserve the existing immutable build candidate and recheck free build quota before creating another binary.
+
+## Follow-up — public-to-private cleanup
+Production storage policy inspection found no SELECT policy for the existing public vehicle-images bucket. The pending migration now grants owner-scoped metadata access only during storage.object.delete_many for that bucket as well. Supabase Storage permissions documentation confirms that remove() requires SELECT and DELETE and identifies the operation name. Expanded local PGlite test covers the old public object deletion, no public-bucket listing, and cross-owner denial. This is not a real hosted Storage API test; production remains unchanged.

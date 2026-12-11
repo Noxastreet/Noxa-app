@@ -44,6 +44,20 @@ using (
 
 -- Storage remove() needs SELECT as well as DELETE, even after the vehicle
 -- reference is gone. Permit that lookup only in the actual delete operation.
+-- Public vehicle covers also require SELECT for remove(), including after
+-- moving a cover to the private bucket. Never grant bucket listing.
+drop policy if exists "vehicle_images_authenticated_select_for_delete" on storage.objects;
+create policy "vehicle_images_authenticated_select_for_delete"
+on storage.objects
+for select
+to authenticated
+using (
+  bucket_id = 'vehicle-images'
+  and owner_id = (select auth.uid())::text
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and storage.allow_only_operation('storage.object.delete_many')
+);
+
 drop policy if exists "private_vehicle_images_authenticated_select_for_delete" on storage.objects;
 create policy "private_vehicle_images_authenticated_select_for_delete"
 on storage.objects

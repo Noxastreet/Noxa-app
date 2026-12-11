@@ -48,6 +48,13 @@ try {
     );
     alter table storage.objects enable row level security;
     grant select, insert, delete on storage.objects to authenticated;
+    -- Match the existing production public vehicle-images policies.
+    create policy vehicle_images_authenticated_insert_own_folder on storage.objects for insert to authenticated
+      with check (bucket_id = 'vehicle-images' and (storage.foldername(name))[1] = (select auth.uid())::text);
+    create policy vehicle_images_authenticated_delete_own_object on storage.objects for delete to authenticated
+      using (bucket_id = 'vehicle-images' and owner_id = (select auth.uid())::text and (storage.foldername(name))[1] = (select auth.uid())::text);
+    insert into storage.buckets(id,name,public) values ('vehicle-images','vehicle-images',true);
+
     create table public.vehicles (
       id uuid primary key default gen_random_uuid(), owner_id uuid not null,
       is_public boolean not null, cover_image_url text
@@ -118,7 +125,37 @@ try {
     await db.exec("select set_config('storage.operation', '', false)");
   });
 
-  console.log('Private vehicle image storage RLS: owner-only, row-linked access and private-bucket enforcement PASS (10 scenarios including delete-operation isolation).');
+  // The old public photo must be deletable by its owner after moving a
+  // vehicle to private storage, but not listable or deletable by others.
+  const oldPublicPath = `${owner}/old-public.jpg`;
+  const otherPublicPath = `${other}/other-public.jpg`;
+  await asUser(owner, async () => {
+    await db.query("insert into storage.objects(bucket_id,name,owner_id) values('vehicle-images',$1,$2)", [oldPublicPath, owner]);
+    const hidden = await db.query("select name from storage.objects where bucket_id='vehicle-images'");
+    assert.deepEqual(hidden.rows, []);
+  });
+  await asUser(other, async () => {
+    await db.query("insert into storage.objects(bucket_id,name,owner_id) values('vehicle-images',$1,$2)", [otherPublicPath, other]);
+    await db.exec("select set_config('storage.operation', 'storage.object.delete_many', false)");
+    const removed = await db.query("delete from storage.objects where bucket_id='vehicle-images' and name=$1 returning name", [oldPublicPath]);
+    assert.deepEqual(removed.rows, []);
+    await db.exec("select set_config('storage.operation', '', false)");
+  });
+  await asUser(owner, async () => {
+    await db.exec("select set_config('storage.operation', 'storage.object.delete_many', false)");
+    const visible = await db.query("select name from storage.objects where bucket_id='vehicle-images'");
+    assert.deepEqual(visible.rows, [{ name: oldPublicPath }]);
+    const removed = await db.query("delete from storage.objects where bucket_id='vehicle-images' and name=$1 returning name", [oldPublicPath]);
+    assert.deepEqual(removed.rows, [{ name: oldPublicPath }]);
+    await db.exec("select set_config('storage.operation', 'storage.object.list', false)");
+    const hidden = await db.query("select name from storage.objects where bucket_id='vehicle-images'");
+    assert.deepEqual(hidden.rows, []);
+    await db.exec("select set_config('storage.operation', '', false)");
+  });
+  const remaining = await db.query("select name from storage.objects where bucket_id='vehicle-images'");
+  assert.deepEqual(remaining.rows, [{ name: otherPublicPath }]);
+
+  console.log('Private vehicle image storage RLS: owner-only, row-linked access and private-bucket enforcement PASS (14 scenarios including public-to-private cleanup and delete-operation isolation).');
 } finally {
   await db.close();
 }
