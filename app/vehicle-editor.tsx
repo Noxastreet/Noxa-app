@@ -550,8 +550,20 @@ export default function VehicleEditorScreen() {
       throw new Error('You can only change the visibility of a vehicle photo you own.');
     }
 
-    const { data: file, error: downloadError } = await supabase.storage.from(previous.bucket).download(previous.path);
-    if (downloadError || !file) throw downloadError ?? new Error('The existing vehicle photo could not be copied.');
+    // Public storage is served through its canonical public endpoint; private
+    // storage must continue to use an authenticated download.
+    let file: Blob;
+    if (previous.bucket === PUBLIC_VEHICLE_IMAGES_BUCKET) {
+      const publicUrl = supabase.storage.from(PUBLIC_VEHICLE_IMAGES_BUCKET).getPublicUrl(previous.path).data.publicUrl;
+      const response = await fetch(publicUrl);
+      if (!response.ok) throw new Error('The existing vehicle photo could not be copied.');
+      file = await response.blob();
+    } else {
+      const { data, error: downloadError } = await supabase.storage.from(PRIVATE_VEHICLE_IMAGES_BUCKET).download(previous.path);
+      if (downloadError || !data) throw downloadError ?? new Error('The existing vehicle photo could not be copied.');
+      file = data;
+    }
+    if (file.size === 0 || file.size > 6 * 1024 * 1024) throw new Error('The existing vehicle photo could not be copied.');
 
     const extension = previous.path.split('.').pop()?.toLowerCase() || 'jpg';
     const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;

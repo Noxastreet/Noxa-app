@@ -97,7 +97,10 @@ try {
   });
 
   await asUser(owner, async () => {
-    await db.query("update public.vehicles set is_public=true where owner_id=$1", [owner]);
+    await assert.rejects(db.query("update public.vehicles set is_public=true where owner_id=$1", [owner]), /vehicles_cover_visibility_consistent/);
+    await assert.rejects(db.query("update public.vehicles set cover_image_url='https://example.test/storage/v1/object/public/vehicle-images/old.jpg' where owner_id=$1", [owner]), /vehicles_cover_visibility_consistent/);
+    await assert.rejects(db.query("update public.vehicles set cover_image_url=$1 where owner_id=$2", [`private://${other}/foreign.jpg`, owner]), /vehicles_cover_visibility_consistent/);
+    await db.query("update public.vehicles set is_public=true, cover_image_url=null where owner_id=$1", [owner]);
     const noLongerPrivate = await db.query("select name from storage.objects where bucket_id='vehicle-images-private'");
     assert.deepEqual(noLongerPrivate.rows, []);
     await db.exec("select set_config('storage.operation', 'storage.object.delete_many', false)");
@@ -155,7 +158,7 @@ try {
   const remaining = await db.query("select name from storage.objects where bucket_id='vehicle-images'");
   assert.deepEqual(remaining.rows, [{ name: otherPublicPath }]);
 
-  console.log('Private vehicle image storage RLS: owner-only, row-linked access and private-bucket enforcement PASS (14 scenarios including public-to-private cleanup and delete-operation isolation).');
+  console.log('Private vehicle image storage RLS: owner-only, row-linked access and private-bucket enforcement PASS (17 scenarios including legacy visibility consistency and delete-operation isolation).');
 } finally {
   await db.close();
 }

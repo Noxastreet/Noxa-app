@@ -83,3 +83,27 @@ using (
 
 comment on policy "private_vehicle_images_authenticated_select_own_private_vehicle" on storage.objects is
   'A private vehicle cover is downloadable only by its owner while the vehicle remains private and references that exact object.';
+
+-- Old clients must not restore a public URL on a private vehicle or expose a
+-- private storage reference on a public vehicle. Existing production rows were
+-- checked before rollout; validate the constraint rather than ignore violations.
+alter table public.vehicles
+  drop constraint if exists vehicles_cover_visibility_consistent;
+
+alter table public.vehicles
+  add constraint vehicles_cover_visibility_consistent check (
+    cover_image_url is null
+    or (
+      is_public is true
+      and not starts_with(cover_image_url, 'private://')
+      and cover_image_url not like '%/storage/v1/object/sign/vehicle-images-private/%'
+    )
+    or (
+      is_public is false
+      and starts_with(cover_image_url, 'private://' || owner_id::text || '/')
+      and length(cover_image_url) > length('private://' || owner_id::text || '/')
+    )
+  );
+
+comment on constraint vehicles_cover_visibility_consistent on public.vehicles is
+  'Private vehicle photos require an owner-scoped private reference; legacy clients must upgrade before changing a photographed vehicle to private.';

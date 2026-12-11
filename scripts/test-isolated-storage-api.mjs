@@ -62,7 +62,14 @@ const attack = await other.client.storage.from(pub).remove([oldPath]);
 assert.ok(attack.error || attack.data?.length === 0, 'Foreign public deletion');
 await checkUrl(oldUrl, true, 'public photo survived foreign delete');
 
-await upload(owner.client, priv, newPath);
+// Exercise the real public-to-private byte copy, not a second synthetic upload.
+const legacyHide = await owner.client.from('vehicles').update({ is_public: false }).eq('id', vehicle.id).select('id').single();
+assert.equal(legacyHide.error?.code, '23514', 'Legacy clients must not hide a vehicle while retaining a public photo');
+const publicResponse = await fetch(oldUrl);
+assert.ok(publicResponse.ok);
+const originalBytes = await publicResponse.arrayBuffer();
+assert.ok(Buffer.from(originalBytes).equals(png));
+ok(await owner.client.storage.from(priv).upload(newPath, originalBytes, { contentType: 'image/png', upsert: false }), 'copy public photo to private storage');
 denied(await owner.client.storage.from(priv).createSignedUrl(newPath, 60), 'unlinked photo signing');
 const saved = ok(await owner.client.from('vehicles').update({
   cover_image_url: 'private://' + newPath, is_public: false,
@@ -80,6 +87,25 @@ denied(await other.client.storage.from(priv).download(newPath), 'foreign private
 const privateAttack = await other.client.storage.from(priv).remove([newPath]);
 assert.ok(privateAttack.error || privateAttack.data?.length === 0, 'Foreign private deletion');
 await checkUrl(signed.signedUrl, true, 'private photo survived foreign delete');
+const legacyExpose = await owner.client.from('vehicles').update({ is_public: true }).eq('id', vehicle.id).select('id').single();
+assert.equal(legacyExpose.error?.code, '23514', 'Legacy client cannot expose a private reference');
+const foreignReference = await owner.client.from('vehicles').update({ cover_image_url: 'private://' + other.id + '/foreign.png' }).eq('id', vehicle.id).select('id').single();
+assert.equal(foreignReference.error?.code, '23514');
+const restoredPublicPath = owner.id + '/restored.png';
+const copiedPrivate = ok(await owner.client.storage.from(priv).download(newPath), 'authenticated private download');
+const privateBytes = await copiedPrivate.arrayBuffer();
+assert.ok(Buffer.from(privateBytes).equals(png));
+ok(await owner.client.storage.from(pub).upload(restoredPublicPath, privateBytes, { contentType: 'image/png', upsert: false }), 'copy private to public storage');
+const restoredUrl = owner.client.storage.from(pub).getPublicUrl(restoredPublicPath).data.publicUrl;
+ok(await owner.client.from('vehicles').update({ cover_image_url: restoredUrl, is_public: true }).eq('id', vehicle.id).select('id').single(), 'switch public');
+await remove(owner.client, priv, newPath);
+await checkUrl(signed.signedUrl, false, 'previous private photo removed');
+await checkUrl(restoredUrl, true, 'restored public photo works');
+await upload(owner.client, priv, newPath);
+ok(await owner.client.from('vehicles').update({ cover_image_url: 'private://' + newPath, is_public: false }).eq('id', vehicle.id).select('id').single(), 'switch private again');
+await remove(owner.client, pub, restoredPublicPath);
+await checkUrl(restoredUrl, false, 'restored public URL removed');
+const finalSigned = ok(await owner.client.storage.from(priv).createSignedUrl(newPath, 60), 'final owner signing');
 
 await upload(owner.client, priv, orphanPath);
 denied(await owner.client.storage.from(priv).createSignedUrl(orphanPath, 60), 'orphan signing');
@@ -89,5 +115,5 @@ await remove(owner.client, priv, orphanPath);
 const deleted = ok(await owner.client.from('vehicles').delete().eq('id', vehicle.id).select('id').single(), 'delete row');
 assert.equal(deleted.id, vehicle.id);
 await remove(owner.client, priv, newPath);
-await checkUrl(signed.signedUrl, false, 'deleted signed object');
+await checkUrl(finalSigned.signedUrl, false, 'deleted signed object');
 console.log('PASS: real local Auth + Storage API, public/private transition, cross-account isolation and object cleanup');
