@@ -61,7 +61,7 @@ export default function OnboardingScreen() {
     } catch {
       isFinishingRef.current = false;
       setFinishState('retry');
-      Alert.alert('Could not finish setup', 'NOXA could not save onboarding completion. Check your connection and try again.');
+      Alert.alert(t("Could not finish setup"), t("NOXA could not save onboarding completion. Check your connection and try again."));
     }
   }, [isReplay, t, userId]);
 

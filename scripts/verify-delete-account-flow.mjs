@@ -8,6 +8,7 @@ function assert(condition, message) {
 }
 
 const source = fs.readFileSync('supabase/functions/delete-account/index.ts', 'utf8');
+assert(source.includes('\"vehicle-images-private\"'), 'Account deletion must clean up the private vehicle image bucket.');
 
 const planFn = source.indexOf('async function buildStorageCleanupPlan(');
 const ownCleanupFn = source.indexOf('async function removeUserOwnedStorage(');

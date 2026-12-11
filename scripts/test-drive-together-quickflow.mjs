@@ -614,6 +614,7 @@ try {
 
   // Candidate opt-in flow runs after the full legacy quick-drive regression.
   await db.exec(fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261210231412_quick_lobby_manual_start.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261211001414_pre_release_audit_fixes.sql'), 'utf8'));
   const rpcPerms = await db.query(`select
     has_function_privilege('anon','public.noxa_start_quick_lobby(uuid)','EXECUTE') anon_start,
     has_function_privilege('authenticated','public.noxa_start_quick_lobby(uuid)','EXECUTE') authenticated_start`);
@@ -654,6 +655,19 @@ try {
   assert.equal(await asRole(db,'authenticated',ids.secondFriend,()=>scalar(db,'select public.noxa_respond_to_drive_invitation($1,true)',[lobbyInvites.get(ids.secondFriend)])),true);
   assert.equal(await scalar(db,"select count(*)::int from public.drive_participants where drive_session_id=$1 and status='active'",[lobbyId]),3);
   pass('late invitation joins the already-active room');
+
+  const firstJoin = await db.query('select joined_at::text from public.drive_participants where drive_session_id=$1 and user_id=$2', [lobbyId, ids.friend]);
+  assert.equal(await asRole(db,'authenticated',ids.friend,()=>scalar(db,'select public.noxa_leave_drive($1)',[lobbyId])),true);
+  assert.equal(await scalar(db,"select status from public.drive_participants where drive_session_id=$1 and user_id=$2",[lobbyId,ids.friend]),'left');
+  const rejoinInvite = await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_invite_quick_drive_user($1,$2)',[lobbyId,ids.friend]));
+  assert.equal(await asRole(db,'authenticated',ids.friend,()=>scalar(db,'select public.noxa_respond_to_drive_invitation($1,true)',[rejoinInvite])),true);
+  const rejoined = await db.query('select status,left_at,joined_at::text from public.drive_participants where drive_session_id=$1 and user_id=$2', [lobbyId, ids.friend]);
+  assert.equal(rejoined.rows.length,1);
+  assert.equal(rejoined.rows[0].status,'active');
+  assert.equal(rejoined.rows[0].left_at,null);
+  assert.ok(rejoined.rows[0].joined_at >= firstJoin.rows[0].joined_at);
+  pass('an explicitly re-invited driver rejoins the same active room without a duplicate participant row');
+
   assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_end_drive($1)',[lobbyId])),true);
 
   const legacyRoom=await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_create_quick_drive_with_destination($1,$2,$3,$4)',[[ids.friend],40.6264,22.9484,'Legacy']));

@@ -461,7 +461,7 @@ export default function PostDetailsScreen() {
         },
       ]);
     },
-    [currentUserId, isAuthor, submittingComment],
+    [currentUserId, isAuthor, submittingComment, t],
   );
 
   const sharePost = useCallback(async () => {
@@ -479,7 +479,7 @@ export default function PostDetailsScreen() {
     } finally {
       setSharing(false);
     }
-  }, [author, post, sharing]);
+  }, [author, post, sharing, t]);
 
   const confirmDeletePost = useCallback(() => {
     if (!post || !currentUserId || !isAuthor || deleting) return;
@@ -508,7 +508,7 @@ export default function PostDetailsScreen() {
         },
       },
     ]);
-  }, [currentUserId, deleting, isAuthor, post]);
+  }, [currentUserId, deleting, isAuthor, post, t]);
 
   const confirmBlockDriver = useCallback(
     (driverId: string, name: string) => {
@@ -541,7 +541,7 @@ export default function PostDetailsScreen() {
         ],
       );
     },
-    [blockingUserId, currentUserId],
+    [blockingUserId, currentUserId, t],
   );
 
   const openPostActions = useCallback(() => {
@@ -566,7 +566,7 @@ export default function PostDetailsScreen() {
     }
     buttons.push({ text: t("Cancel"), style: "cancel" });
     Alert.alert(t("Post actions"), t("Choose a safety action for this post."), buttons);
-  }, [author, confirmBlockDriver, confirmDeletePost, currentUserId, isAuthor, post]);
+  }, [author, confirmBlockDriver, confirmDeletePost, currentUserId, isAuthor, post, t]);
 
   const openCommentActions = useCallback(
     (comment: CommentViewModel) => {
@@ -599,7 +599,7 @@ export default function PostDetailsScreen() {
       buttons.push({ text: t("Cancel"), style: "cancel" });
       Alert.alert(t("Comment actions"), t("Choose an action for this comment."), buttons);
     },
-    [confirmBlockDriver, confirmDeleteComment, currentUserId, isAuthor, submittingComment],
+    [confirmBlockDriver, confirmDeleteComment, currentUserId, isAuthor, submittingComment, t],
   );
 
   return (

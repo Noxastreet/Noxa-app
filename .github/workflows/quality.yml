@@ -52,6 +52,9 @@ jobs:
       - name: Vehicle catalog integrity, manual entry and artwork
         run: node ./scripts/test-vehicle-catalog-quality.mjs
 
+      - name: Private vehicle cover access control
+        run: npm run test:private-vehicle-images
+
       - name: Localization catalog
         run: node ./scripts/verify-localization.mjs
 
@@ -216,6 +219,9 @@ jobs:
 
       - name: Group Drive end-to-end UX contract
         run: node ./scripts/verify-group-drive-end-to-end-ux.mjs
+
+      - name: Group Drive expired schedule and old draft lifecycle
+        run: npm run test:group-drive-lifecycle
 
       - name: Group Drive Phase 3A static contract
         run: npm run verify:group-drive-phase-3a

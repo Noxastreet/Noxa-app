@@ -57,6 +57,8 @@ function DriveRow({ item }: { item: GroupDriveListItem }) {
       style={[styles.row]}>
       <View style={styles.rowTop}>
         <DriveStatus status={item.sessionStatus} />
+        {item.isExpired ? <Text style={styles.expiredLabel}>{t("Expired")}</Text> : null}
+        {item.isStaleDraft ? <Text style={styles.staleDraftLabel}>{t("Older draft")}</Text> : null}
         {invited ? <Text style={styles.invited}>{t("Invitation")}</Text> : null}
         {active ? <Text style={styles.activeLabel}>{t("Resume")}</Text> : null}
         {terminal ? <Text style={styles.terminalLabel}>{t("View summary")}</Text> : null}
@@ -89,12 +91,12 @@ export default function GroupDrivesScreen() {
     try {
       setDrives(await listMyGroupDrives());
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Group Drives could not be loaded.');
+      setError(loadError instanceof Error ? loadError.message : t("Group Drives could not be loaded."));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
@@ -196,7 +198,7 @@ export default function GroupDrivesScreen() {
             <NoxaEmptyState
               icon="navigate-outline"
               title={t("No Group Drives yet")}
-              body="Create a real route and invite friends or Crew members. Nothing is invented here."
+              body={t("Create a real route and invite friends or Crew members. Nothing is invented here.")}
             />
           )
         }
@@ -253,6 +255,8 @@ const styles = StyleSheet.create({
   rowPressed: { backgroundColor: colors.surfacePressed },
   rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   invited: { color: colors.textAccent, fontSize: 11, fontWeight: '800' },
+  expiredLabel: { color: colors.textCritical, fontSize: 11, fontWeight: '900' },
+  staleDraftLabel: { color: colors.textMuted, fontSize: 11, fontWeight: '800' },
   activeLabel: { color: colors.success, fontSize: 11, fontWeight: '800' },
   terminalLabel: { color: colors.textMuted, fontSize: 11, fontWeight: '800' },
   rowTitle: { marginTop: spacing.md, marginBottom: spacing.sm, color: colors.text, fontSize: 20, fontWeight: '900' },

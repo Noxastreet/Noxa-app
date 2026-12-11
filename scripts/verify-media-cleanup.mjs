@@ -20,15 +20,23 @@ const crewGalleryPolicyFix = fs.readFileSync(
   'utf8',
 );
 
-assert(vehicle.includes("const vehicleImagesBucket = 'vehicle-images';"), 'Vehicle cleanup must target the canonical vehicle-images bucket.');
-assert(vehicle.includes('function getOwnedVehicleImagePath'), 'Vehicle cleanup must parse an owned Storage path before removal.');
-assert(vehicle.includes("return path.split('/')[0] === userId ? path : null;"), 'Vehicle cleanup must refuse paths outside the current user folder.');
+const vehicleImages = fs.readFileSync('src/features/garage/vehicleImages.ts', 'utf8');
+assert(vehicleImages.includes("PUBLIC_VEHICLE_IMAGES_BUCKET = 'vehicle-images'") && vehicleImages.includes("PRIVATE_VEHICLE_IMAGES_BUCKET = 'vehicle-images-private'"), 'Vehicle cleanup must target the two canonical buckets.');
+assert(vehicleImages.includes('function getOwnedVehicleImageStorageRef'), 'Vehicle cleanup must parse an owned Storage path before removal.');
+assert(vehicleImages.includes("ref.path.split('/')[0] !== userId"), 'Vehicle cleanup must refuse paths outside the current user folder.');
+const vehicleDeleteIndex = vehicle.indexOf(".from('vehicles')", vehicle.indexOf('const deleteVehicle'));
+const vehicleCleanupIndex = vehicle.indexOf('removeOwnedVehicleImage(vehicle.cover_image_url, currentUser.id)');
+const vehicleDeleteConfirmation = vehicle.indexOf('if (!data || data.length === 0)', vehicleDeleteIndex);
+assert(vehicleDeleteIndex >= 0 && vehicleDeleteConfirmation > vehicleDeleteIndex && vehicleCleanupIndex > vehicleDeleteConfirmation, 'Vehicle DB deletion must be confirmed before cover cleanup.');
+const helperStart = vehicleImages.indexOf('export async function removeOwnedVehicleImage');
+const ownedPathIndex = vehicleImages.indexOf('getOwnedVehicleImageStorageRef(value, userId)', helperStart);
+const removeIndex = vehicleImages.indexOf('supabase.storage.from(ref.bucket).remove([ref.path])', helperStart);
+assert(ownedPathIndex > helperStart && removeIndex > ownedPathIndex, 'Vehicle cover removal must only happen after an owned path is resolved.');
+assert(vehicleImages.includes('data?.length !== 1'), 'A zero-row Storage response must not be reported as confirmed deletion.');
+const vehicleEditor = fs.readFileSync('app/vehicle-editor.tsx', 'utf8');
+assert(vehicleEditor.includes('const rollbackConfirmed = !rollbackError && Boolean(rolledBackVehicle);'), 'A privacy rollback must confirm that a vehicle row was updated.');
+assert(/if \(rollbackConfirmed\) \{\s*await removeUploadedCoverImage\(uploadedCoverImage\);\s*await removeUploadedCoverImage\(migratedCoverImage\);/.test(vehicleEditor), 'Do not delete the new cover when privacy rollback is unconfirmed.');
 
-const vehicleDeleteIndex = vehicle.indexOf(".from('vehicles')");
-const vehicleCleanupIndex = vehicle.indexOf('getOwnedVehicleImagePath(vehicle.cover_image_url, currentUser.id)');
-const vehicleStorageRemoveIndex = vehicle.indexOf('supabase.storage.from(vehicleImagesBucket).remove([imagePath])');
-assert(vehicleDeleteIndex >= 0 && vehicleCleanupIndex > vehicleDeleteIndex, 'Vehicle DB deletion must happen before cover cleanup.');
-assert(vehicleStorageRemoveIndex > vehicleCleanupIndex, 'Vehicle cover removal must only happen after an owned path is resolved.');
 
 const postDeleteIndex = post.indexOf('.from("posts")');
 const postCleanupIndex = post.indexOf('ownedPostImagePath(post.image_url, currentUserId)');

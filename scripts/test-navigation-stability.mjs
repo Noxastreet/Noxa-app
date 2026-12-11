@@ -53,7 +53,7 @@ assert.match(layer, /participant\.status === 'active'/);
 assert.match(layer, /peerMotionRef\.current\.motions !== motions/);
 assert.match(layer, /searchMapboxPlaces\(query, searchLocationRef\.current, \{ signal: controller\.signal, language \}\)/);
 assert.match(layer, /controller\.abort\(\)/);
-assert.match(layer, /\[composerMode, language, searchQuery\]/);
+assert.match(layer, /\[composerMode, language, searchQuery, t\]/);
 const nav = fs.readFileSync('src/features/group-drive/runtime/useQuickDriveNavigation.ts', 'utf8');
 assert.match(nav, /if \(progressInFlightRef\.current\) return;/);
 assert.match(nav, /finally \{\s*progressInFlightRef\.current = false;/);

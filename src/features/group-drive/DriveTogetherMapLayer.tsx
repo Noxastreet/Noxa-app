@@ -342,6 +342,14 @@ export function DriveTogetherMapLayer({
   >(null);
 
   const [roomId, setRoomId] = useState<string | null>(null);
+  const roomIdRef = useRef<string | null>(null);
+  const detailsRequestIdRef = useRef(0);
+  const setRoomIdWithGeneration = useCallback((nextRoomId: string | null) => {
+    if (roomIdRef.current === nextRoomId) return;
+    roomIdRef.current = nextRoomId;
+    detailsRequestIdRef.current += 1;
+    setRoomId(nextRoomId);
+  }, []);
   const [roomState, setRoomState] = useState<QuickDriveRoomState | null>(null);
   const [details, setDetails] = useState<GroupDriveDetails | null>(null);
   const [snapshot, setSnapshot] = useState<ActiveDriveRealtimeSnapshot | null>(null);
@@ -424,6 +432,7 @@ export function DriveTogetherMapLayer({
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stageTransitionFrameRef = useRef<number | null>(null);
 
+  const currentUserId = details?.currentUserId ?? null;
   const roomActive =
     roomState?.status === 'active' || details?.status === 'active';
   const sharingContext = useRef<{ roomId: string | null; userId: string | null; active: boolean }>({ roomId: null, userId: null, active: false });
@@ -467,12 +476,12 @@ export function DriveTogetherMapLayer({
       setError(
         loadError instanceof Error
           ? loadError.message
-          : 'Friends could not be loaded.',
+          : t("Friends could not be loaded."),
       );
     } finally {
       setFriendsLoading(false);
     }
-  }, [friendsLoading]);
+  }, [friendsLoading, t]);
 
   const clearRoom = useCallback(() => {
     autoShareIntentRef.current = null;
@@ -484,7 +493,7 @@ export function DriveTogetherMapLayer({
     autoFollowDestinationVersionRef.current = null;
     compactActiveRoomRef.current = null;
     setPanelOpen(false);
-    setRoomId(null);
+    setRoomIdWithGeneration(null);
     setRoomState(null);
     setDetails(null);
     setSnapshot(null);
@@ -503,16 +512,24 @@ export function DriveTogetherMapLayer({
     onDriversChange,
     onFollowingChange,
     onNavigationChange,
+    setRoomIdWithGeneration,
   ]);
 
   const refreshDetails = useCallback(async (id: string) => {
+    if (roomIdRef.current !== id) return null;
+    const requestId = ++detailsRequestIdRef.current;
+    const isCurrentRoomRequest = () =>
+      requestId === detailsRequestIdRef.current && roomIdRef.current === id;
+
     try {
       const next = await loadGroupDriveDetails(id);
+      if (!isCurrentRoomRequest()) return null;
       setDetails(next);
       return next;
     } catch (loadError) {
+      if (!isCurrentRoomRequest()) return null;
       const message =
-        loadError instanceof Error ? loadError.message : 'Drive Together could not be loaded.';
+        loadError instanceof Error ? loadError.message : t("Drive Together could not be loaded.");
       if (/unavailable/i.test(message)) {
         clearRoom();
         return null;
@@ -520,7 +537,7 @@ export function DriveTogetherMapLayer({
       setError(message);
       return null;
     }
-  }, [clearRoom]);
+  }, [clearRoom, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -531,7 +548,7 @@ export function DriveTogetherMapLayer({
           const active = await findMyActiveQuickDriveId();
           if (disposed) return;
           if (active) {
-            setRoomId(active);
+            setRoomIdWithGeneration(active);
             setInvite(null);
             return;
           }
@@ -539,7 +556,7 @@ export function DriveTogetherMapLayer({
           const hosted = await findMyHostedQuickDriveId();
           if (disposed) return;
           if (hosted) {
-            setRoomId(hosted);
+            setRoomIdWithGeneration(hosted);
             setInvite(null);
             return;
           }
@@ -547,14 +564,14 @@ export function DriveTogetherMapLayer({
           const joinedLobby = await findMyJoinedQuickDriveLobbyId();
           if (disposed) return;
           if (joinedLobby) {
-            setRoomId(joinedLobby);
+            setRoomIdWithGeneration(joinedLobby);
             setInvite(null);
             return;
           }
 
           const pending = await getPendingQuickDriveInvitation();
           if (disposed) return;
-          setRoomId(null);
+          setRoomIdWithGeneration(null);
           setRoomState(null);
           setDetails(null);
           setSnapshot(null);
@@ -564,7 +581,7 @@ export function DriveTogetherMapLayer({
             setError(
               stateError instanceof Error
                 ? stateError.message
-                : 'Drive Together state could not be refreshed.',
+                : t("Drive Together state could not be refreshed."),
             );
           }
         } finally {
@@ -575,7 +592,7 @@ export function DriveTogetherMapLayer({
       return () => {
         disposed = true;
       };
-    }, []),
+    }, [setRoomIdWithGeneration, t]),
   );
 
   useFocusEffect(
@@ -600,7 +617,7 @@ export function DriveTogetherMapLayer({
             setError(
               loadError instanceof Error
                 ? loadError.message
-                : 'Friends could not be refreshed.',
+                : t("Friends could not be refreshed."),
             );
           }
         })
@@ -611,7 +628,7 @@ export function DriveTogetherMapLayer({
       return () => {
         disposed = true;
       };
-    }, [composerMode, panelOpen]),
+    }, [composerMode, panelOpen, t]),
   );
 
   useEffect(() => {
@@ -637,7 +654,7 @@ export function DriveTogetherMapLayer({
     }
 
     if (invite) {
-      setError('Finish the current Drive Together invitation before starting another room.');
+      setError(t("Finish the current Drive Together invitation before starting another room."));
       onInitialDestinationConsumed?.();
       return;
     }
@@ -664,6 +681,7 @@ export function DriveTogetherMapLayer({
     loadFriends,
     onInitialDestinationConsumed,
     open,
+    t,
     roomId,
   ]);
 
@@ -704,35 +722,36 @@ export function DriveTogetherMapLayer({
     let disposed = false;
     let teardown: (() => Promise<void>) | null = null;
     let connecting = false;
+    const isCurrentRoomSubscription = () => !disposed && roomIdRef.current === roomId;
     const connect = () => {
-      if (disposed || connecting || teardown) return;
+      if (!isCurrentRoomSubscription() || connecting || teardown) return;
       connecting = true;
       // Room subscription performs its own initial read and reconciliation.
       // A failed details request must not prevent receiving room updates.
       void subscribeToQuickDriveRoomState(roomId, {
           onState: (state) => {
-            if (!disposed) setRoomState(state);
+            if (isCurrentRoomSubscription()) setRoomState(state);
           },
           onEnded: () => {
-            if (!disposed) clearRoom();
+            if (isCurrentRoomSubscription()) clearRoom();
           },
           onError: (syncError) => {
-            if (!disposed) setError(syncError.message);
+            if (isCurrentRoomSubscription()) setError(syncError.message);
           },
         })
         .then((nextTeardown) => {
-          if (disposed) void nextTeardown();
+          if (!isCurrentRoomSubscription()) void nextTeardown();
           else teardown = nextTeardown;
         })
         .catch((loadError) => {
-          if (!disposed) setError(loadError instanceof Error ? loadError.message : 'Drive Together room could not be opened.');
+          if (isCurrentRoomSubscription()) setError(loadError instanceof Error ? loadError.message : t("Drive Together room could not be opened."));
         })
         .finally(() => { connecting = false; });
     };
     connect();
     let refreshing = false;
     const reconcileDetails = () => {
-      if (disposed || refreshing) return;
+      if (!isCurrentRoomSubscription() || refreshing) return;
       refreshing = true;
       void refreshDetails(roomId).finally(() => { refreshing = false; });
     };
@@ -747,7 +766,7 @@ export function DriveTogetherMapLayer({
       clearInterval(reconcile);
       if (teardown) void teardown();
     };
-  }, [clearRoom, refreshDetails, roomId]);
+  }, [clearRoom, refreshDetails, roomId, t]);
 
   useEffect(() => {
     if (!roomId || !roomActive) {
@@ -775,8 +794,8 @@ export function DriveTogetherMapLayer({
         if (!shareBusyRef.current) setIsSharingLocation(sharingNow);
         if (!shareBusyRef.current) setCleanupPending(
           !sharingNow
-          && Boolean(details?.currentUserId)
-          && getPendingGroupDriveServerAction(details!.currentUserId, roomId)?.kind === 'clear_location',
+          && currentUserId !== null
+          && getPendingGroupDriveServerAction(currentUserId, roomId)?.kind === 'clear_location',
         );
         return subscribeToActiveDriveRealtime(roomId, {
           onSnapshot: (next) => {
@@ -800,7 +819,7 @@ export function DriveTogetherMapLayer({
       })
       .catch((loadError) => {
         if (disposed) return;
-        const message = loadError instanceof Error ? loadError.message : 'Drive Together realtime could not be opened.';
+        const message = loadError instanceof Error ? loadError.message : t("Drive Together realtime could not be opened.");
         if (/access is no longer available/i.test(message)) {
           clearRoom();
           return;
@@ -819,7 +838,7 @@ export function DriveTogetherMapLayer({
       if (retryTimer) clearTimeout(retryTimer);
       if (teardown) void teardown();
     };
-  }, [clearRoom, details?.currentUserId, onDriversChange, roomActive, roomId]);
+  }, [clearRoom, currentUserId, onDriversChange, roomActive, roomId, t]);
 
   const driveDrivers = useMemo<MapboxDriver[]>(() => {
     if (!roomId || !roomActive || !details || !snapshot) return [];
@@ -1053,7 +1072,7 @@ export function DriveTogetherMapLayer({
             setError(
               searchError instanceof Error
                 ? searchError.message
-                : 'Place search is unavailable.',
+                : t("Place search is unavailable."),
             );
           }
         })
@@ -1067,7 +1086,7 @@ export function DriveTogetherMapLayer({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [composerMode, language, searchQuery]);
+  }, [composerMode, language, searchQuery, t]);
 
   const participantMetrics = useMemo(() => {
     if (!details || !roomActive || !destination) return [];
@@ -1231,7 +1250,7 @@ export function DriveTogetherMapLayer({
         setError(
           changeError instanceof Error
             ? changeError.message
-            : 'Destination could not be updated.',
+            : t("Destination could not be updated."),
         );
       } finally {
         setWorking(false);
@@ -1244,6 +1263,7 @@ export function DriveTogetherMapLayer({
     loadFriends,
     roomId,
     transitionComposerMode,
+    t,
   ]);
 
   const choosePlace = useCallback((place: MapboxPlaceResult) => {
@@ -1292,11 +1312,11 @@ export function DriveTogetherMapLayer({
       const user = autoShareChoice === 'create' ? await getCurrentSessionUser() : null;
       const acceptedAt = new Date().toISOString();
       const eligible = friends.filter(friend => selectedFriendIds.has(friend.id)).map(friend => friend.id);
-      if (!eligible.length || eligible.length > 7) throw new Error('Choose at least one driver.');
+      if (!eligible.length || eligible.length > 7) throw new Error(t("Choose at least one driver."));
       const created = await createQuickDriveRoom(eligible, draftDestination);
       autoShareIntentRef.current = user ? { roomId: created.driveSessionId, userId: user.id, acceptedAt } : null;
       setAutoShareChoice(null);
-      setRoomId(created.driveSessionId);
+      setRoomIdWithGeneration(created.driveSessionId);
       setInvite(null);
       setComposerMode('room');
       setSelectedFriendIds(new Set());
@@ -1311,7 +1331,7 @@ export function DriveTogetherMapLayer({
       if (existing) {
         autoShareIntentRef.current = null;
         setAutoShareChoice(null);
-        setRoomId(existing);
+        setRoomIdWithGeneration(existing);
         setInvite(null);
         setComposerMode('room');
         setSelectedFriendIds(new Set());
@@ -1322,7 +1342,7 @@ export function DriveTogetherMapLayer({
       setError(
         createError instanceof Error
           ? createError.message
-          : 'Drive Together could not be created.',
+          : t("Drive Together could not be created."),
       );
     } finally {
       inviteBusyRef.current = false;
@@ -1334,7 +1354,9 @@ export function DriveTogetherMapLayer({
     friends,
     refreshDetails,
     selectedFriendIds,
+    setRoomIdWithGeneration,
     working,
+    t,
   ]);
 
   const joinInvite = useCallback(async () => {
@@ -1351,12 +1373,12 @@ export function DriveTogetherMapLayer({
         true,
       );
       if (!changed) {
-        throw new Error('This invitation is no longer available.');
+        throw new Error(t("This invitation is no longer available."));
       }
 
       autoShareIntentRef.current = user ? { roomId: invite.driveSessionId, userId: user.id, acceptedAt } : null;
       setAutoShareChoice(null);
-      setRoomId(invite.driveSessionId);
+      setRoomIdWithGeneration(invite.driveSessionId);
       setInvite(null);
       setSheetSnap('expanded');
       // Only a verified active room can consume the separately accepted intent.
@@ -1368,7 +1390,7 @@ export function DriveTogetherMapLayer({
         autoShareIntentRef.current = null;
         setAutoShareChoice(null);
         setDetails(confirmed);
-        setRoomId(invite.driveSessionId);
+        setRoomIdWithGeneration(invite.driveSessionId);
         setInvite(null);
         setSheetSnap('expanded');
         return;
@@ -1376,13 +1398,13 @@ export function DriveTogetherMapLayer({
       setError(
         joinError instanceof Error
           ? joinError.message
-          : 'Drive Together could not be joined.',
+          : t("Drive Together could not be joined."),
       );
     } finally {
       inviteBusyRef.current = false;
       setWorking(false);
     }
-  }, [autoShareChoice, invite, refreshDetails, working]);
+  }, [autoShareChoice, invite, refreshDetails, setRoomIdWithGeneration, working, t]);
 
   const startLobby = useCallback(async () => {
     if (!roomId || !lobbyReady || working || inviteBusyRef.current) return;
@@ -1391,18 +1413,18 @@ export function DriveTogetherMapLayer({
     setError(null);
     try {
       const started = await startQuickDriveLobby(roomId);
-      if (!started) throw new Error('Drive Together lobby could not be started.');
+      if (!started) throw new Error(t("Drive Together lobby could not be started."));
       // No optimistic navigation or GPS activation: the server transition and
       // verified active snapshot remain authoritative for both devices.
       await refreshDetails(roomId);
     } catch (startError) {
       const latest = await refreshDetails(roomId);
-      if (latest?.status !== 'active') setError(startError instanceof Error ? startError.message : 'Drive Together lobby could not be started.');
+      if (latest?.status !== 'active') setError(startError instanceof Error ? startError.message : t("Drive Together lobby could not be started."));
     } finally {
       inviteBusyRef.current = false;
       setWorking(false);
     }
-  }, [roomId, lobbyReady, working, refreshDetails]);
+  }, [roomId, lobbyReady, working, refreshDetails, t]);
 
   const declineInvite = useCallback(async () => {
     if (!invite || working) return;
@@ -1414,7 +1436,7 @@ export function DriveTogetherMapLayer({
         false,
       );
       if (!changed) {
-        throw new Error('This invitation is no longer available.');
+        throw new Error(t("This invitation is no longer available."));
       }
       setAutoShareChoice(null);
       setInvite(null);
@@ -1424,12 +1446,12 @@ export function DriveTogetherMapLayer({
       setError(
         declineError instanceof Error
           ? declineError.message
-          : 'Invitation could not be declined.',
+          : t("Invitation could not be declined."),
       );
     } finally {
       setWorking(false);
     }
-  }, [invite, working]);
+  }, [invite, working, t]);
 
   // The native runtime may stop after revoked permissions or sign-out. Reconcile
   // the indicator on existing server heartbeats and foreground transitions.
@@ -1471,7 +1493,7 @@ export function DriveTogetherMapLayer({
       toastTimerRef.current = setTimeout(() => { setToast(null); toastTimerRef.current = null; }, 4000);
     } catch (shareError) {
       if (isCurrent()) {
-        setError(shareError instanceof Error ? shareError.message : 'Location sharing could not be started.');
+        setError(shareError instanceof Error ? shareError.message : t("Location sharing could not be started."));
         setCleanupPending(getPendingGroupDriveServerAction(userId, roomId)?.kind === 'clear_location');
         // No misleading success indicator. The user can retry in the room.
         setSheetSnap('medium');
@@ -1520,7 +1542,7 @@ export function DriveTogetherMapLayer({
       setIsSharingLocation(false);
       setCleanupPending(!result.serverCleared);
       if (!result.serverCleared) {
-        setError('Sharing stopped on this device. The last server position could remain visible until it expires. Retry cleanup when connected.');
+        setError(t("Sharing stopped on this device. The last server position could remain visible until it expires. Retry cleanup when connected."));
       }
     } catch (stopError) {
       setIsSharingLocation(false);
@@ -1528,13 +1550,13 @@ export function DriveTogetherMapLayer({
       setError(
         stopError instanceof Error
           ? stopError.message
-          : 'Location sharing stopped locally; server cleanup still needs confirmation.',
+          : t("Location sharing stopped locally; server cleanup still needs confirmation."),
       );
     } finally {
       shareBusyRef.current = false;
       setSharingLocation(false);
     }
-  }, [isSharingLocation, roomId, sharingLocation]);
+  }, [isSharingLocation, roomId, sharingLocation, t]);
 
   const retryCleanup = useCallback(async () => {
     if (!roomId || sharingLocation || shareBusyRef.current || !cleanupPending) return;
@@ -1545,19 +1567,19 @@ export function DriveTogetherMapLayer({
       const result = await retryGroupDriveLocationCleanup(roomId);
       setCleanupPending(!result.serverCleared);
       if (!result.serverCleared) {
-        setError('Server cleanup is still pending. Retry when connected.');
+        setError(t("Server cleanup is still pending. Retry when connected."));
       }
     } catch (cleanupError) {
       setError(
         cleanupError instanceof Error
           ? cleanupError.message
-          : 'Server cleanup could not be confirmed.',
+          : t("Server cleanup could not be confirmed."),
       );
     } finally {
       shareBusyRef.current = false;
       setSharingLocation(false);
     }
-  }, [cleanupPending, roomId, sharingLocation]);
+  }, [cleanupPending, roomId, sharingLocation, t]);
 
   const openDestinationComposer = useCallback(() => {
     if (working || (!roomActive && !isHost)) return;
@@ -1613,7 +1635,7 @@ export function DriveTogetherMapLayer({
       setError(
         inviteError instanceof Error
           ? inviteError.message
-          : 'Drivers could not be invited.',
+          : t("Drivers could not be invited."),
       );
     } finally {
       inviteBusyRef.current = false;
@@ -1628,6 +1650,7 @@ export function DriveTogetherMapLayer({
     selectedFriendIds,
     transitionComposerMode,
     working,
+    t,
   ]);
 
   const respondToProposal = useCallback(async (accept: boolean) => {
@@ -1640,12 +1663,12 @@ export function DriveTogetherMapLayer({
       setError(
         proposalError instanceof Error
           ? proposalError.message
-          : 'Destination request could not be updated.',
+          : t("Destination request could not be updated."),
       );
     } finally {
       setWorking(false);
     }
-  }, [roomId, working]);
+  }, [roomId, working, t]);
 
   const cancelWaitingRoom = useCallback(() => {
     if (!roomId || working) return;
@@ -1668,7 +1691,7 @@ export function DriveTogetherMapLayer({
       void cancelDrive(roomId)
         .then((cancelled) => {
           if (!cancelled) {
-            throw new Error('The room is no longer cancellable. Refreshing its state.');
+            throw new Error(t("The room is no longer cancellable. Refreshing its state."));
           }
           setPendingDestructiveAction(null);
           clearRoom();
@@ -1678,7 +1701,7 @@ export function DriveTogetherMapLayer({
           setError(
             cancelError instanceof Error
               ? cancelError.message
-              : 'Drive Together could not be cancelled.',
+              : t("Drive Together could not be cancelled."),
           );
           void refreshDetails(roomId);
         })
@@ -1702,7 +1725,7 @@ export function DriveTogetherMapLayer({
         setError(
           finishError instanceof Error
             ? finishError.message
-            : 'Drive Together could not be ended.',
+            : t("Drive Together could not be ended."),
         );
       })
       .finally(() => setWorking(false));
@@ -1713,6 +1736,7 @@ export function DriveTogetherMapLayer({
     refreshDetails,
     roomId,
     working,
+    t,
   ]);
 
   const proposalAuthor = destinationProposal
@@ -1955,7 +1979,7 @@ export function DriveTogetherMapLayer({
             <Text style={styles.sheetTitle}>{title}</Text>
             <Text style={styles.sheetSubtitle}>
               {composerMode === 'invite-drivers'
-                ? `${occupiedSlots}/8 places occupied`
+                ? t("{count}/8 places occupied", { count: String(occupiedSlots) })
                 : draftDestination?.label ?? t("Shared destination")}
             </Text>
           </View>
@@ -2637,7 +2661,7 @@ export function DriveTogetherMapLayer({
       ) : null}
 
       <NoxaConfirmationSheet
-        body={`Set ${pendingExternalDestination?.label ?? t("this event")} as the shared destination for the current Drive Together room?`}
+        body={t("Set {destination} as the shared destination for the current Drive Together room?", { destination: pendingExternalDestination?.label ?? t("this event") })}
         confirmDisabled={!roomId || !pendingExternalDestination}
         confirmTitle={isHost ? t("Set destination") : t("Request destination")}
         eyebrow={t("EVENT DESTINATION")}
@@ -2664,7 +2688,7 @@ export function DriveTogetherMapLayer({
               setError(
                 destinationError instanceof Error
                   ? destinationError.message
-                  : 'Event destination could not be applied.',
+                  : t("Event destination could not be applied."),
               );
             })
             .finally(() => setWorking(false));

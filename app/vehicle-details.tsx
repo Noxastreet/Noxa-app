@@ -10,6 +10,7 @@ import { ActivityIndicator, Alert, ImageBackground, ScrollView, StyleSheet, Text
 
 import { NoxaAvatar, NoxaBadge, NoxaButton, NoxaDetailReveal, NoxaIconButton, NoxaScreen, NoxaSurface } from '@/src/components/ui';
 import { EntityActionSheet, type EntityAction } from '@/src/features/crews-events/EntityActionSheet';
+import { removeOwnedVehicleImage, resolveVehicleCoverUrl } from '@/src/features/garage/vehicleImages';
 import { supabase } from '@/src/lib/supabase';
 import { colors, radius, spacing, typography } from '@/src/theme';
 
@@ -44,7 +45,6 @@ type VehicleOwner = {
   city: string | null;
 };
 
-const vehicleImagesBucket = 'vehicle-images';
 const vehicleSelect = `
   id,
   owner_id,
@@ -81,22 +81,6 @@ function isUuid(value: string) {
 
 function getParamId(id: string | string[] | undefined) {
   return Array.isArray(id) ? id[0] : id;
-}
-
-function getOwnedVehicleImagePath(publicUrl: string | null, userId: string) {
-  if (!publicUrl) return null;
-
-  try {
-    const url = new URL(publicUrl);
-    const marker = `/storage/v1/object/public/${vehicleImagesBucket}/`;
-    const markerIndex = url.pathname.indexOf(marker);
-    if (markerIndex === -1) return null;
-
-    const path = decodeURIComponent(url.pathname.slice(markerIndex + marker.length));
-    return path.split('/')[0] === userId ? path : null;
-  } catch {
-    return null;
-  }
 }
 
 function formatOwnerInitials(owner: VehicleOwner) {
@@ -352,7 +336,8 @@ export default function VehicleDetailsScreen() {
     }
 
     const loadedVehicle = vehicleData as VehicleDetails;
-    setVehicle(loadedVehicle);
+    const resolvedCoverUrl = await resolveVehicleCoverUrl(loadedVehicle.cover_image_url);
+    setVehicle({ ...loadedVehicle, cover_image_url: resolvedCoverUrl });
 
     const { data: ownerData, error: ownerError } = await supabase.from('profiles').select(ownerSelect).eq('id', loadedVehicle.owner_id).maybeSingle();
 
@@ -411,17 +396,14 @@ export default function VehicleDetailsScreen() {
       return;
     }
 
-    const imagePath = getOwnedVehicleImagePath(vehicle.cover_image_url, currentUser.id);
-    if (imagePath) {
-      const { error: storageError } = await supabase.storage.from(vehicleImagesBucket).remove([imagePath]);
-      if (storageError) {
-        console.warn('Vehicle deleted, but its cover image could not be cleaned up.', storageError.message);
-      }
+    const imageRemoved = await removeOwnedVehicleImage(vehicle.cover_image_url, currentUser.id);
+    if (!imageRemoved) {
+      console.warn('Vehicle deleted, but its cover image could not be cleaned up.');
     }
 
     setIsDeleting(false);
     router.replace('/(tabs)/garage');
-  }, [isDeleting, vehicle]);
+  }, [isDeleting, vehicle, t]);
 
   const confirmDeleteVehicle = useCallback(() => {
     if (isDeleting) {
@@ -432,7 +414,7 @@ export default function VehicleDetailsScreen() {
       { text: t('Cancel'), style: 'cancel' },
       { text: t('Delete'), style: 'destructive', onPress: () => void deleteVehicle() },
     ]);
-  }, [deleteVehicle, isDeleting]);
+  }, [deleteVehicle, isDeleting, t]);
 
   const ownsVehicle = Boolean(vehicle && currentUserId && currentUserId === vehicle.owner_id);
   const vehicleTitle = [vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Vehicle';
@@ -457,7 +439,7 @@ export default function VehicleDetailsScreen() {
         onPress: confirmDeleteVehicle,
       },
     ];
-  }, [confirmDeleteVehicle, isDeleting, ownsVehicle, vehicle]);
+  }, [confirmDeleteVehicle, isDeleting, ownsVehicle, vehicle, t]);
 
   return (
     <NoxaScreen padded={false}>

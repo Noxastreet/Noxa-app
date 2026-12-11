@@ -5433,7 +5433,40 @@ export const translations = {
   "The native Mapbox module could not be initialized in this build. Restart NOXA and try again.": {
     "ru": "Не удалось запустить модуль Mapbox в этой сборке. Перезапустите NOXA и повторите попытку.",
     "el": "Δεν ήταν δυνατή η αρχικοποίηση της εγγενούς μονάδας Mapbox σε αυτή την έκδοση. Επανεκκινήστε το NOXA και δοκιμάστε ξανά."
-  }
+  },
+  "Expired": { "ru": "Срок истёк", "el": "Έληξε" },
+  "Older draft": { "ru": "Старый черновик", "el": "Παλιό πρόχειρο" },
+  "{count}/8 places occupied": { "ru": "Занято мест: {count}/8", "el": "Κατειλημμένες θέσεις: {count}/8" },
+  "Group Drives could not be loaded.": { "ru": "Не удалось загрузить совместные поездки.", "el": "Δεν ήταν δυνατή η φόρτωση των ομαδικών διαδρομών." },
+  "Create a real route and invite friends or Crew members. Nothing is invented here.": { "ru": "Создай настоящий маршрут и пригласи друзей или участников Crew. Никаких вымышленных поездок.", "el": "Δημιούργησε μια πραγματική διαδρομή και προσκάλεσε φίλους ή μέλη του Crew. Δεν εμφανίζονται επινοημένες διαδρομές." },
+  "Choose a new photo before making this vehicle private.": { "ru": "Выбери новую фотографию, прежде чем сделать автомобиль приватным.", "el": "Επίλεξε νέα φωτογραφία πριν κάνεις το όχημα ιδιωτικό." },
+  "Vehicle privacy could not be confirmed. Please contact NOXA support before sharing this vehicle.": { "ru": "Не удалось подтвердить приватность автомобиля. Не публикуй его, пока не свяжешься с поддержкой NOXA.", "el": "Δεν ήταν δυνατή η επιβεβαίωση του απορρήτου του οχήματος. Επικοινώνησε με την υποστήριξη NOXA πριν το κοινοποιήσεις." },
+  "The previous public photo could not be removed. This vehicle remains public; please try again.": { "ru": "Не удалось удалить прежнюю публичную фотографию. Автомобиль остался публичным. Попробуй ещё раз.", "el": "Δεν ήταν δυνατή η διαγραφή της προηγούμενης δημόσιας φωτογραφίας. Το όχημα παραμένει δημόσιο· δοκίμασε ξανά." },
+  "Friends could not be loaded.": { "ru": "Не удалось загрузить друзей.", "el": "Δεν ήταν δυνατή η φόρτωση φίλων." },
+  "Drive Together could not be loaded.": { "ru": "Не удалось загрузить Drive Together.", "el": "Δεν ήταν δυνατή η φόρτωση του Drive Together." },
+  "Drive Together state could not be refreshed.": { "ru": "Не удалось обновить состояние Drive Together.", "el": "Δεν ήταν δυνατή η ανανέωση της κατάστασης του Drive Together." },
+  "Friends could not be refreshed.": { "ru": "Не удалось обновить список друзей.", "el": "Δεν ήταν δυνατή η ανανέωση της λίστας φίλων." },
+  "Finish the current Drive Together invitation before starting another room.": { "ru": "Заверши текущее приглашение Drive Together, прежде чем создавать новую комнату.", "el": "Ολοκλήρωσε την τρέχουσα πρόσκληση Drive Together πριν δημιουργήσεις νέο δωμάτιο." },
+  "Drive Together room could not be opened.": { "ru": "Не удалось открыть комнату Drive Together.", "el": "Δεν ήταν δυνατό το άνοιγμα του δωματίου Drive Together." },
+  "Location sharing could not be started.": { "ru": "Не удалось включить передачу геопозиции.", "el": "Δεν ήταν δυνατή η έναρξη κοινοποίησης τοποθεσίας." },
+  "Sharing stopped on this device. The last server position could remain visible until it expires. Retry cleanup when connected.": { "ru": "Передача геопозиции остановлена на этом устройстве. Последняя позиция может оставаться видимой на сервере до истечения срока. Повтори очистку при подключении к сети.", "el": "Η κοινοποίηση τοποθεσίας σταμάτησε σε αυτή τη συσκευή. Η τελευταία θέση στον διακομιστή μπορεί να παραμείνει ορατή μέχρι να λήξει. Δοκίμασε ξανά τον καθαρισμό όταν συνδεθείς." },
+  "Server cleanup is still pending. Retry when connected.": { "ru": "Очистка на сервере ещё не завершена. Повтори попытку при подключении к сети.", "el": "Ο καθαρισμός στον διακομιστή εκκρεμεί. Δοκίμασε ξανά όταν συνδεθείς." },
+  "Server cleanup could not be confirmed.": { "ru": "Не удалось подтвердить очистку на сервере.", "el": "Δεν ήταν δυνατή η επιβεβαίωση του καθαρισμού στον διακομιστή." },
+  "Drive Together realtime could not be opened.": { "ru": "Не удалось подключиться к комнате Drive Together.", "el": "Δεν ήταν δυνατή η σύνδεση στο δωμάτιο Drive Together." },
+  "Location sharing stopped locally; server cleanup still needs confirmation.": { "ru": "Передача геопозиции остановлена на устройстве, но очистка на сервере ещё не подтверждена.", "el": "Η κοινοποίηση τοποθεσίας σταμάτησε στη συσκευή, αλλά ο καθαρισμός στον διακομιστή δεν έχει επιβεβαιωθεί." },
+  "Place search is unavailable.": {"ru": "Поиск мест недоступен.", "el": "Η αναζήτηση τοποθεσιών δεν είναι διαθέσιμη."},
+  "Destination could not be updated.": {"ru": "Не удалось изменить пункт назначения.", "el": "Δεν ήταν δυνατή η αλλαγή του προορισμού."},
+  "Drive Together could not be created.": {"ru": "Не удалось создать совместную поездку.", "el": "Δεν ήταν δυνατή η δημιουργία του Drive Together."},
+  "This invitation is no longer available.": {"ru": "Это приглашение больше недоступно.", "el": "Αυτή η πρόσκληση δεν είναι πλέον διαθέσιμη."},
+  "Drive Together could not be joined.": {"ru": "Не удалось присоединиться к поездке.", "el": "Δεν ήταν δυνατή η συμμετοχή στο Drive Together."},
+  "Invitation could not be declined.": {"ru": "Не удалось отклонить приглашение.", "el": "Δεν ήταν δυνατή η απόρριψη της πρόσκλησης."},
+  "Drivers could not be invited.": {"ru": "Не удалось пригласить водителей.", "el": "Δεν ήταν δυνατή η πρόσκληση οδηγών."},
+  "Destination request could not be updated.": {"ru": "Не удалось обновить запрос пункта назначения.", "el": "Δεν ήταν δυνατή η ενημέρωση του αιτήματος προορισμού."},
+  "The room is no longer cancellable. Refreshing its state.": {"ru": "Комнату уже нельзя отменить. Обновляем её состояние.", "el": "Το δωμάτιο δεν μπορεί πλέον να ακυρωθεί. Γίνεται ανανέωση της κατάστασής του."},
+  "Drive Together could not be cancelled.": {"ru": "Не удалось отменить поездку.", "el": "Δεν ήταν δυνατή η ακύρωση του Drive Together."},
+  "Drive Together could not be ended.": {"ru": "Не удалось завершить поездку.", "el": "Δεν ήταν δυνατός ο τερματισμός του Drive Together."},
+  "Event destination could not be applied.": {"ru": "Не удалось выбрать место мероприятия.", "el": "Δεν ήταν δυνατή η επιλογή του προορισμού της εκδήλωσης."},
+  "Set {destination} as the shared destination for the current Drive Together room?": {"ru": "Установить «{destination}» как общий пункт назначения текущей поездки?", "el": "Να οριστεί το «{destination}» ως κοινός προορισμός της τρέχουσας διαδρομής Drive Together;"}
 } as const;
 export type TranslationKey = keyof typeof translations;
 

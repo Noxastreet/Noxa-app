@@ -22,6 +22,7 @@ const jsonHeaders = {
 const userOwnedBuckets = [
   "avatars",
   "vehicle-images",
+  "vehicle-images-private",
   "post-images",
   "event-gallery",
   "crew-gallery",

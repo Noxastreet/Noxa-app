@@ -1,9 +1,8 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, Text, View } from 'react-native';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
-import { router } from 'expo-router';
 import { supabase } from '@/src/lib/supabase';
 import { colors, spacing, typography } from '@/src/theme';
 
@@ -28,6 +27,8 @@ export function NotificationPreferencesPanel() {
   const generation = useRef(0);
   const writing = useRef(false);
   useFocusEffect(useCallback(() => {
+    // The retry token intentionally restarts this focus-scoped load.
+    void reload;
     let alive = true;
     const load = async () => {
       const current = ++generation.current;

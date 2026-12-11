@@ -474,7 +474,7 @@ export default function SearchScreen() {
       firstError ? t("Some live search results could not be loaded.") : null,
     );
     setIsLoading(false);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const timer = setTimeout(

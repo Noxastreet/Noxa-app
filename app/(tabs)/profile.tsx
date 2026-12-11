@@ -32,6 +32,7 @@ import { VehicleTypeIcon } from '@/src/features/garage/vehicle-picker/components
 import { formatProfileLocation } from '@/src/features/profile/formatProfileLocation';
 import { stopLiveDriveSession } from '@/src/lib/liveDrive';
 import { getCurrentSessionUser, supabase } from '@/src/lib/supabase';
+import { resolveVehicleCoverUrl } from '@/src/features/garage/vehicleImages';
 import { resetToSignedOutHome } from '@/src/navigation/authNavigation';
 import { colors, radius, spacing, typography } from '@/src/theme';
 
@@ -476,7 +477,11 @@ export default function ProfileScreen() {
       setFollowersCount(followersResult.count ?? 0);
       setFollowingCount(followingResult.count ?? 0);
       setVehiclesCount(vehiclesResult.count ?? 0);
-      const nextVehicle = (vehiclesResult.data as ProfileVehicle | null) ?? null;
+      const rawNextVehicle = (vehiclesResult.data as ProfileVehicle | null) ?? null;
+      const nextVehicle = rawNextVehicle
+        ? { ...rawNextVehicle, cover_image_url: await resolveVehicleCoverUrl(rawNextVehicle.cover_image_url) }
+        : null;
+      if (!readGate.isCurrent(request)) return;
       setFeaturedVehicle(previous => previous && nextVehicle && equalScalarRows(previous, nextVehicle) ? previous : nextVehicle);
       setPosts(previous => retainEqualSnapshot(previous, postsResult.error ? [] : (postsResult.data ?? []) as ProfilePost[], equalScalarRows));
       if (postsResult.error) setProfileError('Profile loaded, but moments are unavailable.');
