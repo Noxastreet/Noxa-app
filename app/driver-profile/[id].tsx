@@ -568,7 +568,7 @@ export default function PublicDriverProfileScreen() {
         },
       ],
     );
-  }, [currentUserId, isBlocking, profile]);
+  }, [currentUserId, isBlocking, profile, t]);
 
   const displayName = profile?.display_name?.trim() || "NOXA Driver";
   const username = formatUsername(profile?.username ?? null);
@@ -599,7 +599,7 @@ export default function PublicDriverProfileScreen() {
         onPress: confirmBlock,
       },
     ];
-  }, [canFollow, confirmBlock, isBlocking, profile]);
+  }, [canFollow, confirmBlock, isBlocking, profile, t]);
 
   return (
     <NoxaScreen padded={false}>

@@ -1,6 +1,7 @@
 import { getLanguage } from '@/src/i18n/language';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { isPlausibleRoadGeometry } from './runtime/routeProgress';
+import { getGroupDriveLifecycleFlags } from './driveLifecycle';
 
 import {
   isJwtValidationError,
@@ -139,25 +140,32 @@ export async function listMyGroupDrives(): Promise<GroupDriveListItem[]> {
   const invitationByDrive = new Map(
     (pendingRows ?? []).map((row) => [String(row.drive_session_id), String(row.id)]),
   );
-  return rows.map((row) => ({
+  return rows.map((row) => {
+    const sessionStatus = row.session_status as GroupDriveListItem['sessionStatus'];
+    const scheduledStartAt = (row.scheduled_start_at as string | null) ?? null;
+    const updatedAt = String(row.updated_at);
+    const lifecycle = getGroupDriveLifecycleFlags(sessionStatus, scheduledStartAt, updatedAt);
+    return {
     driveSessionId: String(row.drive_session_id),
     title: String(row.title ?? 'Group Drive'),
-    sessionStatus: row.session_status as GroupDriveListItem['sessionStatus'],
+    sessionStatus,
     myRole: (row.my_role as GroupDriveListItem['myRole']) ?? null,
     myParticipantStatus:
       (row.my_participant_status as GroupDriveListItem['myParticipantStatus']) ?? null,
     myInvitationStatus:
       (row.my_invitation_status as GroupDriveListItem['myInvitationStatus']) ?? null,
     invitationId: invitationByDrive.get(String(row.drive_session_id)) ?? null,
-    scheduledStartAt: (row.scheduled_start_at as string | null) ?? null,
+    scheduledStartAt,
     startedAt: (row.started_at as string | null) ?? null,
     completedAt: (row.completed_at as string | null) ?? null,
     routeDistanceMeters:
       row.route_distance_meters === null ? null : Number(row.route_distance_meters),
     routeDurationSeconds:
       row.route_duration_seconds === null ? null : Number(row.route_duration_seconds),
-    updatedAt: String(row.updated_at),
-  }));
+    updatedAt,
+    ...lifecycle,
+  };
+  });
 }
 
 export async function createDriveSession(title: string, description: string) {

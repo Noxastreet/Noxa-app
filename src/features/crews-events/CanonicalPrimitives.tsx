@@ -7,7 +7,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-na
 import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
 
 import { NoxaAvatar, NoxaButton, NoxaCutBackground } from "@/src/components/ui";
-import { colors, geometry, radius, spacing, typography } from "@/src/theme";
+import { colors, geometry, spacing, typography } from "@/src/theme";
 
 export type CanonicalProfile = {
   id: string;

@@ -13,7 +13,7 @@ type MapboxFeature = {
   place_name?: unknown;
   text?: unknown;
   center?: unknown;
-  context?: Array<{ text?: unknown }>;
+  context?: { text?: unknown }[];
 };
 
 type MapboxSearchResponse = {

@@ -34,7 +34,6 @@ import {
   NoxaButton,
   NoxaConfirmationSheet,
   NoxaIconButton,
-  NoxaPressableSurface,
   NoxaSurface,
 } from "@/src/components/ui";
 import { LiveDrivePermissionRecoverySheet } from "@/src/features/map/LiveDrivePermissionRecoverySheet";
@@ -1175,6 +1174,10 @@ export default function LiveMapScreen() {
     if (routeArrived) setIsRouteFollowing(false);
   }, [routeArrived]);
 
+  const liveActivityRouteProgress = eventRouteProjection?.progressFraction ?? null;
+  const liveActivityRouteDistance = eventRouteProjection?.distanceFromRouteMeters ?? Infinity;
+  const liveActivityOnRoute = liveActivityRouteDistance <= QUICK_DRIVE_REROUTE_METERS;
+
   useEffect(() => {
     const currentActivityId = eventRouteLiveActivityIdRef.current;
 
@@ -1199,14 +1202,14 @@ export default function LiveMapScreen() {
       kind: "event-route",
       id: selectedEvent.id,
       destinationTitle: selectedEvent.title,
-      etaSeconds: eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS ? routeRemainingDurationSeconds : null,
-      remainingDistanceMeters: eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS ? routeRemainingDistanceMeters : null,
+      etaSeconds: liveActivityOnRoute ? routeRemainingDurationSeconds : null,
+      remainingDistanceMeters: liveActivityOnRoute ? routeRemainingDistanceMeters : null,
       participantCount: 1,
-      progress: eventRouteProjection && eventRouteProjection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS ? eventRouteProjection.progressFraction : null,
+      progress: liveActivityOnRoute ? liveActivityRouteProgress : null,
     });
   }, [
-    eventRouteProjection?.progressFraction,
-    eventRouteProjection?.distanceFromRouteMeters,
+    liveActivityRouteProgress,
+    liveActivityOnRoute,
     isRouteMode,
     route,
     routeRemainingDistanceMeters,

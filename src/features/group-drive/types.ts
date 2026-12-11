@@ -26,6 +26,8 @@ export type GroupDriveListItem = {
   routeDistanceMeters: number | null;
   routeDurationSeconds: number | null;
   updatedAt: string;
+  isExpired: boolean;
+  isStaleDraft: boolean;
 };
 
 export type DriveInvitationPreview = {

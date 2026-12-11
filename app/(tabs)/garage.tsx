@@ -26,6 +26,7 @@ import {
 } from '@/src/components/ui';
 import { useResponsive } from '@/src/hooks/useResponsive';
 import { getCurrentSessionUser, supabase } from '@/src/lib/supabase';
+import { resolveVehicleCoverUrls } from '@/src/features/garage/vehicleImages';
 import { animations, colors, radius, spacing, typography } from '@/src/theme';
 
 const GARAGE_REORDER = LinearTransition.duration(animations.step).reduceMotion(ReduceMotion.System);
@@ -278,7 +279,9 @@ export default function GarageScreen() {
       if (error) {
         setHasVehicleError(true);
       } else {
-        setVehicles(previous => retainEqualSnapshot(previous, (data ?? []) as GarageVehicle[], equalScalarRows));
+        const resolvedVehicles = await resolveVehicleCoverUrls((data ?? []) as GarageVehicle[]);
+        if (!readGate.isCurrent(request)) return;
+        setVehicles(previous => retainEqualSnapshot(previous, resolvedVehicles, equalScalarRows));
       }
 
     } catch {

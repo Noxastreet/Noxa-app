@@ -21,6 +21,7 @@ const arrivalGuardMigration = fs.readFileSync(
   'supabase/migrations/20261001090038_guard_quick_drive_arrival.sql',
   'utf8',
 );
+const invitationRejoinMigration = fs.readFileSync('supabase/migrations/20261211001414_pre_release_audit_fixes.sql', 'utf8');
 const api = fs.readFileSync('src/features/group-drive/api.ts', 'utf8');
 const layer = fs.readFileSync(
   'src/features/group-drive/DriveTogetherMapLayer.tsx',
@@ -100,6 +101,30 @@ assert(
     && /function public\.noxa_upsert_quick_drive_navigation_progress/.test(destinationMigration),
   'Each participant must publish only their own remaining distance for the current destination version.',
 );
+assert(
+  /on conflict \(drive_session_id, user_id\) do update/.test(invitationRejoinMigration)
+    && /status in \('left', 'removed'\)/.test(invitationRejoinMigration)
+    && /is_authorized_rejoin/.test(invitationRejoinMigration)
+    && /invitation\.status = 'invited'/.test(invitationRejoinMigration)
+    && /joined_at = now\(\)/.test(invitationRejoinMigration),
+  'A departed driver may rejoin only after a new pending invitation from the room host, reusing the existing participant row.',
+);
+assert(
+  /roomIdRef\.current = nextRoomId/.test(layer)
+    && /detailsRequestIdRef\.current \+= 1/.test(layer)
+    && /requestId === detailsRequestIdRef\.current && roomIdRef\.current === id/.test(layer)
+    && /if \(!isCurrentRoomRequest\(\)\) return null/.test(layer),
+  'A late details response from a previous Drive Together room must never overwrite or clear the current room.',
+);
+assert(
+  /if \(roomIdRef\.current !== id\) return null/.test(layer)
+    && /if \(roomIdRef\.current === nextRoomId\) return/.test(layer)
+    && /isCurrentRoomSubscription = \(\) => !disposed && roomIdRef\.current === roomId/.test(layer)
+    && /if \(isCurrentRoomSubscription\(\)\) setRoomState\(state\)/.test(layer)
+    && /if \(isCurrentRoomSubscription\(\)\) clearRoom\(\)/.test(layer),
+  'An obsolete room subscription or request must not affect a newer room; same-room focus must not invalidate an in-flight request.',
+);
+
 assert(
   /all_arrived/.test(destinationMigration)
     && /delete from public\.drive_sessions/.test(destinationMigration)

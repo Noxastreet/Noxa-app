@@ -34,12 +34,12 @@ type SummaryRpcRow = {
   completed_at: string | null;
   route_distance_meters: number | string | null;
   route_duration_seconds: number | string | null;
-  participants: Array<{
+  participants: {
     user_id?: string;
     display_name?: string | null;
     role?: DriveParticipantRole;
     status?: DriveParticipantStatus;
-  }> | null;
+  }[] | null;
 };
 
 function lifecycleError(message?: string) {

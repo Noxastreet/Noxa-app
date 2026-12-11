@@ -552,7 +552,7 @@ export default function CanonicalEventDetailScreen() {
     await syncUpcomingEventReminders(currentUser.id).catch(() => undefined);
     setIsDeleting(false);
     router.replace("/(tabs)/events");
-  }, [event, isDeleting]);
+  }, [event, isDeleting, t]);
 
   const confirmDeleteEvent = useCallback(() => {
     if (!event || isDeleting) return;
@@ -565,7 +565,7 @@ export default function CanonicalEventDetailScreen() {
         { text: t("Delete"), style: "destructive", onPress: () => void deleteEvent() },
       ],
     );
-  }, [deleteEvent, event, isDeleting]);
+  }, [deleteEvent, event, isDeleting, t]);
 
   const changeCover = useCallback(async () => {
     if (!event || !canManageCover || saving) return;
@@ -679,6 +679,7 @@ export default function CanonicalEventDetailScreen() {
 
     return actions;
   }, [
+    t,
     canManageCover,
     changeCover,
     confirmDeleteEvent,

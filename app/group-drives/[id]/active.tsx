@@ -360,7 +360,7 @@ export default function ActiveDriveScreen() {
       latitudeDelta: 0.012,
       longitudeDelta: 0.012,
     }, 450);
-  }, [locationByUserId]);
+  }, [locationByUserId, t]);
 
   const recenter = useCallback(async () => {
     let location = cameraLocation;
@@ -387,7 +387,7 @@ export default function ActiveDriveScreen() {
       latitudeDelta: 0.012,
       longitudeDelta: 0.012,
     }, 350);
-  }, [cameraLocation]);
+  }, [cameraLocation, t]);
 
   if (loading) {
     return (

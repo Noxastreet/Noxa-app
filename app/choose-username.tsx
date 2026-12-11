@@ -7,7 +7,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { NoxaButton, NoxaHeader, NoxaInput, NoxaScreen } from '@/src/components/ui';
 import { normalizeProfileUsername } from '@/src/features/profile/profileIdentityPersistence';
 import { supabase } from '@/src/lib/supabase';
-import { colors, radius, spacing, typography } from '@/src/theme';
+import { colors, spacing, typography } from '@/src/theme';
 
 function validateUsername(value: string) {
   const username = normalizeProfileUsername(value);

@@ -29,9 +29,9 @@ type SearchSuggestionResponse = {
 };
 
 type SearchRetrieveResponse = {
-  features?: Array<{
+  features?: {
     geometry?: { coordinates?: number[] };
-  }>;
+  }[];
 };
 
 function coordinateFromState(state: MapState): LatLng | null {

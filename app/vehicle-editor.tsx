@@ -9,6 +9,14 @@ import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Scroll
 
 import { NoxaButton, NoxaInput, NoxaScreen } from '@/src/components/ui';
 import { VehicleTypeIcon } from '@/src/features/garage/vehicle-picker/components/VehicleTypeIcon';
+import {
+  PRIVATE_VEHICLE_IMAGES_BUCKET,
+  PRIVATE_VEHICLE_IMAGE_PREFIX,
+  PUBLIC_VEHICLE_IMAGES_BUCKET,
+  getVehicleImageStorageRef,
+  removeOwnedVehicleImage,
+  resolveVehicleCoverUrl,
+} from '@/src/features/garage/vehicleImages';
 import { supabase } from '@/src/lib/supabase';
 import { geometry, colors, radius, shadows, spacing, typography } from '@/src/theme';
 
@@ -19,7 +27,6 @@ const colorsAvailable = [
   { name: 'Midnight', value: '#050608' },
 ];
 
-const vehicleImagesBucket = 'vehicle-images';
 const maxCoverImageBytes = 6 * 1024 * 1024;
 const supportedCoverMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'] as const;
 type VehicleType = 'car' | 'motorcycle';
@@ -74,8 +81,9 @@ type NormalizedVehicle = {
 };
 
 type UploadedCoverImage = {
+  bucket: typeof PUBLIC_VEHICLE_IMAGES_BUCKET | typeof PRIVATE_VEHICLE_IMAGES_BUCKET;
   path: string;
-  publicUrl: string;
+  storedValue: string;
 };
 
 const initialForm: VehicleForm = {
@@ -217,29 +225,6 @@ function getSafeExtension(asset: ImagePicker.ImagePickerAsset, contentType: stri
   }
 
   return contentType.split('/')[1] ?? 'jpeg';
-}
-
-function getPreviousOwnedVehicleImagePath(publicUrl: string | null, userId: string) {
-  if (!publicUrl) {
-    return null;
-  }
-
-  try {
-    const url = new URL(publicUrl);
-    const marker = `/storage/v1/object/public/${vehicleImagesBucket}/`;
-    const markerIndex = url.pathname.indexOf(marker);
-
-    if (markerIndex === -1) {
-      return null;
-    }
-
-    const path = decodeURIComponent(url.pathname.slice(markerIndex + marker.length));
-    const [ownerFolder] = path.split('/');
-
-    return ownerFolder === userId ? path : null;
-  } catch {
-    return null;
-  }
 }
 
 function getSaveErrorMessage(error: { message?: string } | unknown) {
@@ -446,7 +431,9 @@ export default function VehicleEditorScreen() {
   const [isLoadingVehicle, setIsLoadingVehicle] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedCoverAsset, setSelectedCoverAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
   const [isCoverRemoved, setIsCoverRemoved] = useState(false);
+  const [originalIsPublic, setOriginalIsPublic] = useState(true);
 
   useEffect(
     () =>
@@ -462,7 +449,7 @@ export default function VehicleEditorScreen() {
     setErrors((current) => ({ ...current, [field]: undefined, form: undefined }));
   };
 
-  const coverPreviewUri = selectedCoverAsset?.uri ?? (!isCoverRemoved && form.coverImageUrl ? form.coverImageUrl : null);
+  const coverPreviewUri = selectedCoverAsset?.uri ?? (!isCoverRemoved ? coverPreviewUrl : null);
 
   const chooseCoverImage = async () => {
     if (isSubmitting) {
@@ -504,11 +491,16 @@ export default function VehicleEditorScreen() {
     }
 
     setSelectedCoverAsset(null);
+    setCoverPreviewUrl(null);
     setIsCoverRemoved(true);
     setErrors((current) => ({ ...current, coverImageUrl: undefined, form: undefined }));
   };
 
-  const uploadCoverImage = async (asset: ImagePicker.ImagePickerAsset, userId: string): Promise<UploadedCoverImage> => {
+  const uploadCoverImage = async (
+    asset: ImagePicker.ImagePickerAsset,
+    userId: string,
+    isPublic: boolean,
+  ): Promise<UploadedCoverImage> => {
     const contentType = normalizeMimeType(asset.mimeType);
 
     if (!contentType || !supportedCoverMimeTypes.includes(contentType as (typeof supportedCoverMimeTypes)[number])) {
@@ -517,6 +509,7 @@ export default function VehicleEditorScreen() {
 
     const arrayBuffer = await fetch(asset.uri).then((response) => response.arrayBuffer());
 
+    if (!arrayBuffer.byteLength) throw new Error('Photo unavailable. Choose another photo.');
     if (arrayBuffer.byteLength > maxCoverImageBytes) {
       throw new Error('Please choose an image smaller than 6 MB.');
     }
@@ -524,39 +517,73 @@ export default function VehicleEditorScreen() {
     const extension = getSafeExtension(asset, contentType);
     const randomSuffix = Math.random().toString(36).slice(2, 10);
     const path = `${userId}/${Date.now()}-${randomSuffix}.${extension}`;
-    const { error: uploadError } = await supabase.storage.from(vehicleImagesBucket).upload(path, arrayBuffer, {
+    const bucket = isPublic ? PUBLIC_VEHICLE_IMAGES_BUCKET : PRIVATE_VEHICLE_IMAGES_BUCKET;
+    const { error: uploadError } = await supabase.storage.from(bucket).upload(path, arrayBuffer, {
       contentType,
-      cacheControl: '3600',
+      cacheControl: isPublic ? '0' : '3600',
       upsert: false,
     });
 
-    if (uploadError) {
-      throw uploadError;
-    }
+    if (uploadError) throw uploadError;
 
-    const { data } = supabase.storage.from(vehicleImagesBucket).getPublicUrl(path);
+    const storedValue = isPublic
+      ? supabase.storage.from(PUBLIC_VEHICLE_IMAGES_BUCKET).getPublicUrl(path).data.publicUrl
+      : `${PRIVATE_VEHICLE_IMAGE_PREFIX}${path}`;
 
-    return { path, publicUrl: data.publicUrl };
+    return { bucket, path, storedValue };
   };
 
-  const removeOwnedCoverImage = async (publicUrl: string | null, userId: string) => {
-    const path = getPreviousOwnedVehicleImagePath(publicUrl, userId);
-
-    if (!path) {
-      return;
+  const copyVehicleCoverForVisibility = async (
+    currentStoredValue: string,
+    userId: string,
+    isPublic: boolean,
+  ): Promise<UploadedCoverImage | null> => {
+    const previous = getVehicleImageStorageRef(currentStoredValue);
+    if (!previous) {
+      if (!isPublic) throw new Error(t("Choose a new photo before making this vehicle private."));
+      return null;
     }
 
-    const { error } = await supabase.storage.from(vehicleImagesBucket).remove([path]);
-
-    if (error) {
-      console.warn('Unable to clean up previous vehicle cover image.', error.message);
+    const targetBucket = isPublic ? PUBLIC_VEHICLE_IMAGES_BUCKET : PRIVATE_VEHICLE_IMAGES_BUCKET;
+    if (previous.bucket === targetBucket) return null;
+    if (previous.path.split('/')[0] !== userId) {
+      throw new Error('You can only change the visibility of a vehicle photo you own.');
     }
+
+    const { data: file, error: downloadError } = await supabase.storage.from(previous.bucket).download(previous.path);
+    if (downloadError || !file) throw downloadError ?? new Error('The existing vehicle photo could not be copied.');
+
+    const extension = previous.path.split('.').pop()?.toLowerCase() || 'jpg';
+    const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
+    const contentType = file.type || `image/${extension === 'jpg' ? 'jpeg' : extension}`;
+    const { error: uploadError } = await supabase.storage.from(targetBucket).upload(path, await file.arrayBuffer(), {
+      contentType,
+      cacheControl: isPublic ? '0' : '3600',
+      upsert: false,
+    });
+    if (uploadError) throw uploadError;
+
+    const storedValue = isPublic
+      ? supabase.storage.from(PUBLIC_VEHICLE_IMAGES_BUCKET).getPublicUrl(path).data.publicUrl
+      : `${PRIVATE_VEHICLE_IMAGE_PREFIX}${path}`;
+    return { bucket: targetBucket, path, storedValue };
   };
+
+  const removeUploadedCoverImage = async (cover: UploadedCoverImage | null) => {
+    if (!cover) return;
+    const { error } = await supabase.storage.from(cover.bucket).remove([cover.path]);
+    if (error) console.warn('Unable to clean up temporary vehicle cover image.', error.message);
+  };
+
+  const removeOwnedCoverImage = async (storedValue: string | null, userId: string) =>
+    removeOwnedVehicleImage(storedValue, userId);
 
   const loadVehicleForEdit = useCallback(async () => {
     if (!vehicleId) {
       setForm(initialForm);
       setVehicleType('car');
+      setCoverPreviewUrl(null);
+      setOriginalIsPublic(true);
       setLoadError(null);
       setIsLoadingVehicle(false);
       return;
@@ -597,6 +624,8 @@ export default function VehicleEditorScreen() {
     setForm(formFromVehicle(loadedVehicle));
     setVehicleType(loadedVehicle.vehicle_type === 'motorcycle' ? 'motorcycle' : 'car');
     setSelectedCoverAsset(null);
+    setCoverPreviewUrl(await resolveVehicleCoverUrl(loadedVehicle.cover_image_url));
+    setOriginalIsPublic(loadedVehicle.is_public ?? true);
     setIsCoverRemoved(false);
     setIsLoadingVehicle(false);
   }, [vehicleId]);
@@ -621,6 +650,8 @@ export default function VehicleEditorScreen() {
     submittingRef.current = true;
     allowNavigationRef.current = false;
     setIsSubmitting(true);
+    let uploadedCoverImage: UploadedCoverImage | null = null;
+    let migratedCoverImage: UploadedCoverImage | null = null;
 
     try {
       const { data, error } = await supabase.auth.getUser();
@@ -641,16 +672,22 @@ export default function VehicleEditorScreen() {
         return;
       }
 
-      let uploadedCoverImage: UploadedCoverImage | null = null;
-      let coverImageUrl = isEditMode ? validation.values.cover_image_url : null;
+      const previousCoverImageUrl = isEditMode ? form.coverImageUrl || null : null;
+      let coverImageUrl: string | null = null;
 
       if (selectedCoverAsset) {
-        uploadedCoverImage = await uploadCoverImage(selectedCoverAsset, user.id);
-        coverImageUrl = uploadedCoverImage.publicUrl;
+        uploadedCoverImage = await uploadCoverImage(selectedCoverAsset, user.id, validation.values.is_public);
+        coverImageUrl = uploadedCoverImage.storedValue;
       } else if (isEditMode && !isCoverRemoved) {
-        coverImageUrl = form.coverImageUrl || null;
-      } else {
-        coverImageUrl = null;
+        coverImageUrl = previousCoverImageUrl;
+        if (coverImageUrl) {
+          migratedCoverImage = await copyVehicleCoverForVisibility(
+            coverImageUrl,
+            user.id,
+            validation.values.is_public,
+          );
+          if (migratedCoverImage) coverImageUrl = migratedCoverImage.storedValue;
+        }
       }
 
       const vehiclePayload = {
@@ -672,9 +709,8 @@ export default function VehicleEditorScreen() {
         const { data: updatedVehicle, error: updateError } = await supabase.from('vehicles').update(vehiclePayload).eq('id', vehicleId).eq('owner_id', user.id).select('id').maybeSingle();
 
         if (updateError) {
-          if (uploadedCoverImage) {
-            await supabase.storage.from(vehicleImagesBucket).remove([uploadedCoverImage.path]);
-          }
+          await removeUploadedCoverImage(uploadedCoverImage);
+          await removeUploadedCoverImage(migratedCoverImage);
 
           submittingRef.current = false;
           setIsSubmitting(false);
@@ -683,9 +719,8 @@ export default function VehicleEditorScreen() {
         }
 
         if (!updatedVehicle) {
-          if (uploadedCoverImage) {
-            await supabase.storage.from(vehicleImagesBucket).remove([uploadedCoverImage.path]);
-          }
+          await removeUploadedCoverImage(uploadedCoverImage);
+          await removeUploadedCoverImage(migratedCoverImage);
 
           submittingRef.current = false;
           setIsSubmitting(false);
@@ -693,8 +728,32 @@ export default function VehicleEditorScreen() {
           return;
         }
 
-        if (isCoverRemoved || uploadedCoverImage) {
-          await removeOwnedCoverImage(form.coverImageUrl, user.id);
+        const oldCoverRef = getVehicleImageStorageRef(previousCoverImageUrl);
+        const changedCover = isCoverRemoved || uploadedCoverImage || migratedCoverImage;
+        if (changedCover && previousCoverImageUrl) {
+          const oldCoverRemoved = await removeOwnedCoverImage(previousCoverImageUrl, user.id);
+          if (!oldCoverRemoved && oldCoverRef?.bucket === PUBLIC_VEHICLE_IMAGES_BUCKET && !validation.values.is_public) {
+            const { data: rolledBackVehicle, error: rollbackError } = await supabase
+              .from('vehicles')
+              .update({ cover_image_url: previousCoverImageUrl, is_public: originalIsPublic })
+              .eq('id', vehicleId)
+              .eq('owner_id', user.id)
+              .select('id')
+              .maybeSingle();
+            const rollbackConfirmed = !rollbackError && Boolean(rolledBackVehicle);
+            // Keep the new cover if rollback is unconfirmed: the vehicle may
+            // still reference it. Do not silently destroy a referenced image.
+            if (rollbackConfirmed) {
+              await removeUploadedCoverImage(uploadedCoverImage);
+              await removeUploadedCoverImage(migratedCoverImage);
+            }
+            submittingRef.current = false;
+            setIsSubmitting(false);
+            setErrors({ form: !rollbackConfirmed
+              ? t("Vehicle privacy could not be confirmed. Please contact NOXA support before sharing this vehicle.")
+              : t("The previous public photo could not be removed. This vehicle remains public; please try again.") });
+            return;
+          }
         }
 
         allowNavigationRef.current = true;
@@ -714,9 +773,7 @@ export default function VehicleEditorScreen() {
         .single();
 
       if (insertError) {
-        if (uploadedCoverImage) {
-          await supabase.storage.from(vehicleImagesBucket).remove([uploadedCoverImage.path]);
-        }
+        await removeUploadedCoverImage(uploadedCoverImage);
 
         submittingRef.current = false;
         setIsSubmitting(false);
@@ -735,6 +792,8 @@ export default function VehicleEditorScreen() {
       submittingRef.current = false;
       setIsSubmitting(false);
     } catch (error) {
+      await removeUploadedCoverImage(uploadedCoverImage);
+      await removeUploadedCoverImage(migratedCoverImage);
       submittingRef.current = false;
       setIsSubmitting(false);
       setErrors({ form: getSaveErrorMessage(error) });
