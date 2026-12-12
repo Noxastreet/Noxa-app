@@ -1,0 +1,47 @@
+name: NOXA Expo quota - read only
+on:
+  push:
+    branches:
+      - qa/noxa-expo-quota-20261212
+    paths:
+      - .github/workflows/noxa-expo-quota-readonly.yml
+permissions:
+  contents: read
+jobs:
+  quota:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: 25.3.0
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+      - name: Read current allowance, never build
+        run: |
+          set -euo pipefail
+          eas account:usage noxastreet --json --non-interactive > "$RUNNER_TEMP/noxa-usage.json"
+          node - "$RUNNER_TEMP/noxa-usage.json" <<'NODE'
+          const fs=require('node:fs');
+          const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          if(x.account?.name!=='noxastreet')throw Error('Unexpected account');
+          const lines=['Expo plan: '+String(x.account.plan)];
+          for(const platform of ['android','ios']){
+            const q=x.builds?.[platform]?.plan,t=x.builds?.plan;
+            if(q&&t&&[q.used,q.limit,t.used,t.limit].every(Number.isFinite)){
+              lines.push(platform+' remaining included builds: '+Math.max(0,Math.min(q.limit-q.used,t.limit-t.used)));
+            }else{
+              lines.push(platform+' included allowance not reported in this plan');
+            }
+          }
+          lines.push('Read-only query; no builds, submissions or billing changes.');
+          console.log(lines.join('\n'));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');
+          NODE
+          rm -f "$RUNNER_TEMP/noxa-usage.json"
