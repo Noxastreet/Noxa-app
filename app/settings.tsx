@@ -1,3 +1,4 @@
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router, useFocusEffect, type Href } from 'expo-router';
@@ -6,7 +7,6 @@ import {
   Alert,
   Image,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -28,6 +28,7 @@ import { stopLiveDriveSession } from '@/src/lib/liveDrive';
 import { supabase } from '@/src/lib/supabase';
 import { resetToSignedOutHome } from '@/src/navigation/authNavigation';
 import { colors, radius, spacing, typography } from '@/src/theme';
+import { languages, useLanguage } from '@/src/i18n/language';
 
 type SettingsProfile = {
   id: string;
@@ -49,8 +50,8 @@ function getInitials(value: string) {
   );
 }
 
-function formatHandle(username: string | null) {
-  if (!username) return 'Complete your profile';
+function formatHandle(username: string | null, fallback: string) {
+  if (!username) return fallback;
   return username.startsWith('@') ? username : `@${username}`;
 }
 
@@ -67,19 +68,21 @@ function SettingsGroup({ children, label, description }: { children: ReactNode; 
 }
 
 export default function SettingsScreen() {
+  const { language, t } = useLanguage();
+  const selectedLanguage = languages.find(option => option.code === language) ?? languages[0];
   const [profile, setProfile] = useState<SettingsProfile | null>(null);
   const [vehiclesCount, setVehiclesCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<boolean>(false);
 
   const loadSettings = useCallback(async () => {
     setIsLoading(true);
-    setErrorMessage(null);
+    setErrorMessage(false);
 
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError) {
-      setErrorMessage('Account settings could not be loaded.');
+      setErrorMessage(true);
       setIsLoading(false);
       return;
     }
@@ -105,7 +108,7 @@ export default function SettingsScreen() {
     ]);
 
     if (profileResult.error || vehiclesResult.error) {
-      setErrorMessage('Account settings could not be loaded.');
+      setErrorMessage(true);
       setIsLoading(false);
       return;
     }
@@ -131,8 +134,8 @@ export default function SettingsScreen() {
     } catch {
       setIsSigningOut(false);
       Alert.alert(
-        'Sign out paused',
-        'NOXA could not clear your current Group Drive location. Check your connection and try again.',
+        t('Sign out paused'),
+        t('NOXA could not clear your current Group Drive location. Check your connection and try again.'),
       );
       return;
     }
@@ -141,7 +144,7 @@ export default function SettingsScreen() {
     setIsSigningOut(false);
 
     if (error) {
-      Alert.alert('Sign out failed', 'Please try again.');
+      Alert.alert(t('Sign out failed'), t('Please try again.'));
       return;
     }
 
@@ -151,23 +154,23 @@ export default function SettingsScreen() {
   const confirmSignOut = () => {
     if (isSigningOut) return;
 
-    Alert.alert('Sign out of NOXA?', 'You will need to sign in again on this device.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: () => void signOut() },
+    Alert.alert(t('Sign out of NOXA?'), t('You will need to sign in again on this device.'), [
+      { text: t('Cancel'), style: 'cancel' },
+      { text: t('Sign Out'), style: 'destructive', onPress: () => void signOut() },
     ]);
   };
 
   const contactSupport = async () => {
-    const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('NOXA Support')}`;
+    const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t('NOXA Support'))}`;
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert('Email unavailable', `Contact us at ${SUPPORT_EMAIL}.`);
+      Alert.alert(t('Email unavailable'), t('Contact us at {email}.', { email: SUPPORT_EMAIL }));
     }
   };
 
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
-  const displayName = profile?.display_name ?? 'NOXA Guest';
+  const displayName = profile?.display_name ?? t('NOXA Guest');
 
   return (
     <NoxaScreen padded={false}>
@@ -175,22 +178,22 @@ export default function SettingsScreen() {
         <NoxaTopBar
           left={
             <NoxaIconButton
-              accessibilityLabel="Go back"
+              accessibilityLabel={t('Go back')}
               icon="chevron-back"
               onPress={() => router.back()}
               variant="ghost"
             />
           }
-          title="SETTINGS"
-          subtitle="Account, privacy and app controls"
+          title={t('SETTINGS')}
+          subtitle={t('Account, privacy and app controls')}
         />
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityRole={profile ? 'button' : undefined}
             disabled={!profile}
             onPress={() => router.push('/edit-profile')}
-            style={({ pressed }) => [styles.profileRow, pressed && profile && styles.pressed]}>
+            style={styles.profileRow}>
             <View style={styles.avatarRing}>
               {profile?.avatar_url ? (
                 <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
@@ -202,123 +205,153 @@ export default function SettingsScreen() {
               <Text numberOfLines={1} style={styles.profileName}>{displayName}</Text>
               <Text numberOfLines={1} style={styles.profileMeta}>
                 {isLoading
-                  ? 'Loading account…'
+                  ? t('Loading account…')
                   : profile
-                    ? `${formatHandle(profile.username)}${profile.city ? ` · ${profile.city}` : ''}`
-                    : 'Sign in to manage your account'}
+                    ? `${formatHandle(profile.username, t('Complete your profile'))}${profile.city ? ` · ${profile.city}` : ''}`
+                    : t('Sign in to manage your account')}
               </Text>
             </View>
             {profile ? <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} /> : null}
-          </Pressable>
+          </NoxaMotionPressable>
 
           {errorMessage ? (
-            <Pressable
+            <NoxaMotionPressable
               accessibilityRole="button"
               onPress={() => void loadSettings()}
-              style={({ pressed }) => [styles.errorRow, pressed && styles.pressed]}>
+              style={styles.errorRow}>
               <Ionicons name="cloud-offline-outline" size={18} color={colors.primaryHover} />
-              <Text style={styles.errorText}>{errorMessage} Tap to retry.</Text>
-            </Pressable>
+              <Text style={styles.errorText}>{t('Account settings could not be loaded.')} {t('Tap to retry.')}</Text>
+            </NoxaMotionPressable>
           ) : null}
 
+          <SettingsGroup label={t('LANGUAGE')}>
+            <SettingsRow
+              icon="language-outline"
+              isLast
+              label={t('Languages')}
+              value={selectedLanguage.name}
+              onPress={() => router.push('/languages' as Href)}
+            />
+          </SettingsGroup>
+
           {isLoading ? (
-            <NoxaLoadingState label="Loading account…" />
+            <NoxaLoadingState label={t('Loading account…')} />
           ) : (
             <>
-              <SettingsGroup label="ACCOUNT" description="Your public identity and Garage">
+              <SettingsGroup label={t('ACCOUNT')} description={t('Your public identity and Garage')}>
                 <SettingsRow
-                  caption="Name, username, bio, city and photo"
+                  caption={t('Name, username, bio, city and photo')}
                   icon="person-outline"
-                  label="Edit Profile"
+                  label={t('Edit Profile')}
                   onPress={profile ? () => router.push('/edit-profile') : undefined}
                 />
                 <SettingsRow
-                  caption="Cars and motorcycles connected to your identity"
+                  caption={t('Cars and motorcycles connected to your identity')}
                   icon="car-sport-outline"
                   isLast
-                  label="Garage"
+                  label={t('Garage')}
                   onPress={() => router.push('/(tabs)/garage')}
                   value={String(vehiclesCount)}
                 />
               </SettingsGroup>
 
-              <SettingsGroup label="PRIVACY & SAFETY" description="Visibility, moderation and legal controls">
+              <SettingsGroup label={t('NOTIFICATIONS')}>
                 <SettingsRow
-                  caption="Real Crew, Event and community activity"
+                  caption={t('Manage how NOXA notifies you')}
                   icon="notifications-outline"
-                  label="Notifications"
-                  onPress={() => router.push('/notifications')}
+                  label={t('Notification settings')}
+                  isLast
+                  onPress={() => router.push('/notification-settings' as Href)}
                 />
+              </SettingsGroup>
+
+              <SettingsGroup label={t('PRIVACY & SAFETY')} description={t('Visibility, moderation and legal controls')}>
+
                 <SettingsRow
-                  caption="People hidden from your NOXA experience"
+                  caption={t('People hidden from your NOXA experience')}
                   icon="ban-outline"
-                  label="Blocked Users"
+                  label={t('Blocked Users')}
                   onPress={profile ? () => router.push('/blocked-users') : undefined}
                 />
                 <SettingsRow
-                  caption="How NOXA handles your data"
+                  caption={t('How NOXA handles your data')}
                   icon="shield-checkmark-outline"
-                  label="Privacy Policy"
+                  label={t('Privacy Policy')}
                   onPress={() => router.push('/privacy-policy')}
                 />
                 <SettingsRow
-                  caption="Rules for using NOXA"
+                  caption={t('Rules for using NOXA')}
                   icon="document-text-outline"
                   isLast
-                  label="Terms of Service"
+                  label={t('Terms of Service')}
                   onPress={() => router.push('/terms-of-service')}
                 />
               </SettingsGroup>
 
-              <SettingsGroup label="APP & SUPPORT" description="Help, introduction and app information">
+              <SettingsGroup label={t('APP & SUPPORT')} description={t('Help, introduction and app information')}>
                 <SettingsRow
-                  caption="Review the NOXA introduction"
+                  caption={t('Review the NOXA introduction')}
                   icon="play-circle-outline"
-                  label="Replay Onboarding"
+                  label={t('Replay Onboarding')}
                   onPress={() => router.push('/onboarding?replay=1' as Href)}
                 />
                 <SettingsRow
                   caption={SUPPORT_EMAIL}
                   icon="mail-outline"
-                  label="Contact NOXA"
+                  label={t('Contact NOXA')}
                   onPress={() => void contactSupport()}
+                />
+                <SettingsRow
+                  caption="UK DfT / DVLA · US DOE / EPA"
+                  icon="information-circle-outline"
+                  label={t('Vehicle data sources')}
+                  onPress={() => Alert.alert(
+                    t('Vehicle data sources'),
+                    t('Vehicle model and year data includes UK DfT / DVLA and US DOE / EPA records.') + '\n\n' +
+                    'Contains public sector information licensed under the Open Government Licence v3.0.',
+                    [
+                      { text: 'UK DfT', onPress: () => void Linking.openURL('https://www.gov.uk/government/statistical-data-sets/vehicle-licensing-statistics-data-files').catch(() => undefined) },
+                      { text: 'US DOE / EPA', onPress: () => void Linking.openURL('https://www.fueleconomy.gov/feg/download.shtml').catch(() => undefined) },
+                      { text: t('Close'), style: 'cancel' },
+                    ],
+                  )}
                 />
                 <SettingsRow
                   icon="information-circle-outline"
                   isLast
-                  label="App Version"
+                  label={t('App Version')}
                   value={appVersion}
                 />
               </SettingsGroup>
 
               {profile ? (
-                <SettingsGroup label="SESSION">
+                <SettingsGroup label={t('SESSION')}>
                   <SettingsRow
                     disabled={isSigningOut}
                     icon="log-out-outline"
                     isLast
-                    label={isSigningOut ? 'Signing Out…' : 'Sign Out'}
+                    label={isSigningOut ? t('Signing Out…') : t('Sign Out')}
                     onPress={confirmSignOut}
                   />
                 </SettingsGroup>
               ) : (
-                <NoxaButton fullWidth onPress={() => router.push('/sign-in')} title="SIGN IN TO NOXA" />
+                <NoxaButton fullWidth onPress={() => router.push('/sign-in')} title={t('SIGN IN TO NOXA')} />
               )}
 
               {profile ? (
                 <View style={styles.dangerZone}>
-                  <Text style={styles.dangerLabel}>ACCOUNT DELETION</Text>
+                  <Text style={styles.dangerLabel}>{t('ACCOUNT DELETION')}</Text>
                   <Text style={styles.dangerDescription}>
-                    Permanently remove your NOXA account and associated data. Identity verification is required before deletion.
+                    {t('Permanently remove your NOXA account and associated data. Identity verification is required before deletion.')}
                   </Text>
-                  <Pressable
+                  <NoxaMotionPressable
                     accessibilityRole="button"
                     onPress={() => router.push('/delete-account')}
-                    style={({ pressed }) => [styles.deleteAccountButton, pressed && styles.pressed]}>
+                    style={styles.deleteAccountButton}>
                     <Ionicons name="trash-outline" size={17} color={colors.primaryHover} />
-                    <Text style={styles.deleteAccountText}>DELETE ACCOUNT</Text>
+                    <Text style={styles.deleteAccountText}>{t('DELETE ACCOUNT')}</Text>
                     <Ionicons name="chevron-forward" size={16} color={colors.primaryHover} />
-                  </Pressable>
+                  </NoxaMotionPressable>
                 </View>
               ) : null}
 
@@ -341,7 +374,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xl,
     backgroundColor: colors.background,
   },
-  pressed: { opacity: 0.74, transform: [{ scale: 0.985 }] },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.xl },
   profileRow: {
     minHeight: 82,
@@ -371,7 +403,7 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     lineHeight: typography.lineHeight.title,
   },
-  profileMeta: { marginTop: 2, color: colors.textMuted, fontSize: 11, fontWeight: '700' },
+  profileMeta: { marginTop: 4, color: colors.textMuted, fontSize: 14, lineHeight: 20, fontWeight: '500' },
   errorRow: {
     minHeight: 50,
     flexDirection: 'row',
@@ -380,16 +412,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.divider,
   },
-  errorText: { flex: 1, color: colors.textMuted, fontSize: 11, fontWeight: '700' },
+  errorText: { flex: 1, color: colors.textMuted, fontSize: 14, lineHeight: 20, fontWeight: '500' },
   group: { gap: spacing.sm },
   groupHeading: { gap: 2 },
   groupLabel: {
     color: colors.text,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: typography.letterSpacing.label,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+    letterSpacing: 0.8,
   },
-  groupDescription: { color: colors.textQuiet, fontSize: 9, fontWeight: '700' },
+  groupDescription: { color: colors.textQuiet, fontSize: 13, lineHeight: 18, fontWeight: '400' },
   groupList: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -403,11 +436,12 @@ const styles = StyleSheet.create({
   },
   dangerLabel: {
     color: colors.textAccent,
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 1.2,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+    letterSpacing: 0.8,
   },
-  dangerDescription: { color: colors.textMuted, fontSize: 10, fontWeight: '700', lineHeight: 16 },
+  dangerDescription: { color: colors.textMuted, fontSize: 14, fontWeight: '400', lineHeight: 20 },
   deleteAccountButton: {
     minHeight: 48,
     flexDirection: 'row',
@@ -416,7 +450,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderAccent,
   },
-  deleteAccountText: { flex: 1, color: colors.textAccent, fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
+  deleteAccountText: { flex: 1, color: colors.textAccent, fontSize: 14, lineHeight: 20, fontWeight: '700', letterSpacing: 0.3 },
   signature: { alignItems: 'center', gap: 3, paddingTop: spacing.xs },
   signatureBrand: {
     color: colors.textQuiet,

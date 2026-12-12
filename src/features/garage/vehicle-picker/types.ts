@@ -8,7 +8,8 @@ export type VehiclePickerStep =
   | "year"
   | "color"
   | "photo"
-  | "confirm";
+  | "confirm"
+  | "manual";
 
 export type VehiclePickerCardKind = "type" | "make" | "model" | "generation" | "year";
 
@@ -18,6 +19,7 @@ export type VehiclePickerSelection = {
   modelId: string | null;
   generationId: string | null;
   year: number | null;
+  manualIdentity?: { brand: string; model: string };
 };
 
 type BasePickerCardItem = {

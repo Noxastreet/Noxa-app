@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -18,6 +19,7 @@ import {
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 export default function GroupDriveReviewScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const [drive, setDrive] = useState<GroupDriveDetails | null>(null);
@@ -46,8 +48,8 @@ export default function GroupDriveReviewScreen() {
   if (loading) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="REVIEW" />
-        <NoxaLoadingState label="Preparing review…" />
+        <GroupDriveHeader title={t("REVIEW")} />
+        <NoxaLoadingState label={t("Preparing review…")} />
       </Screen>
     );
   }
@@ -55,9 +57,9 @@ export default function GroupDriveReviewScreen() {
   if (!drive || error) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="REVIEW" />
-        <NoxaEmptyState icon="alert-circle-outline" title="Review unavailable" body={error ?? 'This Group Drive is unavailable.'} />
-        <NoxaButton fullWidth onPress={() => void load()} title="Retry" variant="secondary" />
+        <GroupDriveHeader title={t("REVIEW")} />
+        <NoxaEmptyState icon="alert-circle-outline" title={t("Review unavailable")} body={error ?? 'This Group Drive is unavailable.'} />
+        <NoxaButton fullWidth onPress={() => void load()} title={t("Retry")} variant="secondary" />
       </Screen>
     );
   }
@@ -69,8 +71,8 @@ export default function GroupDriveReviewScreen() {
 
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
-      <GroupDriveHeader title="REVIEW" subtitle="Nothing starts without the host" />
-      <GroupDriveStep current={5} label="Confirm" />
+      <GroupDriveHeader title={t("REVIEW")} subtitle={t("Nothing starts without the host")} />
+      <GroupDriveStep current={5} label={t("Confirm")} />
       <View style={styles.intro}>
         <Text style={styles.title}>{drive.title}</Text>
         {drive.description ? <Text style={styles.body}>{drive.description}</Text> : null}
@@ -83,20 +85,19 @@ export default function GroupDriveReviewScreen() {
         </View>
       </View>
       <View style={styles.facts}>
-        <GroupDriveFact icon="radio-button-on" label="Start" value={start?.label ?? 'Start point'} />
-        <GroupDriveFact icon="flag" label="Destination" value={end?.label ?? 'Destination'} />
-        <GroupDriveFact icon="time-outline" label="Timing" value={formatDriveDate(drive.scheduledStartAt)} />
+        <GroupDriveFact icon="radio-button-on" label={t("Start")} value={start?.label ?? 'Start point'} />
+        <GroupDriveFact icon="flag" label={t("Destination")} value={end?.label ?? 'Destination'} />
+        <GroupDriveFact icon="time-outline" label={t("Timing")} value={formatDriveDate(drive.scheduledStartAt)} />
         <GroupDriveFact
           icon="people-outline"
-          label="People"
+          label={t("People")}
           value={`${acceptedPeople} joined · ${pendingInvites} pending`}
         />
       </View>
       <View style={styles.privacyNote}>
         <Ionicons name="lock-closed-outline" size={20} color={colors.primaryHover} />
         <Text style={styles.privacyText}>
-          Creating this drive does not start GPS sharing. Active Drive consent and location begin only after a later explicit host start.
-        </Text>
+          {t("Creating this drive does not start GPS sharing. Active Drive consent and location begin only after a later explicit host start.")}</Text>
       </View>
       <View style={styles.actions}>
         <NoxaButton
@@ -107,7 +108,7 @@ export default function GroupDriveReviewScreen() {
         <NoxaButton
           fullWidth
           onPress={() => router.push({ pathname: '/group-drives/route', params: { id: drive.id } })}
-          title="Edit route"
+          title={t("Edit route")}
           variant="ghost"
         />
       </View>

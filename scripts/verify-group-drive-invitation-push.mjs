@@ -12,7 +12,7 @@ const migration = fs.readFileSync(
   'utf8',
 );
 const copyMigration = fs.readFileSync(
-  'supabase/migrations/20261001114500_drive_together_invitation_copy.sql',
+  'supabase/migrations/20261001090028_drive_together_invitation_copy.sql',
   'utf8',
 );
 const notifications = fs.readFileSync(

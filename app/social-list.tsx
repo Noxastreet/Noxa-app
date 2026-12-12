@@ -1,3 +1,5 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -5,7 +7,6 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -51,19 +52,20 @@ function getInitials(displayName: string) {
 }
 
 function Header() {
+  const { t } = useLanguage();
   return (
     <View style={styles.header}>
-      <Pressable
-        accessibilityLabel="Go back"
+      <NoxaMotionPressable
+        accessibilityLabel={t("Go back")}
         accessibilityRole="button"
         onPress={() => router.back()}
-        style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+        style={[styles.backButton]}
       >
         <Ionicons name="chevron-back" size={22} color={colors.text} />
-      </Pressable>
+      </NoxaMotionPressable>
       <View style={styles.headerCopy}>
-        <Text style={styles.headerTitle}>SOCIAL</Text>
-        <Text style={styles.headerSubtitle}>Followers &amp; Following</Text>
+        <Text style={styles.headerTitle}>{t("SOCIAL")}</Text>
+        <Text style={styles.headerSubtitle}>{t("Followers &amp; Following")}</Text>
       </View>
       <View style={styles.headerSpacer} />
     </View>
@@ -86,15 +88,14 @@ function SocialTabs({
       {(["followers", "following"] as const).map((tab) => {
         const isActive = activeTab === tab;
         return (
-          <Pressable
+          <NoxaMotionPressable
             key={tab}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
             onPress={() => onChange(tab)}
-            style={({ pressed }) => [
+            style={[
               styles.tabButton,
               isActive && styles.activeTabButton,
-              pressed && styles.pressed,
             ]}
           >
             <Text style={[styles.tabText, isActive && styles.activeTabText]}>
@@ -102,7 +103,7 @@ function SocialTabs({
                 ? `Followers · ${followersCount}`
                 : `Following · ${followingCount}`}
             </Text>
-          </Pressable>
+          </NoxaMotionPressable>
         );
       })}
     </View>
@@ -118,32 +119,33 @@ function StateCard({
   message: string;
   onRetry?: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.stateCard}>
       <Text style={styles.stateTitle}>{title}</Text>
       <Text style={styles.stateMessage}>{message}</Text>
       {onRetry ? (
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           onPress={onRetry}
-          style={({ pressed }) => [
+          style={[
             styles.retryButton,
-            pressed && styles.pressed,
           ]}
         >
-          <Text style={styles.retryText}>Retry</Text>
-        </Pressable>
+          <Text style={styles.retryText}>{t("Retry")}</Text>
+        </NoxaMotionPressable>
       ) : null}
     </View>
   );
 }
 
 function SocialRow({ profile }: { profile: SocialProfile }) {
+  const { t } = useLanguage();
   const displayName = profile.display_name?.trim() || "NOXA Driver";
   const username = profile.username ? `@${profile.username}` : "@noxa.driver";
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="button"
       accessibilityLabel={`Open ${displayName} public driver profile`}
       onPress={() =>
@@ -152,7 +154,7 @@ function SocialRow({ profile }: { profile: SocialProfile }) {
           params: { id: profile.id },
         })
       }
-      style={({ pressed }) => [styles.userRow, pressed && styles.pressed]}
+      style={[styles.userRow]}
     >
       {profile.avatar_url ? (
         <Image
@@ -169,16 +171,17 @@ function SocialRow({ profile }: { profile: SocialProfile }) {
           {displayName}
         </Text>
         <Text style={styles.username}>{username}</Text>
-        <Text style={styles.city}>{profile.city || "NOXA community"}</Text>
+        <Text style={styles.city}>{profile.city || t("NOXA community")}</Text>
       </View>
       <View style={styles.viewPill}>
-        <Text style={styles.viewPillText}>VIEW</Text>
+        <Text style={styles.viewPillText}>{t("VIEW")}</Text>
       </View>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 export default function SocialListScreen() {
+  const { t } = useLanguage();
   const { userId, mode, tab } = useLocalSearchParams<{
     userId?: string | string[];
     mode?: string | string[];
@@ -398,21 +401,21 @@ export default function SocialListScreen() {
                 autoCorrect={false}
                 maxLength={60}
                 onChangeText={setSearchQuery}
-                placeholder="Search this list…"
+                placeholder={t("Search this list…")}
                 placeholderTextColor={colors.textQuiet}
                 selectionColor={colors.primary}
                 style={styles.searchInput}
                 value={searchQuery}
               />
               {searchQuery ? (
-                <Pressable
-                  accessibilityLabel="Clear social search"
+                <NoxaMotionPressable
+                  accessibilityLabel={t("Clear social search")}
                   accessibilityRole="button"
                   hitSlop={8}
                   onPress={() => setSearchQuery("")}
                 >
                   <Ionicons name="close" size={16} color={colors.textMuted} />
-                </Pressable>
+                </NoxaMotionPressable>
               ) : null}
             </View>
           </View>
@@ -422,12 +425,11 @@ export default function SocialListScreen() {
             <View style={styles.loadingCard}>
               <ActivityIndicator color={colors.primary} />
               <Text style={styles.stateMessage}>
-                Loading real social graph…
-              </Text>
+                {t("Loading real social graph…")}</Text>
             </View>
           ) : errorMessage ? (
             <StateCard
-              title="Social list unavailable"
+              title={t("Social list unavailable")}
               message={errorMessage}
               onRetry={loadSocialList}
             />

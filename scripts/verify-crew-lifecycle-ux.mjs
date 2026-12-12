@@ -59,7 +59,7 @@ expect(
   'Public error normalization must reject HTML and gateway failures.',
 );
 expect(
-  detail.includes('accessibilityLabel="Retry crew loading"') &&
+  detail.includes('accessibilityLabel={t("Retry crew loading")}') &&
     detail.includes('onPress={() => void load()}'),
   'Crew degraded-state banner must provide a retry action.',
 );

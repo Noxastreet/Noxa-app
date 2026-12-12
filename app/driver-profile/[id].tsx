@@ -1,11 +1,13 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
+import { NoxaPhotoViewer } from '@/src/components/ui/NoxaPhotoViewer';
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Image,
   ImageBackground,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -44,6 +46,7 @@ type PublicVehicle = {
   color: string | null;
   cover_image_url: string | null;
   is_public: boolean | null;
+  is_primary: boolean | null;
 };
 
 type PublicPost = {
@@ -94,11 +97,12 @@ function vehicleName(vehicle: PublicVehicle) {
 }
 
 function StateCard({ title, message, onRetry }: { title: string; message: string; onRetry?: () => void }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.stateCard}>
       <Text style={styles.stateTitle}>{title}</Text>
       <Text style={styles.stateMessage}>{message}</Text>
-      {onRetry ? <NoxaButton title="Retry" onPress={onRetry} /> : null}
+      {onRetry ? <NoxaButton title={t("Retry")} onPress={onRetry} /> : null}
     </View>
   );
 }
@@ -111,6 +115,9 @@ function IdentityBlock({
   isFollowing,
   isFollowLoading,
   onFollow,
+  isMutual,
+  onInvite,
+  socialAvailable,
 }: {
   profile: DriverProfile;
   displayName: string;
@@ -119,7 +126,11 @@ function IdentityBlock({
   isFollowing: boolean;
   isFollowLoading: boolean;
   onFollow: () => void;
+  isMutual: boolean;
+  onInvite: () => void;
+  socialAvailable: boolean;
 }) {
+  const { t } = useLanguage();
   const location = formatProfileLocation(profile.country_code, profile.city);
 
   return (
@@ -147,14 +158,24 @@ function IdentityBlock({
       {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
 
       {canFollow ? (
-        <NoxaButton
-          fullWidth
-          loading={isFollowLoading}
-          onPress={onFollow}
-          size="md"
-          title={isFollowing ? 'Following' : 'Follow'}
-          variant={isFollowing ? 'secondary' : 'primary'}
-        />
+        <View style={styles.profileActions}>
+          {isMutual ? (
+            <NoxaButton style={styles.inviteAction} size="md" title={t("Invite to Drive")}
+              disabled={!socialAvailable || isFollowLoading}
+              leadingIcon={<Ionicons name="navigate-outline" size={16} color={colors.text} />}
+              onPress={onInvite} />
+          ) : null}
+          <NoxaButton
+            style={styles.followAction}
+            loading={isFollowLoading}
+            disabled={!socialAvailable}
+            onPress={onFollow}
+            size="md"
+            title={isMutual ? t("FRIEND") : isFollowing ? t("Following") : t("Follow")}
+            accessibilityHint={isFollowing ? t("Stop following this driver") : undefined}
+            variant={isFollowing ? 'secondary' : 'primary'}
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -171,38 +192,40 @@ function CommunityRow({
   followingCount: number;
   vehiclesCount: number;
 }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.communityRow}>
       <View style={styles.communityMetric}>
         <Text style={styles.communityValue}>{vehiclesCount}</Text>
-        <Text style={styles.communityLabel}>Vehicles</Text>
+        <Text style={styles.communityLabel}>{t("Vehicles")}</Text>
       </View>
       <View style={styles.communityDivider} />
-      <Pressable
+      <NoxaMotionPressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: "/social-list", params: { userId: profileId, mode: "followers" } })}
-        style={({ pressed }) => [styles.communityMetric, pressed && styles.pressed]}>
+        style={[styles.communityMetric]}>
         <Text style={styles.communityValue}>{followersCount}</Text>
-        <Text style={styles.communityLabel}>Followers</Text>
-      </Pressable>
+        <Text style={styles.communityLabel}>{t("Followers")}</Text>
+      </NoxaMotionPressable>
       <View style={styles.communityDivider} />
-      <Pressable
+      <NoxaMotionPressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: "/social-list", params: { userId: profileId, mode: "following" } })}
-        style={({ pressed }) => [styles.communityMetric, pressed && styles.pressed]}>
+        style={[styles.communityMetric]}>
         <Text style={styles.communityValue}>{followingCount}</Text>
-        <Text style={styles.communityLabel}>Following</Text>
-      </Pressable>
+        <Text style={styles.communityLabel}>{t("Following")}</Text>
+      </NoxaMotionPressable>
     </View>
   );
 }
 
 function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
+  const { t } = useLanguage();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const meta = [
     vehicle.year ? String(vehicle.year) : null,
     vehicle.horsepower === null ? null : `${vehicle.horsepower} HP`,
-    vehicle.color,
+    vehicle.color ? t(vehicle.color) : null,
   ].filter(Boolean).join(" · ");
 
   const content = (
@@ -210,7 +233,7 @@ function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
       <View style={styles.vehicleShade} />
       <View style={styles.vehicleBadge}>
         <VehicleTypeIcon vehicleType={vehicle.vehicle_type} size={14} color={colors.primaryHover} />
-        <Text style={styles.vehicleBadgeText}>{vehicle.vehicle_type === "motorcycle" ? "MOTORCYCLE" : "CAR"}</Text>
+        <Text style={styles.vehicleBadgeText}>{vehicle.vehicle_type === "motorcycle" ? t("MOTORCYCLE") : t("CAR")}</Text>
       </View>
       <View style={styles.vehicleCopy}>
         <Text numberOfLines={1} style={styles.vehicleTitle}>{vehicleName(vehicle)}</Text>
@@ -221,11 +244,11 @@ function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
   );
 
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`Open ${vehicleName(vehicle)}`}
       accessibilityRole="button"
       onPress={() => router.push({ pathname: "/vehicle-details", params: { id: vehicle.id } })}
-      style={({ pressed }) => [styles.featuredVehicle, pressed && styles.pressed]}>
+      style={[styles.featuredVehicle]}>
       <NoxaSurface maskChildren style={styles.vehicleArtwork}>
       {vehicle.cover_image_url && vehicle.cover_image_url !== failedCoverUrl ? (
         <ImageBackground
@@ -243,27 +266,30 @@ function FeaturedVehicle({ vehicle }: { vehicle: PublicVehicle }) {
         </View>
       )}
       </NoxaSurface>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 function VehicleCollection({ vehicles, featuredId }: { vehicles: PublicVehicle[]; featuredId: string | null }) {
+  const { t } = useLanguage();
+  const [failedImages, setFailedImages] = useState<Record<string, string>>({});
   const rest = vehicles.filter((vehicle) => vehicle.id !== featuredId);
   if (!rest.length) return null;
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionEyebrow}>PUBLIC GARAGE</Text>
+      <Text style={styles.sectionEyebrow}>{t("PUBLIC GARAGE")}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vehicleList}>
         {rest.map((vehicle) => (
-          <Pressable
+          <NoxaMotionPressable
             key={vehicle.id}
             accessibilityLabel={`Open ${vehicleName(vehicle)}`}
             accessibilityRole="button"
             onPress={() => router.push({ pathname: "/vehicle-details", params: { id: vehicle.id } })}
-            style={({ pressed }) => [styles.smallVehicle, pressed && styles.pressed]}>
-            {vehicle.cover_image_url ? (
-              <Image source={{ uri: vehicle.cover_image_url }} style={styles.smallVehicleImage} />
+            style={[styles.smallVehicle]}>
+            {vehicle.cover_image_url && failedImages[vehicle.id] !== vehicle.cover_image_url ? (
+              <Image source={{ uri: vehicle.cover_image_url }} style={styles.smallVehicleImage}
+                onError={() => setFailedImages((previous) => ({ ...previous, [vehicle.id]: vehicle.cover_image_url! }))} />
             ) : (
               <View style={styles.smallVehicleFallback}>
                 <VehicleTypeIcon vehicleType={vehicle.vehicle_type} size={42} color={colors.textMuted} />
@@ -272,9 +298,9 @@ function VehicleCollection({ vehicles, featuredId }: { vehicles: PublicVehicle[]
             <View style={styles.smallVehicleShade} />
             <View style={styles.smallVehicleCopy}>
               <Text numberOfLines={1} style={styles.smallVehicleName}>{vehicleName(vehicle)}</Text>
-              <Text style={styles.smallVehicleMeta}>{vehicle.year || (vehicle.vehicle_type === "motorcycle" ? "Motorcycle" : "Car")}</Text>
+              <Text style={styles.smallVehicleMeta}>{vehicle.year || (vehicle.vehicle_type === "motorcycle" ? t("Motorcycle") : t("Car"))}</Text>
             </View>
-          </Pressable>
+          </NoxaMotionPressable>
         ))}
       </ScrollView>
     </View>
@@ -282,31 +308,46 @@ function VehicleCollection({ vehicles, featuredId }: { vehicles: PublicVehicle[]
 }
 
 function Moments({ posts }: { posts: PublicPost[] }) {
-  if (!posts.length) return null;
-
+  const { t } = useLanguage();
+  const [failedImages, setFailedImages] = useState<Record<string, string>>({});
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+  const photos = useMemo(() => posts.filter(post => Boolean(post.image_url)).map(post => ({ id: post.id, uri: post.image_url, postId: post.id })), [posts]);
   return (
     <View style={styles.section}>
       <View>
-        <Text style={styles.sectionEyebrow}>MOMENTS</Text>
-        <Text style={styles.sectionCaption}>{posts.length === 1 ? "1 shared moment" : `${posts.length} shared moments`}</Text>
+        <Text style={styles.sectionEyebrow}>{t("Photos")}</Text>
+        {posts.length > 0 ? <Text style={styles.sectionCaption}>{t("Recent shared photos")}</Text> : null}
       </View>
+      {!posts.length ? <Text style={styles.emptyVehicleText}>{t("No shared photos yet.")}</Text> : null}
       <View style={styles.postGrid}>
-        {posts.slice(0, 6).map((post) => (
-          <Pressable
-            accessibilityLabel="Open post"
+        {posts.map((post) => (
+          <NoxaMotionPressable
+            accessibilityLabel={t("Open photo")}
             accessibilityRole="button"
             key={post.id}
-            onPress={() => router.push({ pathname: "/post-details", params: { id: post.id } })}
-            style={({ pressed }) => [styles.postTile, pressed && styles.pressed]}>
-            <Image source={{ uri: post.image_url }} style={styles.postImage} />
-          </Pressable>
+            onPress={() => setSelectedPhotoId(post.id)}
+            style={[styles.postTile]}>
+            {post.image_url && failedImages[post.id] !== post.image_url ? (
+              <Image source={{ uri: post.image_url }} style={styles.postImage}
+                onError={() => setFailedImages((previous) => ({ ...previous, [post.id]: post.image_url }))} />
+            ) : (
+              <View style={styles.smallVehicleFallback}><Ionicons name="image-outline" size={24} color={colors.textMuted} /></View>
+            )}
+          </NoxaMotionPressable>
         ))}
       </View>
+      <NoxaPhotoViewer photos={photos} selectedId={selectedPhotoId}
+        onSelect={setSelectedPhotoId} onClose={() => setSelectedPhotoId(null)}
+        onOpenPost={(id) => {
+          setSelectedPhotoId(null);
+          router.push({ pathname: "/post-details", params: { id } });
+        }} />
     </View>
   );
 }
 
 export default function PublicDriverProfileScreen() {
+  const { t } = useLanguage();
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const driverId = useMemo(() => normalizeRouteId(id), [id]);
   const isValidDriverId = uuidPattern.test(driverId);
@@ -317,6 +358,11 @@ export default function PublicDriverProfileScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
+  const [followsBack, setFollowsBack] = useState(false);
+  const [socialAvailable, setSocialAvailable] = useState(false);
+  const requestVersion = useRef(0);
+  const followPending = useRef(false);
+  const invitePending = useRef(false);
   const [isFollowLoading, setIsFollowLoading] = useState(false);
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
@@ -325,6 +371,21 @@ export default function PublicDriverProfileScreen() {
   const [isBlocking, setIsBlocking] = useState(false);
 
   const loadDriverProfile = useCallback(async () => {
+    const version = ++requestVersion.current;
+    const isCurrent = () => version === requestVersion.current;
+    setProfile(null);
+    setVehicles([]);
+    setPosts([]);
+    setFollowersCount(0);
+    setFollowingCount(0);
+    setIsFollowing(false);
+    setFollowsBack(false);
+    setSocialAvailable(false);
+    setCurrentUserId(null);
+    setReportVisible(false);
+    setActionsVisible(false);
+    setIsFollowLoading(false);
+    invitePending.current = false;
     if (!isValidDriverId) {
       setProfile(null);
       setVehicles([]);
@@ -337,7 +398,9 @@ export default function PublicDriverProfileScreen() {
     setIsLoading(true);
     setErrorMessage(null);
 
+    try {
     const { data: authData } = await supabase.auth.getUser();
+    if (!isCurrent()) return;
     const userId = authData.user?.id ?? null;
     setCurrentUserId(userId);
 
@@ -347,6 +410,7 @@ export default function PublicDriverProfileScreen() {
       .eq("id", driverId)
       .maybeSingle();
 
+    if (!isCurrent()) return;
     if (profileError) {
       setProfile(null);
       setVehicles([]);
@@ -364,26 +428,32 @@ export default function PublicDriverProfileScreen() {
       return;
     }
 
-    const [followersResult, followingResult, relationshipResult] = await Promise.all([
+    const [followersResult, followingResult, relationshipResult, reverseResult] = await Promise.all([
       supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", driverId),
       supabase.from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", driverId),
       userId && userId !== driverId
         ? supabase.from("follows").select("follower_id").eq("follower_id", userId).eq("following_id", driverId).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      userId && userId !== driverId
+        ? supabase.from("follows").select("follower_id").eq("follower_id", driverId).eq("following_id", userId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ]);
+    if (!isCurrent()) return;
 
     setFollowersCount(followersResult.count ?? 0);
     setFollowingCount(followingResult.count ?? 0);
     setIsFollowing(Boolean(relationshipResult.data));
+    setFollowsBack(Boolean(reverseResult.data));
+    setSocialAvailable(!relationshipResult.error && !reverseResult.error);
 
-    if (followersResult.error || followingResult.error || relationshipResult.error) {
+    if (followersResult.error || followingResult.error || relationshipResult.error || reverseResult.error) {
       setErrorMessage("Driver loaded, but social details could not be loaded.");
     }
 
     const [vehicleResult, postResult] = await Promise.all([
       supabase
         .from("vehicles")
-        .select("id, vehicle_type, brand, model, year, horsepower, color, cover_image_url, is_public")
+        .select("id, vehicle_type, brand, model, year, horsepower, color, cover_image_url, is_public, is_primary")
         .eq("owner_id", driverId)
         .eq("is_public", true)
         .order("created_at", { ascending: false }),
@@ -395,66 +465,80 @@ export default function PublicDriverProfileScreen() {
         .limit(12),
     ]);
 
+    if (!isCurrent()) return;
     if (vehicleResult.error || postResult.error) {
-      setProfile(profileData);
-      setVehicles([]);
-      setPosts([]);
       setErrorMessage("Driver loaded, but public content could not be loaded.");
-      setIsLoading(false);
-      return;
     }
-
     setProfile(profileData);
-    setVehicles((vehicleResult.data ?? []) as PublicVehicle[]);
-    setPosts((postResult.data ?? []) as PublicPost[]);
+    setVehicles(vehicleResult.error ? [] : (vehicleResult.data ?? []) as PublicVehicle[]);
+    setPosts(postResult.error ? [] : ((postResult.data ?? []) as PublicPost[]).filter((post) => Boolean(post.image_url)));
     setIsLoading(false);
+    } catch {
+      if (!isCurrent()) return;
+      setErrorMessage("Unable to load this driver profile.");
+      setIsLoading(false);
+    }
   }, [driverId, isValidDriverId]);
 
   useEffect(() => {
     void loadDriverProfile();
+    return () => { requestVersion.current += 1; };
   }, [loadDriverProfile]);
 
   const refreshFollowDetails = useCallback(async () => {
     if (!isValidDriverId || !profile) return;
 
-    const [followersResult, followingResult, relationshipResult] = await Promise.all([
+    const version = requestVersion.current;
+    const [followersResult, followingResult, relationshipResult, reverseResult] = await Promise.all([
       supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", profile.id),
       supabase.from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", profile.id),
       currentUserId && currentUserId !== profile.id
         ? supabase.from("follows").select("follower_id").eq("follower_id", currentUserId).eq("following_id", profile.id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      currentUserId && currentUserId !== profile.id
+        ? supabase.from("follows").select("follower_id").eq("follower_id", profile.id).eq("following_id", currentUserId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ]);
+    if (version !== requestVersion.current) return;
 
-    if (followersResult.error || followingResult.error || relationshipResult.error) {
-      Alert.alert("Social update failed", "Unable to refresh follow details.");
+    if (followersResult.error || followingResult.error || relationshipResult.error || reverseResult.error) {
+      setSocialAvailable(false);
+      setErrorMessage("Unable to refresh follow details.");
+      Alert.alert(t("Social update failed"), t("Unable to refresh follow details."));
       return;
     }
 
     setFollowersCount(followersResult.count ?? 0);
     setFollowingCount(followingResult.count ?? 0);
     setIsFollowing(Boolean(relationshipResult.data));
-  }, [currentUserId, isValidDriverId, profile]);
+    setFollowsBack(Boolean(reverseResult.data));
+    setSocialAvailable(true);
+  }, [currentUserId, isValidDriverId, profile, t]);
 
   const toggleFollow = useCallback(async () => {
-    if (!currentUserId || !profile || currentUserId === profile.id || isFollowLoading) return;
-
+    if (!currentUserId || !profile || currentUserId === profile.id || isFollowLoading || followPending.current || !socialAvailable) return;
+    const version = requestVersion.current;
+    followPending.current = true;
     setIsFollowLoading(true);
+    try {
     const { error } = isFollowing
       ? await supabase.from("follows").delete().eq("follower_id", currentUserId).eq("following_id", profile.id)
       : await supabase.from("follows").insert({ follower_id: currentUserId, following_id: profile.id });
 
-    if (error) {
-      Alert.alert(
-        isFollowing ? "Unfollow failed" : "Follow failed",
-        "NOXA could not update this follow relationship. Please try again.",
-      );
-      setIsFollowLoading(false);
-      return;
-    }
-
+    if (version !== requestVersion.current) return;
+    if (error) throw error;
     await refreshFollowDetails();
-    setIsFollowLoading(false);
-  }, [currentUserId, isFollowLoading, isFollowing, profile, refreshFollowDetails]);
+    } catch {
+      if (version === requestVersion.current) {
+        setSocialAvailable(false);
+        setErrorMessage("NOXA could not update this follow relationship. Please try again.");
+        Alert.alert(t("Social update failed"), t("NOXA could not update this follow relationship. Please try again."));
+      }
+    } finally {
+      followPending.current = false;
+      if (version === requestVersion.current) setIsFollowLoading(false);
+    }
+  }, [currentUserId, isFollowLoading, isFollowing, profile, refreshFollowDetails, socialAvailable, t]);
 
   const confirmBlock = useCallback(() => {
     if (!profile || !currentUserId || currentUserId === profile.id || isBlocking) return;
@@ -464,19 +548,19 @@ export default function PublicDriverProfileScreen() {
       `Block ${name}?`,
       "You will no longer see each other's profiles, content, follows, or Live Drive location. Existing follows will be removed.",
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: "Block",
+          text: t("Block"),
           style: "destructive",
           onPress: async () => {
             setIsBlocking(true);
             try {
               await blockUser(profile.id);
-              Alert.alert("Driver blocked", `${name} is now hidden from your NOXA account.`, [
+              Alert.alert(t("Driver blocked"), `${name} is now hidden from your NOXA account.`, [
                 { text: "OK", onPress: () => router.back() },
               ]);
             } catch (blockError) {
-              Alert.alert("Block failed", blockError instanceof Error ? blockError.message : "Please try again.");
+              Alert.alert(t("Block failed"), blockError instanceof Error ? blockError.message : "Please try again.");
             } finally {
               setIsBlocking(false);
             }
@@ -484,18 +568,25 @@ export default function PublicDriverProfileScreen() {
         },
       ],
     );
-  }, [currentUserId, isBlocking, profile]);
+  }, [currentUserId, isBlocking, profile, t]);
 
   const displayName = profile?.display_name?.trim() || "NOXA Driver";
   const username = formatUsername(profile?.username ?? null);
-  const canFollow = Boolean(currentUserId && profile && currentUserId !== profile.id);
-  const featuredVehicle = vehicles.find((vehicle) => Boolean(vehicle.cover_image_url)) ?? vehicles[0] ?? null;
+  const canFollow = Boolean(currentUserId && profile && profile.id === driverId && currentUserId !== profile.id);
+  const isMutual = socialAvailable && isFollowing && followsBack;
+  const featuredVehicle = vehicles.find((vehicle) => vehicle.is_primary)
+    ?? vehicles.find((vehicle) => Boolean(vehicle.cover_image_url)) ?? vehicles[0] ?? null;
+  const inviteFriend = () => {
+    if (!isMutual || !canFollow || !profile || profile.id !== driverId || invitePending.current) return;
+    invitePending.current = true;
+    router.replace({ pathname: "/(tabs)", params: { driveFriendId: profile.id } });
+  };
   const safetyActions = useMemo<EntityAction[]>(() => {
     if (!canFollow || !profile) return [];
     return [
       {
         key: "report",
-        label: "Report driver",
+        label: t("Report driver"),
         icon: "flag-outline",
         onPress: () => setReportVisible(true),
       },
@@ -508,30 +599,30 @@ export default function PublicDriverProfileScreen() {
         onPress: confirmBlock,
       },
     ];
-  }, [canFollow, confirmBlock, isBlocking, profile]);
+  }, [canFollow, confirmBlock, isBlocking, profile, t]);
 
   return (
     <NoxaScreen padded={false}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <NoxaTopBar
           centered
-          title="Driver"
-          left={<HeaderAction icon="chevron-back" label="Go back" onPress={() => router.back()} />}
+          title={t("Driver")}
+          left={<HeaderAction icon="chevron-back" label={t("Go back")} onPress={() => router.back()} />}
           right={canFollow ? (
             <HeaderAction
               icon={isBlocking ? "hourglass-outline" : "ellipsis-horizontal"}
-              label="Driver safety actions"
+              label={t("Driver safety actions")}
               onPress={isBlocking ? undefined : () => setActionsVisible(true)}
             />
           ) : undefined}
         />
 
-        {isLoading ? (
-          <NoxaLoadingState label="Loading driver profile…" />
+        {isLoading || (profile && profile.id !== driverId) ? (
+          <NoxaLoadingState label={t("Loading driver profile…")} />
         ) : errorMessage && !profile ? (
-          <StateCard title="Profile unavailable" message={errorMessage} onRetry={isValidDriverId ? loadDriverProfile : undefined} />
+          <StateCard title={t("Profile unavailable")} message={t(errorMessage)} onRetry={isValidDriverId ? loadDriverProfile : undefined} />
         ) : !profile ? (
-          <StateCard title="Driver not found" message="No public NOXA profile exists for this driver." onRetry={loadDriverProfile} />
+          <StateCard title={t("Driver not found")} message={t("No public NOXA profile exists for this driver.")} onRetry={loadDriverProfile} />
         ) : (
           <NoxaDetailReveal style={styles.loadedContent}>
             <IdentityBlock
@@ -542,6 +633,9 @@ export default function PublicDriverProfileScreen() {
               isFollowing={isFollowing}
               isFollowLoading={isFollowLoading}
               onFollow={toggleFollow}
+              isMutual={isMutual}
+              socialAvailable={socialAvailable}
+              onInvite={inviteFriend}
             />
 
             <CommunityRow
@@ -554,30 +648,30 @@ export default function PublicDriverProfileScreen() {
             {errorMessage ? (
               <View style={styles.warningRow}>
                 <Ionicons name="information-circle-outline" size={17} color={colors.textMuted} />
-                <Text style={styles.warningText}>{errorMessage}</Text>
-                <Pressable accessibilityRole="button" onPress={loadDriverProfile}>
-                  <Text style={styles.warningAction}>RETRY</Text>
-                </Pressable>
+                <Text style={styles.warningText}>{t(errorMessage)}</Text>
+                <NoxaMotionPressable accessibilityRole="button" onPress={loadDriverProfile}>
+                  <Text style={styles.warningAction}>{t("RETRY")}</Text>
+                </NoxaMotionPressable>
               </View>
             ) : null}
 
             {featuredVehicle ? (
               <View style={styles.section}>
-                <Text style={styles.sectionEyebrow}>VEHICLE</Text>
+                <Text style={styles.sectionEyebrow}>{t("VEHICLE")}</Text>
                 <FeaturedVehicle vehicle={featuredVehicle} />
               </View>
             ) : (
               <View style={styles.section}>
-                <Text style={styles.sectionEyebrow}>VEHICLE</Text>
+                <Text style={styles.sectionEyebrow}>{t("VEHICLE")}</Text>
                 <View style={styles.emptyVehicle}>
                   <VehicleTypeIcon vehicleType="car" size={28} color={colors.textMuted} />
-                  <Text style={styles.emptyVehicleText}>No public vehicle shared yet.</Text>
+                  <Text style={styles.emptyVehicleText}>{t("No public vehicle shared yet.")}</Text>
                 </View>
               </View>
             )}
 
             <VehicleCollection vehicles={vehicles} featuredId={featuredVehicle?.id ?? null} />
-            <Moments posts={posts} />
+            <Moments key={profile.id} posts={posts} />
           </NoxaDetailReveal>
         )}
       </ScrollView>
@@ -636,6 +730,9 @@ const styles = StyleSheet.create({
   stateTitle: { color: colors.text, fontSize: typography.h2, fontWeight: "900" },
   stateMessage: { color: colors.textMuted, fontSize: typography.body, fontWeight: "700", lineHeight: 22 },
   identityBlock: { gap: spacing.md },
+  profileActions: { flexDirection: "row", gap: spacing.sm },
+  inviteAction: { flex: 1.4, minWidth: 0 },
+  followAction: { flex: 1, minWidth: 0 },
   identityTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   avatar: { width: 86, height: 86, borderRadius: radius.pill },
   avatarFallback: { width: 86, height: 86, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.surfaceSoft, borderWidth: 1, borderColor: colors.borderStrong },
@@ -655,13 +752,13 @@ const styles = StyleSheet.create({
   communityMetric: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
   communityDivider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: colors.divider },
   communityValue: { color: colors.text, fontFamily: typography.fontFamily.display, fontSize: typography.subtitle, fontWeight: "900" },
-  communityLabel: { color: colors.textMuted, fontSize: 9, fontWeight: "700" },
+  communityLabel: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
   warningRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   warningText: { flex: 1, color: colors.textMuted, fontSize: 10, fontWeight: "700" },
   warningAction: { color: colors.text, fontSize: 9, fontWeight: "900", letterSpacing: 0.7 },
   section: { gap: spacing.sm },
-  sectionEyebrow: { color: colors.textMuted, fontSize: 9, fontWeight: "900", letterSpacing: 1.2 },
-  sectionCaption: { marginTop: 2, color: colors.textQuiet, fontSize: 9, fontWeight: "700" },
+  sectionEyebrow: { color: colors.text, fontSize: 13, fontWeight: "800", letterSpacing: 0.6 },
+  sectionCaption: { marginTop: 4, color: colors.textMuted, fontSize: 12, fontWeight: "600" },
   featuredVehicle: { height: 210, overflow: "hidden", backgroundColor: 'transparent' },
   vehicleArtwork: { flex: 1, justifyContent: "flex-end" },
   vehicleArtworkRadius: { borderRadius: 0 },

@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -36,6 +37,7 @@ function completionTime(value: string | null) {
 }
 
 export default function GroupDriveSummaryScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const [summary, setSummary] = useState<GroupDriveSummary | null>(null);
@@ -64,8 +66,8 @@ export default function GroupDriveSummaryScreen() {
   if (loading) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="DRIVE SUMMARY" />
-        <NoxaLoadingState label="Loading drive summary…" />
+        <GroupDriveHeader title={t("DRIVE SUMMARY")} />
+        <NoxaLoadingState label={t("Loading drive summary…")} />
       </Screen>
     );
   }
@@ -73,21 +75,21 @@ export default function GroupDriveSummaryScreen() {
   if (!summary) {
     return (
       <Screen constrained={false} contentStyle={styles.content}>
-        <GroupDriveHeader title="DRIVE SUMMARY" />
+        <GroupDriveHeader title={t("DRIVE SUMMARY")} />
         <NoxaEmptyState
           icon="alert-circle-outline"
-          title="Summary unavailable"
+          title={t("Summary unavailable")}
           body={error ?? 'This completed Group Drive is unavailable.'}
         />
-        <NoxaButton fullWidth onPress={() => void load()} title="Retry" variant="secondary" />
-        <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title="Back to Group Drives" variant="ghost" />
+        <NoxaButton fullWidth onPress={() => void load()} title={t("Retry")} variant="secondary" />
+        <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title={t("Back to Group Drives")} variant="ghost" />
       </Screen>
     );
   }
 
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
-      <GroupDriveHeader title="DRIVE SUMMARY" subtitle="Recorded Group Drive outcome" />
+      <GroupDriveHeader title={t("DRIVE SUMMARY")} subtitle={t("Recorded Group Drive outcome")} />
 
       <View style={styles.hero}>
         <DriveStatus status={summary.sessionStatus} />
@@ -106,20 +108,19 @@ export default function GroupDriveSummaryScreen() {
       <View style={styles.metrics}>
         <View style={styles.metricBlock}>
           <Text style={styles.metric}>{formatDriveDistance(summary.routeDistanceMeters)}</Text>
-          <Text style={styles.metricLabel}>PLANNED ROUTE</Text>
+          <Text style={styles.metricLabel}>{t("PLANNED ROUTE")}</Text>
         </View>
         <View style={styles.metricBlock}>
           <Text style={styles.metric}>{formatDriveDuration(summary.routeDurationSeconds)}</Text>
-          <Text style={styles.metricLabel}>PLANNED TIME</Text>
+          <Text style={styles.metricLabel}>{t("PLANNED TIME")}</Text>
         </View>
       </View>
       <Text style={styles.truthNote}>
-        NOXA does not infer distance driven, speed, rank or arrival history from this summary. These values describe the route that was planned for the Group Drive.
-      </Text>
+        {t("NOXA does not infer distance driven, speed, rank or arrival history from this summary. These values describe the route that was planned for the Group Drive.")}</Text>
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>PARTICIPANTS</Text>
+          <Text style={styles.sectionTitle}>{t("PARTICIPANTS")}</Text>
           <Text style={styles.sectionCount}>{summary.participants.length}</Text>
         </View>
         {summary.participants.length ? summary.participants.map((participant) => (
@@ -139,11 +140,11 @@ export default function GroupDriveSummaryScreen() {
             </View>
           </View>
         )) : (
-          <Text style={styles.emptyParticipants}>No participant records are available.</Text>
+          <Text style={styles.emptyParticipants}>{t("No participant records are available.")}</Text>
         )}
       </View>
 
-      <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title="Back to Group Drives" />
+      <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title={t("Back to Group Drives")} />
     </Screen>
   );
 }

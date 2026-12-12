@@ -13,7 +13,7 @@ const defer = () => {
   return { promise, resolve };
 };
 
-function harness({ relevant = true, result = () => ({ data: null, error: null }) } = {}) {
+function harness({ relevant = true, presence = {}, result = () => ({ data: null, error: null }) } = {}) {
   const states = [];
   const refs = [];
   const effects = [];
@@ -24,7 +24,7 @@ function harness({ relevant = true, result = () => ({ data: null, error: null })
   let stateCursor = 0;
   let refCursor = 0;
   const tokens = new Proxy({}, { get: () => 16 });
-  const motion = { duration() { return this; }, reduceMotion() { return this; } };
+  const motion = { duration() { return this; }, delay() { return this; }, withInitialValues() { return this; }, reduceMotion() { return this; } };
   const ui = new Proxy({}, { get: (_, name) => name });
   const react = {
     useState(initial) {
@@ -63,6 +63,7 @@ function harness({ relevant = true, result = () => ({ data: null, error: null })
   vm.runInNewContext(code, {
     exports,
     require(name) {
+      if (name === '@/src/i18n/language') return { useLanguage: () => ({ t: (key, values) => key.replace(/\{(\w+)\}/g, (match, name) => values?.[name] ?? match), language: 'en', locale: 'en-GB' }), getLanguage: () => 'en' };
       if (name === 'react') return react;
       if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
       if (name === 'react-native') return { ActivityIndicator: 'Loading', View: 'View', Text: 'Text', StyleSheet: { create: (s) => s }, PanResponder: { create: (config) => { gesture = config; return { panHandlers: {} }; } } };
@@ -72,7 +73,7 @@ function harness({ relevant = true, result = () => ({ data: null, error: null })
       if (name === 'expo-router') return { router: { push: (route) => pushes.push(route) }, useFocusEffect: (fn) => effects.push(fn) };
       if (name.endsWith('/supabase')) return { supabase };
       if (name.endsWith('/ui')) return ui;
-      if (name.endsWith('/theme')) return { animations: tokens, colors: tokens, geometry: { controlHeight: tokens }, radius: tokens, spacing: tokens, typography: { fontFamily: tokens, v2: { label: tokens } } };
+      if (name.endsWith('/theme')) return { animations: tokens, colors: tokens, geometry: { controlHeight: tokens, sheet: tokens }, radius: tokens, spacing: tokens, typography: { fontFamily: tokens, v2: { label: tokens } } };
       throw new Error('Unexpected import: ' + name);
     },
   });
@@ -82,7 +83,7 @@ function harness({ relevant = true, result = () => ({ data: null, error: null })
     callbacks.length = 0;
     effects.length = 0;
     return exports.MapDriverCard({
-      driverId: 'driver', isRelevant: relevant, isInDrive: false, bottomOffset: 0,
+      driverId: 'driver', isRelevant: relevant, isInDrive: false, bottomOffset: 0, ...presence,
       onClose() {}, onInviteToDrive() {}, onRelationshipChange() {},
     });
   }
@@ -205,3 +206,29 @@ await connectPending;
 assert.equal(focusRecovery.states[4], false);
 assert.equal(focusRecovery.states[2], 'none', 'An old connection response must not overwrite the fresh relationship.');
 console.log('Map card connection/focus recovery smoke passed.');
+
+function textContent(node) {
+  if (typeof node === 'string') return node;
+  if (!node || typeof node !== 'object') return '';
+  return [node.props?.children].flat().map(textContent).join(' ');
+}
+const liveFriend = harness({
+  presence: { lastUpdatedAt: new Date().toISOString(), distanceLabel: '690 m' },
+  result: (query) => ({ data: query.table === 'profiles' ? { id: 'driver', display_name: 'Friend' }
+    : query.table === 'follows' ? { follower_id: 'driver', following_id: 'driver' }
+    : query.table === 'crew_members' ? [] : null, error: null }),
+});
+await liveFriend.callbacks[0]();
+assert.match(textContent(liveFriend.render()), /690 m/);
+assert.match(textContent(liveFriend.render()), /GPS updated at/);
+const hiddenPresence = harness({ relevant: false, presence: { lastUpdatedAt: new Date().toISOString(), distanceLabel: '690 m' },
+  result: (query) => ({ data: query.table === 'profiles' ? { id: 'driver' } : query.table === 'crew_members' ? [] : null, error: null }) });
+await hiddenPresence.callbacks[0]();
+assert.doesNotMatch(textContent(hiddenPresence.render()), /690 m|GPS updated at/);
+const stalePresence = harness({ presence: { lastUpdatedAt: new Date(Date.now() - 60000).toISOString(), distanceLabel: '690 m' },
+  result: (query) => ({ data: query.table === 'profiles' ? { id: 'driver', display_name: 'Friend' }
+    : query.table === 'follows' ? { follower_id: 'driver', following_id: 'driver' } : query.table === 'crew_members' ? [] : null, error: null }) });
+await stalePresence.callbacks[0]();
+assert.doesNotMatch(textContent(stalePresence.render()), /690 m/);
+assert.match(textContent(stalePresence.render()), /GPS updated at/);
+console.log('Map card GPS freshness and privacy smoke passed.');

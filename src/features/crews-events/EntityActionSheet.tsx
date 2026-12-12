@@ -1,7 +1,10 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import {
   Animated,
+  Easing,
   Modal,
   PanResponder,
   Pressable,
@@ -37,18 +40,21 @@ type Props = {
 };
 
 export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const { height: windowHeight } = useWindowDimensions();
   const [rendered, setRendered] = useState(visible);
-  const translateY = useRef(new Animated.Value(visible ? 0 : windowHeight)).current;
-  const backdropOpacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
+  const translateY = useRef(new Animated.Value(reduceMotion && visible ? 0 : windowHeight)).current;
+  const sheetHeight = useRef(windowHeight);
+  const backdropOpacity = useRef(new Animated.Value(reduceMotion && visible ? 1 : 0)).current;
   const dragStartRef = useRef(0);
   const dismissingRef = useRef(false);
   const motionEpoch = useRef(0);
 
   const settleOpen = useCallback(() => {
     motionEpoch.current += 1;
+    dismissingRef.current = false;
     translateY.stopAnimation();
     backdropOpacity.stopAnimation();
 
@@ -88,7 +94,7 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
       };
 
       if (reduceMotion) {
-        translateY.setValue(windowHeight);
+        translateY.setValue(sheetHeight.current);
         backdropOpacity.setValue(0);
         complete();
         return;
@@ -96,20 +102,22 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
 
       Animated.parallel([
         Animated.timing(translateY, {
-          toValue: windowHeight,
+          toValue: sheetHeight.current,
           duration: animations.step,
+          easing: Easing.inOut(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(backdropOpacity, {
           toValue: 0,
-          duration: animations.micro,
+          duration: animations.step,
+          easing: Easing.inOut(Easing.cubic),
           useNativeDriver: true,
         }),
       ]).start(({ finished }) => {
         if (finished) complete();
       });
     },
-    [backdropOpacity, reduceMotion, translateY, windowHeight],
+    [backdropOpacity, reduceMotion, translateY],
   );
 
   const requestClose = useCallback(
@@ -124,11 +132,11 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
 
   useEffect(() => {
     if (visible) {
-      motionEpoch.current += 1;
-      dismissingRef.current = false;
-      translateY.setValue(reduceMotion ? 0 : windowHeight);
-      backdropOpacity.setValue(reduceMotion ? 1 : 0);
-      setRendered(true);
+      if (!rendered) {
+        translateY.setValue(reduceMotion ? 0 : sheetHeight.current);
+        backdropOpacity.setValue(reduceMotion ? 1 : 0);
+        setRendered(true);
+      }
       return;
     }
 
@@ -142,7 +150,6 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
     rendered,
     translateY,
     visible,
-    windowHeight,
   ]);
 
   useEffect(() => {
@@ -224,24 +231,27 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
         <Pressable
           accessible={false}
           importantForAccessibility="no-hide-descendants"
-          accessibilityLabel="Close actions"
+          accessibilityLabel={t("Close actions")}
           accessibilityRole="button"
           onPress={() => requestClose()}
           style={StyleSheet.absoluteFill}
         />
 
         <Animated.View
+          onLayout={({ nativeEvent }) => { sheetHeight.current = Math.max(1, nativeEvent.layout.height + insets.bottom + geometry.sheet.floatingBottomGap); }}
           style={[
             styles.motionLayer,
             {
+              marginBottom: insets.bottom + geometry.sheet.floatingBottomGap,
+              marginLeft: Math.max(insets.left, geometry.sheet.floatingInset),
+              marginRight: Math.max(insets.right, geometry.sheet.floatingInset),
               transform: [{ translateY }],
             },
           ]}>
           <NoxaSurface
-            corners="top"
-            cut={geometry.cut.lg}
+            roundedRadius={geometry.sheet.floatingRadius}
             level="sheet"
-            style={[styles.sheet, { paddingBottom: Math.max(spacing.xl, insets.bottom + spacing.sm) }]}>
+            style={[styles.sheet, { paddingBottom: spacing.xl }]}>
             <View {...panResponder.panHandlers} style={styles.dragArea}>
               <View style={styles.handle} />
               <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
@@ -258,17 +268,16 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
               maskChildren
               style={styles.actions}>
               {actions.map((action, index) => (
-                <Pressable
+                <NoxaMotionPressable
                   key={action.key}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: Boolean(action.disabled) }}
                   disabled={action.disabled}
                   onPress={() => run(action)}
-                  style={({ pressed }) => [
+                  style={[
                     styles.row,
                     action.destructive && index > 0 && !actions[index - 1].destructive && styles.destructiveDivider,
                     index < actions.length - 1 && styles.rowDivider,
-                    pressed && !action.disabled && styles.pressed,
                     action.disabled && styles.disabled,
                   ]}>
                   <View style={styles.iconWrap}>
@@ -285,7 +294,7 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
                     ]}>
                     {action.label}
                   </Text>
-                </Pressable>
+                </NoxaMotionPressable>
               ))}
             </NoxaSurface>
             </ScrollView>
@@ -294,7 +303,7 @@ export function EntityActionSheet({ visible, title, actions, onClose }: Props) {
               fullWidth
               onPress={() => requestClose()}
               size="md"
-              title="Cancel"
+              title={t("Cancel")}
               variant="secondary"
             />
           </NoxaSurface>
@@ -314,7 +323,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.scrim,
   },
   motionLayer: {
-    width: "100%",
+    alignSelf: 'stretch',
   },
   sheet: {
     paddingHorizontal: geometry.sheet.gutter,
@@ -372,6 +381,5 @@ const styles = StyleSheet.create({
   },
   destructiveDivider: { marginTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong },
   destructiveLabel: { color: colors.textCritical },
-  pressed: { opacity: animations.pressOpacity },
   disabled: { opacity: 0.4 },
 });

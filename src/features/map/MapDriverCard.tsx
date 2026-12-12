@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
@@ -32,10 +33,12 @@ import { supabase } from '@/src/lib/supabase';
 import { animations, colors, geometry, radius, spacing, typography } from '@/src/theme';
 
 const DRIVER_CARD_ENTER = FadeInDown
-  .duration(animations.step)
+  .withInitialValues({ opacity: 0, transform: [{ translateY: 72 }] })
+  .delay(animations.fast)
+  .duration(animations.sheetRise)
   .reduceMotion(ReduceMotion.System);
 const DRIVER_CARD_EXIT = FadeOutDown
-  .duration(animations.fast)
+  .duration(animations.step)
   .reduceMotion(ReduceMotion.System);
 
 type Relationship = 'self' | 'none' | 'outgoing' | 'incoming' | 'mutual';
@@ -63,6 +66,8 @@ type Props = {
     avatarUrl?: string | null;
   } | null;
   bottomOffset: number;
+  lastUpdatedAt?: string | null;
+  distanceLabel?: string | null;
   isInDrive: boolean;
   isRelevant: boolean;
   onRelationshipChange: () => void;
@@ -111,12 +116,15 @@ function initials(value: string) {
 export function MapDriverCard({
   driverId,
   bottomOffset,
+  lastUpdatedAt,
+  distanceLabel,
   isInDrive,
   isRelevant,
   onClose,
   onRelationshipChange,
   onInviteToDrive,
 }: Props) {
+  const { t, locale } = useLanguage();
   const [profile, setProfile] = useState<DriverProfile | null>(null);
   const [vehicle, setVehicle] = useState<VehiclePreview | null>(null);
   const [relationship, setRelationship] = useState<Relationship>('none');
@@ -315,6 +323,15 @@ export function MapDriverCard({
   const username = mapIdentityAllowed ? usernameLabel(profile?.username) : null;
   const avatarUrl = mapIdentityAllowed ? profile?.avatarUrl ?? null : null;
   const car = mapIdentityAllowed ? vehicleLabel(vehicle) : null;
+  // A published GPS timestamp is not an online or movement indicator.
+  // Never infer that a driver is moving or stopped from presence alone.
+  const updatedMs = lastUpdatedAt ? Date.parse(lastUpdatedAt) : NaN;
+  const locationAge = Date.now() - updatedMs;
+  const hasLocationTimestamp = mapIdentityAllowed && Number.isFinite(updatedMs) && locationAge >= -5000;
+  const locationFresh = hasLocationTimestamp && locationAge <= 45000;
+  const locationCaption = hasLocationTimestamp
+    ? t("GPS updated at {time}", { time: new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(updatedMs) })
+    : null;
 
   const primaryAction: {
     title: string;
@@ -324,7 +341,7 @@ export function MapDriverCard({
   } = (() => {
     if (relationship === 'self') {
       return {
-        title: 'Your profile',
+        title: t("Your profile"),
         icon: 'person-outline' as const,
         disabled: false,
         onPress: () => openDetail('profile'),
@@ -332,7 +349,7 @@ export function MapDriverCard({
     }
     if (isInDrive) {
       return {
-        title: 'In Drive Together',
+        title: t("In Drive Together"),
         icon: 'navigate' as const,
         disabled: true,
         onPress: () => undefined,
@@ -340,7 +357,7 @@ export function MapDriverCard({
     }
     if (relationship === 'mutual') {
       return {
-        title: 'Invite to Drive',
+        title: t("Invite to Drive"),
         icon: 'navigate-outline' as const,
         disabled: false,
         onPress: () => {
@@ -352,7 +369,7 @@ export function MapDriverCard({
     }
     if (relationship === 'outgoing') {
       return {
-        title: 'Connection sent',
+        title: t("Connection sent"),
         icon: 'time-outline' as const,
         disabled: true,
         onPress: () => undefined,
@@ -360,14 +377,14 @@ export function MapDriverCard({
     }
     if (relationship === 'incoming') {
       return {
-        title: 'Accept',
+        title: t("Accept"),
         icon: 'person-add-outline' as const,
         disabled: false,
         onPress: () => void connect(),
       };
     }
     return {
-      title: 'Connect',
+      title: t("Connect"),
       icon: 'person-add-outline' as const,
       disabled: false,
       onPress: () => void connect(),
@@ -380,7 +397,7 @@ export function MapDriverCard({
       exiting={DRIVER_CARD_EXIT}
       style={[styles.cardPosition, { bottom: bottomOffset }]}>
       <Animated.View style={dragStyle}>
-      <NoxaSurface level="overlay" style={styles.card}>
+      <NoxaSurface roundedRadius={geometry.sheet.floatingRadius} level="overlay" style={styles.card}>
       <View {...dragHandle.panHandlers} style={styles.dragArea}>
         <View style={styles.handle} />
       </View>
@@ -399,16 +416,24 @@ export function MapDriverCard({
               {relationship === 'mutual' ? (
                 <View style={styles.friendBadge}>
                   <Ionicons name="checkmark" size={10} color={colors.text} />
-                  <Text style={styles.friendBadgeText}>FRIEND</Text>
+                  <Text style={styles.friendBadgeText}>{t("FRIEND")}</Text>
                 </View>
               ) : null}
-              {sharedCrew ? <Text style={styles.username}>Shared Crew</Text> : null}
+              {sharedCrew ? <Text style={styles.username}>{t("Shared Crew")}</Text> : null}
             </View>
+            {mapIdentityAllowed && (locationCaption || (locationFresh && distanceLabel)) ? (
+              <View style={styles.locationMeta}>
+                <Ionicons name="location-outline" size={13} color={locationFresh ? colors.success : colors.textMuted} />
+                <Text numberOfLines={1} style={styles.locationText}>
+                  {[locationFresh ? distanceLabel : null, locationCaption].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </View>
 
         <NoxaIconButton
-          accessibilityLabel="Close driver card"
+          accessibilityLabel={t("Close driver card")}
           icon="close"
           iconSize={18}
           onPress={onClose}
@@ -420,13 +445,13 @@ export function MapDriverCard({
       {loading ? (
         <View style={styles.loading}>
           <ActivityIndicator color={colors.primary} size="small" />
-          <Text style={styles.loadingText}>Loading driver…</Text>
+          <Text style={styles.loadingText}>{t("Loading driver…")}</Text>
         </View>
       ) : (
         <NoxaDetailReveal>
           {mapIdentityAllowed && vehicle ? (
             <NoxaPressableSurface
-              accessibilityLabel={car ? `Open ${car}` : 'Open vehicle'}
+              accessibilityLabel={car ? `Open ${car}` : t("Open vehicle")}
               accessibilityRole="button"
               contentStyle={styles.vehicle}
               onPress={() => openDetail('vehicle')}>
@@ -445,25 +470,25 @@ export function MapDriverCard({
                 </View>
               )}
               <View style={styles.vehicleCopy}>
-                <Text style={styles.vehicleEyebrow}>VEHICLE</Text>
+                <Text style={styles.vehicleEyebrow}>{t("VEHICLE")}</Text>
                 <Text numberOfLines={1} style={styles.vehicleName}>
-                  {car ?? 'Public vehicle'}
+                  {car ?? t("Public vehicle")}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={colors.textQuiet} />
             </NoxaPressableSurface>
           ) : !error ? (
             <Text style={styles.loadingText}>
-              {unavailable ? 'This driver is private or no longer available.'
-                : !mapIdentityAllowed ? 'Identity is private on the map.'
-                  : 'No public primary vehicle.'}
+              {unavailable ? t("This driver is private or no longer available.")
+                : !mapIdentityAllowed ? t("Identity is private on the map.")
+                  : t("No public primary vehicle.")}
             </Text>
           ) : null}
 
           {error ? (
             <View style={styles.loading}>
-              <Text accessibilityRole="alert" style={[styles.error, { flex: 1 }]}>{error}</Text>
-              <NoxaButton title="Retry" variant="secondary" size="sm" onPress={() => void load()} />
+              <Text accessibilityRole="alert" style={[styles.error, { flex: 1 }]}>{t(error)}</Text>
+              <NoxaButton title={t("Retry")} variant="secondary" size="sm" onPress={() => void load()} />
             </View>
           ) : null}
 
@@ -485,7 +510,7 @@ export function MapDriverCard({
                 onPress={() => openDetail('profile')}
                 size="md"
                 style={styles.secondaryAction}
-                title="Profile"
+                title={t("Profile")}
                 variant="secondary"
               />
             ) : null}
@@ -501,18 +526,18 @@ export function MapDriverCard({
 const styles = StyleSheet.create({
   cardPosition: {
     position: 'absolute',
-    left: spacing.sm,
-    right: spacing.sm,
+    left: geometry.sheet.floatingInset,
+    right: geometry.sheet.floatingInset,
     zIndex: 52,
   },
   card: {
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingTop: 8,
-    paddingBottom: spacing.md,
+    paddingTop: 4,
+    paddingBottom: spacing.sm,
     backgroundColor: 'transparent',
   },
-  dragArea: { minHeight: geometry.controlHeight.compact, justifyContent: 'center', alignItems: 'center' },
+  dragArea: { minHeight: Math.max(24, geometry.controlHeight.compact / 2), justifyContent: 'center', alignItems: 'center' },
   handle: {
     width: 36,
     height: 4,
@@ -581,6 +606,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
+  locationMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  locationText: { flexShrink: 1, color: colors.textMuted, fontSize: typography.caption, fontWeight: '600' },
   username: {
     flexShrink: 1,
     color: colors.textMuted,
@@ -649,14 +676,14 @@ const styles = StyleSheet.create({
   },
   vehicleEyebrow: {
     color: colors.textQuiet,
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   vehicleName: {
     marginTop: 2,
     color: colors.text,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '800',
   },
   error: {
@@ -679,7 +706,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   secondaryAction: {
-    minWidth: 104,
+    flex: 0.65,
+    minWidth: 0,
   },
   secondaryActionText: {
     color: colors.text,

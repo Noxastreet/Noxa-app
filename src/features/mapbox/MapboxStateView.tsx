@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
@@ -8,6 +9,7 @@ export function MapboxStateView({ loading = false, title, message }: {
   title?: string;
   message?: string;
 }) {
+  const { t } = useLanguage();
   if (loading) {
     return <View style={styles.stateView}><ActivityIndicator color={colors.primary} size="small" /></View>;
   }
@@ -15,8 +17,8 @@ export function MapboxStateView({ loading = false, title, message }: {
     <View style={styles.fallback}>
       <View style={styles.fallbackCard}>
         <View style={styles.iconFrame}><Ionicons name="map" size={24} color={colors.primaryHover} /></View>
-        <Text style={styles.title}>{title ?? "Map unavailable"}</Text>
-        <Text style={styles.body}>{message ?? "Check the Mapbox token and native build configuration."}</Text>
+        <Text style={styles.title}>{title ?? t("Map unavailable")}</Text>
+        <Text style={styles.body}>{message ?? t("Check the Mapbox token and native build configuration.")}</Text>
       </View>
     </View>
   );

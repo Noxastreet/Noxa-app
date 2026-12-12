@@ -44,8 +44,8 @@ if (!failures.length) {
   }
 
   // Build 96 uses a single count/status label, but the location distinction must remain explicit.
-  if (!/driverLocation\s*\?\s*`\$\{nearbyDrivers\.length\} nearby`\s*:\s*`\$\{nearbyDrivers\.length\} active`/.test(home)
-    || !/activeDriversRequestState === "loading" \? "Finding drivers…"[\s\S]{0,160}activeDriversRequestState === "error" \? "Drivers unavailable"/.test(home)) {
+  if (!/driverLocation\s*\?\s*t\("\{count\} nearby",\s*\{ count: String\(nearbyDrivers\.length\) \}\)\s*:\s*t\("\{count\} active",\s*\{ count: String\(nearbyDrivers\.length\) \}\)/.test(home)
+    || !/activeDriversRequestState === "loading" \? t\("Finding drivers…"\)[\s\S]{0,160}activeDriversRequestState === "error" \? t\("Drivers unavailable"\)/.test(home)) {
     failures.push('Home Living Pulse must not label all active drivers as nearby when own location is unknown');
   }
   if (!/myDriverIds\.has\(driver\.user_id\)/.test(home)) {

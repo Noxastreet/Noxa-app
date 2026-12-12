@@ -1,8 +1,9 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,6 +26,7 @@ import { colors, radius, spacing, typography } from '@/src/theme';
 type OnboardingCitySetupProps = {
   onBack: () => void;
   onContinue: () => void;
+  onSkip: () => void;
 };
 
 const initialValues: ProfileIdentityValues = {
@@ -34,7 +36,8 @@ const initialValues: ProfileIdentityValues = {
   countryCode: null,
 };
 
-export function OnboardingCitySetup({ onBack, onContinue }: OnboardingCitySetupProps) {
+export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCitySetupProps) {
+  const { t } = useLanguage();
   const { gutter, contentMaxWidth } = useResponsive();
   const [userId, setUserId] = useState<string | null>(null);
   const [values, setValues] = useState<ProfileIdentityValues>(initialValues);
@@ -144,22 +147,22 @@ export function OnboardingCitySetup({ onBack, onContinue }: OnboardingCitySetupP
           <View style={styles.progressFill} />
         </View>
 
-        <Pressable
-          accessibilityLabel="Back to identity"
+        <NoxaMotionPressable
+          accessibilityLabel={t("Back to identity")}
           accessibilityRole="button"
           disabled={isSaving}
           onPress={onBack}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+          style={[styles.backButton]}>
           <View style={styles.backOrb}>
             <Ionicons color={colors.textMuted} name="arrow-back" size={17} />
           </View>
-        </Pressable>
+        </NoxaMotionPressable>
 
         <View style={styles.questionBlock}>
-          <Text style={styles.eyebrow}>02 · CITY</Text>
+          <Text style={styles.eyebrow}>{t("02 · CITY")}</Text>
           <Text maxFontSizeMultiplier={1.35} style={styles.title}>
-            Where do you drive?
-          </Text>
+            {t("Where do you drive?")}</Text>
+          <Text style={styles.helper}>{t("Optional. Set your home city now or later in Profile.")}</Text>
         </View>
 
         {isLoading ? (
@@ -172,7 +175,7 @@ export function OnboardingCitySetup({ onBack, onContinue }: OnboardingCitySetupP
               <View style={styles.fieldWrap}>
                 <CountryField
                   disabled={isSaving}
-                  label="Country"
+                  label={t("Country")}
                   onChange={setCountryCode}
                   value={values.countryCode}
                 />
@@ -183,11 +186,11 @@ export function OnboardingCitySetup({ onBack, onContinue }: OnboardingCitySetupP
                 <CityField
                   countryCode={values.countryCode}
                   disabled={isSaving}
-                  label="City"
+                  label={t("City")}
                   onChange={setCity}
                   value={values.city}
                 />
-                <Text style={styles.helper}>City only — never your precise address.</Text>
+                <Text style={styles.helper}>{t("City only — never your precise address.")}</Text>
                 {errors.city ? <Text style={styles.errorText}>{errors.city}</Text> : null}
               </View>
             </View>
@@ -201,11 +204,12 @@ export function OnboardingCitySetup({ onBack, onContinue }: OnboardingCitySetupP
                 loading={isSaving}
                 onPress={() => void saveAndContinue()}
                 style={styles.primaryButton}
-                title="Continue"
+                title={t("Continue")}
               />
             </View>
           </>
         )}
+        <NoxaButton fullWidth variant="secondary" disabled={isSaving} onPress={onSkip} title={t("Skip for now")} />
       </ScrollView>
     </View>
   );
@@ -217,7 +221,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
     flexGrow: 1,
-    paddingTop: 56,
+    paddingTop: spacing.lg,
     paddingBottom: 44,
   },
   progressTrack: {
@@ -225,7 +229,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.divider,
   },
   progressFill: {
-    width: '40%',
+    width: '66.66%',
     height: 2,
     backgroundColor: colors.primary,
   },

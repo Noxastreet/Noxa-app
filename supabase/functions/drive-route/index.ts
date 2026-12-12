@@ -6,6 +6,21 @@ declare const Deno: {
 };
 
 const PROVIDER_TIMEOUT_MS = 5500;
+// Reject distant endpoint snapping rather than inventing a connecting line.
+const MAX_ROAD_SNAP_METERS = 80;
+
+function pointDistanceMeters(a: RoutePoint, b: RoutePoint) {
+  const radians = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * radians;
+  const dLon = (b.longitude - a.longitude) * radians;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * radians) * Math.cos(b.latitude * radians) * Math.sin(dLon / 2) ** 2;
+  return 12_742_000 * Math.asin(Math.sqrt(Math.max(0, Math.min(1, h))));
+}
+
+function routeEndpointsMatch(points: RoutePoint[], route: RoutePoint[]) {
+  return route.length >= 2 && pointDistanceMeters(points[0], route[0]) <= MAX_ROAD_SNAP_METERS
+    && pointDistanceMeters(points[points.length - 1], route[route.length - 1]) <= MAX_ROAD_SNAP_METERS;
+}
 
 type RoutePoint = { latitude: number; longitude: number };
 type DriveRouteManeuver = {
@@ -94,8 +109,9 @@ function normalizeGeometry(coordinates: unknown) {
   const routePoints: RoutePoint[] = [];
   for (const coordinate of coordinates) {
     if (!Array.isArray(coordinate) || coordinate.length < 2) return null;
-    const longitude = Number(coordinate[0]);
-    const latitude = Number(coordinate[1]);
+    const longitude = coordinate[0];
+    const latitude = coordinate[1];
+    if (typeof longitude !== 'number' || typeof latitude !== 'number') return null;
     if (!isRoutePoint({ latitude, longitude })) return null;
     geometryCoordinates.push([longitude, latitude]);
     routePoints.push({ latitude, longitude });
@@ -107,6 +123,7 @@ function normalizeGeometry(coordinates: unknown) {
 async function requestMapbox(
   points: RoutePoint[],
   accessToken: string,
+  language: 'en' | 'ru' | 'el',
 ): Promise<{ route: DriveRouteResult | null; status: number | null }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
@@ -119,9 +136,11 @@ async function requestMapbox(
     );
     routeUrl.search = new URLSearchParams({
       alternatives: 'true',
+      radiuses: points.map(() => String(MAX_ROAD_SNAP_METERS)).join(';'),
       geometries: 'geojson',
       overview: 'full',
       steps: 'true',
+      language,
       access_token: accessToken,
     }).toString();
 
@@ -132,7 +151,7 @@ async function requestMapbox(
     });
     const data = (await response.json().catch(() => ({}))) as MapboxDirectionsResponse;
     if (!response.ok || data.code !== 'Ok') {
-      return { route: null, status: response.status || 502 };
+      return { route: null, status: data.code === 'NoSegment' || data.code === 'NoRoute' ? 404 : response.ok ? 502 : response.status || 502 };
     }
 
     const candidates: DriveRouteResult[] = [];
@@ -143,10 +162,11 @@ async function requestMapbox(
       if (
         candidate.geometry?.type !== 'LineString' ||
         !normalized ||
+        !routeEndpointsMatch(points, normalized.routePoints) ||
         typeof distance !== 'number' ||
-        !Number.isFinite(distance) ||
+        (!Number.isFinite(distance) || distance <= 0) ||
         typeof duration !== 'number' ||
-        !Number.isFinite(duration)
+        (!Number.isFinite(duration) || duration <= 0)
       ) {
         continue;
       }
@@ -228,6 +248,7 @@ async function requestOpenRouteService(
           coordinates: points.map((point) => [point.longitude, point.latitude]),
           preference: 'fastest',
           instructions: true,
+          radiuses: points.map(() => MAX_ROAD_SNAP_METERS),
         }),
         signal: controller.signal,
       },
@@ -242,10 +263,11 @@ async function requestOpenRouteService(
     if (
       feature?.geometry?.type !== 'LineString' ||
       !normalized ||
+      !routeEndpointsMatch(points, normalized.routePoints) ||
       typeof distance !== 'number' ||
-      !Number.isFinite(distance) ||
+      (!Number.isFinite(distance) || distance <= 0) ||
       typeof duration !== 'number' ||
-      !Number.isFinite(duration)
+      (!Number.isFinite(duration) || duration <= 0)
     ) {
       return { route: null, status: 404 };
     }
@@ -334,6 +356,8 @@ Deno.serve(async (request) => {
     return json({ error: 'Invalid JSON body.' }, 400);
   }
 
+  const requestedLanguage = (body as { language?: unknown } | null)?.language;
+  const language = requestedLanguage === 'ru' || requestedLanguage === 'el' ? requestedLanguage : 'en';
   const points = (body as { points?: unknown } | null)?.points;
   if (
     !Array.isArray(points) ||
@@ -347,7 +371,7 @@ Deno.serve(async (request) => {
   const statuses: number[] = [];
 
   if (mapboxAccessToken) {
-    const mapbox = await requestMapbox(points, mapboxAccessToken);
+    const mapbox = await requestMapbox(points, mapboxAccessToken, language);
     if (mapbox.route) return json(mapbox.route);
     if (mapbox.status) statuses.push(mapbox.status);
   }

@@ -1,11 +1,13 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
 import {
   FlatList,
   type ListRenderItemInfo,
   Modal,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -46,11 +48,11 @@ function CountryRow({
   selected: boolean;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={selected ? `${country.name}, selected` : country.name}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.row, !isLast && styles.rowDivider, pressed && styles.rowPressed]}>
+      style={[styles.row, !isLast && styles.rowDivider]}>
       <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.flag}>
         {flagEmojiForCountryCode(country.code)}
       </Text>
@@ -61,13 +63,15 @@ function CountryRow({
       {selected ? (
         <Ionicons color={colors.primaryHover} name="checkmark-circle" size={20} style={styles.rowCheck} />
       ) : null}
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 type ListRow = { key: string; kind: 'label'; label: string } | { key: string; kind: 'country'; country: Country };
 
 export function CountryPicker({ onClose, onSelect, selectedCode, visible }: CountryPickerProps) {
+  const { t } = useLanguage();
+  const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState('');
 
   const filteredCountries = useMemo(
@@ -123,45 +127,45 @@ export function CountryPicker({ onClose, onSelect, selectedCode, visible }: Coun
   };
 
   return (
-    <Modal animationType="slide" onRequestClose={closePicker} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} visible={visible}>
+    <Modal animationType={reduceMotion ? "none" : "slide"} onRequestClose={closePicker} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} visible={visible}>
       <View style={styles.root}>
         <View style={styles.header}>
-          <Pressable
-            accessibilityLabel="Close country picker"
+          <NoxaMotionPressable
+            accessibilityLabel={t("Close country picker")}
             accessibilityRole="button"
             hitSlop={8}
             onPress={closePicker}
-            style={({ pressed }) => [styles.closeButton, pressed && styles.rowPressed]}>
+            style={[styles.closeButton]}>
             <Ionicons color={colors.text} name="close" size={22} />
-          </Pressable>
+          </NoxaMotionPressable>
           <View style={styles.headerCopy}>
-            <Text style={styles.title}>Country</Text>
-            <Text style={styles.subtitle}>Search or pick from popular countries.</Text>
+            <Text style={styles.title}>{t("Country")}</Text>
+            <Text style={styles.subtitle}>{t("Search or pick from popular countries.")}</Text>
           </View>
         </View>
 
         <View style={styles.searchWrap}>
           <Ionicons color={colors.textMuted} name="search" size={18} />
           <TextInput
-            accessibilityLabel="Search countries"
+            accessibilityLabel={t("Search countries")}
             autoCapitalize="none"
             autoCorrect={false}
             onChangeText={setQuery}
-            placeholder="Search country or code"
+            placeholder={t("Search country or code")}
             placeholderTextColor={colors.textQuiet}
             style={styles.searchInput}
             value={query}
           />
           {query ? (
-            <Pressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => setQuery('')}>
+            <NoxaMotionPressable accessibilityLabel={t("Clear search")} accessibilityRole="button" onPress={() => setQuery('')}>
               <Ionicons color={colors.textQuiet} name="close-circle" size={18} />
-            </Pressable>
+            </NoxaMotionPressable>
           ) : null}
         </View>
 
         {filteredCountries.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyText}>No countries match “{query.trim()}”.</Text>
+            <Text style={styles.emptyText}>{t("No countries match “{query}”.", { query: query.trim() })}</Text>
           </View>
         ) : (
           <FlatList

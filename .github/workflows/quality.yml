@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - fix/build107-navigation-stability
 
 permissions:
   contents: read
@@ -32,6 +33,30 @@ jobs:
 
       - name: Type-check
         run: npx tsc --noEmit
+
+      - name: Event navigation road-test regression
+        run: node ./scripts/test-event-navigation-roadtest.mjs
+
+      - name: Automotive route provider safety regression
+        run: node ./scripts/test-driving-route-safety.mjs
+
+      - name: Navigation stability — bounded peer motion and speech
+        run: node ./scripts/test-navigation-stability.mjs
+
+      - name: Language menu and launch contract
+        run: node ./scripts/verify-language-launch.mjs
+
+      - name: Expanded vehicle catalog regression
+        run: node ./scripts/test-expanded-vehicle-catalog.mjs
+
+      - name: Vehicle catalog integrity, manual entry and artwork
+        run: node ./scripts/test-vehicle-catalog-quality.mjs
+
+      - name: Private vehicle cover access control
+        run: npm run test:private-vehicle-images
+
+      - name: Localization catalog
+        run: node ./scripts/verify-localization.mjs
 
       - name: Lint
         run: npm run lint
@@ -71,6 +96,9 @@ jobs:
 
       - name: NOXA motion foundation contract
         run: npm run verify:motion-foundation
+
+      - name: Floating map panels and interrupted detents
+        run: node ./scripts/test-floating-map-panels.mjs
 
       - name: NOXA detail navigation motion contract
         run: npm run verify:motion-detail-navigation
@@ -125,6 +153,12 @@ jobs:
 
       - name: Notifications reliability contract
         run: node ./scripts/verify-notifications-reliability.mjs
+
+      - name: Push delivery and account preference regression
+        run: node ./scripts/test-push-delivery.mjs
+
+      - name: Event invitation candidate — isolated database acceptance
+        run: node ./scripts/test-event-invitation-candidate.mjs
 
       - name: Release privacy, event reminder and taxonomy contract
         run: npm run verify:release-privacy-events
@@ -185,6 +219,9 @@ jobs:
 
       - name: Group Drive end-to-end UX contract
         run: node ./scripts/verify-group-drive-end-to-end-ux.mjs
+
+      - name: Group Drive expired schedule and old draft lifecycle
+        run: npm run test:group-drive-lifecycle
 
       - name: Group Drive Phase 3A static contract
         run: npm run verify:group-drive-phase-3a

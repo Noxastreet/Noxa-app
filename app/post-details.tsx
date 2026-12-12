@@ -1,3 +1,6 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
+import { NoxaPhotoViewer } from '@/src/components/ui/NoxaPhotoViewer';
 import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
@@ -9,7 +12,6 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   Share,
   StyleSheet,
@@ -215,6 +217,7 @@ function ProfileAvatar({ profile, size = 42 }: { profile: Profile | null; size?:
 }
 
 export default function PostDetailsScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const postId = (Array.isArray(params.id) ? params.id[0] : params.id)?.trim() ?? "";
   const inputRef = useRef<TextInput>(null);
@@ -237,6 +240,8 @@ export default function PostDetailsScreen() {
   const [deleting, setDeleting] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [blockingUserId, setBlockingUserId] = useState<string | null>(null);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+  useEffect(() => { setSelectedPhotoId(null); }, [postId]);
 
   const isAuthor = useMemo(
     () => Boolean(post && currentUserId === post.author_id),
@@ -440,10 +445,10 @@ export default function PostDetailsScreen() {
   const confirmDeleteComment = useCallback(
     (comment: CommentViewModel) => {
       if (submittingComment || !currentUserId || (comment.author_id !== currentUserId && !isAuthor)) return;
-      Alert.alert("Delete comment?", "This comment will be removed from the post.", [
-        { text: "Cancel", style: "cancel" },
+      Alert.alert(t("Delete comment?"), t("This comment will be removed from the post."), [
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: "Delete",
+          text: t("Delete"),
           style: "destructive",
           onPress: async () => {
             const { error: deleteError } = await supabase
@@ -456,7 +461,7 @@ export default function PostDetailsScreen() {
         },
       ]);
     },
-    [currentUserId, isAuthor, submittingComment],
+    [currentUserId, isAuthor, submittingComment, t],
   );
 
   const sharePost = useCallback(async () => {
@@ -470,18 +475,18 @@ export default function PostDetailsScreen() {
         url: postUrl,
       });
     } catch {
-      Alert.alert("Unable to share post", "Please try again.");
+      Alert.alert(t("Unable to share post"), t("Please try again."));
     } finally {
       setSharing(false);
     }
-  }, [author, post, sharing]);
+  }, [author, post, sharing, t]);
 
   const confirmDeletePost = useCallback(() => {
     if (!post || !currentUserId || !isAuthor || deleting) return;
-    Alert.alert("Delete post?", "The image, comments, and likes will be removed.", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("Delete post?"), t("The image, comments, and likes will be removed."), [
+      { text: t("Cancel"), style: "cancel" },
       {
-        text: "Delete Post",
+        text: t("Delete Post"),
         style: "destructive",
         onPress: async () => {
           setDeleting(true);
@@ -503,7 +508,7 @@ export default function PostDetailsScreen() {
         },
       },
     ]);
-  }, [currentUserId, deleting, isAuthor, post]);
+  }, [currentUserId, deleting, isAuthor, post, t]);
 
   const confirmBlockDriver = useCallback(
     (driverId: string, name: string) => {
@@ -512,15 +517,15 @@ export default function PostDetailsScreen() {
         `Block ${name}?`,
         "You will no longer see each other's profiles, content, follows, or Live Drive location. Existing follows will be removed.",
         [
-          { text: "Cancel", style: "cancel" },
+          { text: t("Cancel"), style: "cancel" },
           {
-            text: "Block",
+            text: t("Block"),
             style: "destructive",
             onPress: async () => {
               setBlockingUserId(driverId);
               try {
                 await blockUser(driverId);
-                Alert.alert("Driver blocked", `${name} is now hidden from your NOXA account.`, [
+                Alert.alert(t("Driver blocked"), `${name} is now hidden from your NOXA account.`, [
                   { text: "OK", onPress: () => router.back() },
                 ]);
               } catch (blockError) {
@@ -536,7 +541,7 @@ export default function PostDetailsScreen() {
         ],
       );
     },
-    [blockingUserId, currentUserId],
+    [blockingUserId, currentUserId, t],
   );
 
   const openPostActions = useCallback(() => {
@@ -548,20 +553,20 @@ export default function PostDetailsScreen() {
 
     const buttons: AlertButton[] = [
       {
-        text: "Report Post",
+        text: t("Report Post"),
         onPress: () => setReportTarget({ id: post.id, label: "post", type: "post" }),
       },
     ];
     if (currentUserId && post.author_id !== currentUserId) {
       buttons.push({
-        text: "Block Driver",
+        text: t("Block Driver"),
         style: "destructive",
         onPress: () => confirmBlockDriver(post.author_id, profileName(author)),
       });
     }
-    buttons.push({ text: "Cancel", style: "cancel" });
-    Alert.alert("Post actions", "Choose a safety action for this post.", buttons);
-  }, [author, confirmBlockDriver, confirmDeletePost, currentUserId, isAuthor, post]);
+    buttons.push({ text: t("Cancel"), style: "cancel" });
+    Alert.alert(t("Post actions"), t("Choose a safety action for this post."), buttons);
+  }, [author, confirmBlockDriver, confirmDeletePost, currentUserId, isAuthor, post, t]);
 
   const openCommentActions = useCallback(
     (comment: CommentViewModel) => {
@@ -574,27 +579,27 @@ export default function PostDetailsScreen() {
       const name = profileName(comment.author);
       const buttons: AlertButton[] = [
         {
-          text: "Report Comment",
+          text: t("Report Comment"),
           onPress: () =>
             setReportTarget({ id: comment.id, label: "comment", type: "comment" }),
         },
         {
-          text: "Block Driver",
+          text: t("Block Driver"),
           style: "destructive",
           onPress: () => confirmBlockDriver(comment.author_id, name),
         },
       ];
       if (isAuthor) {
         buttons.push({
-          text: "Delete Comment",
+          text: t("Delete Comment"),
           style: "destructive",
           onPress: () => confirmDeleteComment(comment),
         });
       }
-      buttons.push({ text: "Cancel", style: "cancel" });
-      Alert.alert("Comment actions", "Choose an action for this comment.", buttons);
+      buttons.push({ text: t("Cancel"), style: "cancel" });
+      Alert.alert(t("Comment actions"), t("Choose an action for this comment."), buttons);
     },
-    [confirmBlockDriver, confirmDeleteComment, currentUserId, isAuthor, submittingComment],
+    [confirmBlockDriver, confirmDeleteComment, currentUserId, isAuthor, submittingComment, t],
   );
 
   return (
@@ -604,18 +609,18 @@ export default function PostDetailsScreen() {
         keyboardVerticalOffset={8}
         style={styles.flex}>
         <View style={styles.header}>
-          <HeaderButton icon="chevron-back" label="Go back" onPress={() => router.back()} />
-          <Text style={styles.headerTitle}>POST</Text>
+          <HeaderButton icon="chevron-back" label={t("Go back")} onPress={() => router.back()} />
+          <Text style={styles.headerTitle}>{t("POST")}</Text>
           <View style={styles.headerActions}>
             <HeaderButton
               icon={sharing ? "checkmark" : "share-social-outline"}
-              label="Share post"
+              label={t("Share post")}
               onPress={() => void sharePost()}
             />
             {post ? (
               <HeaderButton
                 icon={blockingUserId ? "hourglass-outline" : "ellipsis-horizontal"}
-                label="Post actions"
+                label={t("Post actions")}
                 onPress={openPostActions}
               />
             ) : null}
@@ -627,21 +632,21 @@ export default function PostDetailsScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           {loading ? (
-            <StateCard loading message="Loading post…" />
+            <StateCard loading message={t("Loading post…")} />
           ) : notFound ? (
             <StateCard
-              message="This post is unavailable or private."
+              message={t("This post is unavailable or private.")}
               onPress={() => router.replace("/(tabs)/profile")}
-              title="Post not found"
+              title={t("Post not found")}
             />
           ) : post ? (
             <>
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 onPress={() =>
                   router.push({ pathname: "/driver-profile/[id]", params: { id: post.author_id } })
                 }
-                style={({ pressed }) => [styles.authorRow, pressed && styles.pressed]}>
+                style={[styles.authorRow]}>
                 <ProfileAvatar profile={author} size={44} />
                 <View style={styles.authorCopy}>
                   <Text style={styles.authorName}>{profileName(author)}</Text>
@@ -650,9 +655,13 @@ export default function PostDetailsScreen() {
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-              </Pressable>
+              </NoxaMotionPressable>
 
-              <Image source={{ uri: post.image_url }} style={styles.postImage} />
+              <NoxaMotionPressable accessibilityRole="button" accessibilityLabel={t("Open photo")}
+                 onPress={() => setSelectedPhotoId(post.id)} feedback="opacity">
+                 <Image source={{ uri: post.image_url }} style={styles.postImage} />
+                 <View pointerEvents="none" style={styles.photoExpand}><Ionicons name="expand-outline" size={20} color={colors.text} /></View>
+               </NoxaMotionPressable>
 
               <View style={styles.actionRow}>
                 <View style={styles.actionLeft}>
@@ -660,17 +669,17 @@ export default function PostDetailsScreen() {
                     active={liked}
                     activeIcon="heart"
                     icon="heart-outline"
-                    label={liked ? "Unlike post" : "Like post"}
+                    label={liked ? t("Unlike post") : t("Like post")}
                     onPress={() => void toggleLike()}
                   />
                   <ActionButton
                     icon="chatbubble-outline"
-                    label="Write a comment"
+                    label={t("Write a comment")}
                     onPress={() => inputRef.current?.focus()}
                   />
                   <ActionButton
                     icon="paper-plane-outline"
-                    label="Share post"
+                    label={t("Share post")}
                     onPress={() => void sharePost()}
                   />
                 </View>
@@ -678,7 +687,7 @@ export default function PostDetailsScreen() {
                   active={saved}
                   activeIcon="bookmark"
                   icon="bookmark-outline"
-                  label={saved ? "Remove bookmark" : "Save post"}
+                  label={saved ? t("Remove bookmark") : t("Save post")}
                   onPress={() => void toggleSaved()}
                 />
               </View>
@@ -699,7 +708,7 @@ export default function PostDetailsScreen() {
 
               <View style={styles.commentsSection}>
                 <View style={styles.commentsHeading}>
-                  <Text style={styles.sectionTitle}>COMMENTS</Text>
+                  <Text style={styles.sectionTitle}>{t("COMMENTS")}</Text>
                   <Text style={styles.sectionCount}>{comments.length}</Text>
                 </View>
                 {comments.length ? (
@@ -726,8 +735,8 @@ export default function PostDetailsScreen() {
                 ) : (
                   <View style={styles.emptyComments}>
                     <Ionicons name="chatbubbles-outline" size={25} color={colors.textQuiet} />
-                    <Text style={styles.emptyTitle}>Start the conversation</Text>
-                    <Text style={styles.emptyText}>Be the first driver to comment.</Text>
+                    <Text style={styles.emptyTitle}>{t("Start the conversation")}</Text>
+                    <Text style={styles.emptyText}>{t("Be the first driver to comment.")}</Text>
                   </View>
                 )}
               </View>
@@ -737,9 +746,9 @@ export default function PostDetailsScreen() {
           {error ? (
             <View style={styles.errorCard}>
               <Text style={styles.errorText}>{error}</Text>
-              <Pressable accessibilityRole="button" onPress={() => void loadPost(false)} style={styles.retryButton}>
-                <Text style={styles.retryText}>RETRY</Text>
-              </Pressable>
+              <NoxaMotionPressable accessibilityRole="button" onPress={() => void loadPost(false)} style={styles.retryButton}>
+                <Text style={styles.retryText}>{t("RETRY")}</Text>
+              </NoxaMotionPressable>
             </View>
           ) : null}
         </ScrollView>
@@ -748,10 +757,10 @@ export default function PostDetailsScreen() {
           <View style={styles.composerShell}>
             {replyTarget ? (
               <View style={styles.replyingRow}>
-                <Text style={styles.replyingText}>Replying to {profileName(replyTarget)}</Text>
-                <Pressable accessibilityRole="button" style={styles.replyCancel} accessibilityLabel="Cancel reply" onPress={() => setReplyTarget(null)}>
+                <Text style={styles.replyingText}>{t("Replying to")}{profileName(replyTarget)}</Text>
+                <NoxaMotionPressable accessibilityRole="button" style={styles.replyCancel} accessibilityLabel={t("Cancel reply")} onPress={() => setReplyTarget(null)}>
                   <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-                </Pressable>
+                </NoxaMotionPressable>
               </View>
             ) : null}
             <View style={styles.composerRow}>
@@ -759,33 +768,34 @@ export default function PostDetailsScreen() {
                 maxLength={1000}
                 multiline
                 onChangeText={setCommentBody}
-                placeholder="Add a comment…"
+                placeholder={t("Add a comment…")}
                 placeholderTextColor={colors.textMuted}
                 ref={inputRef}
                 selectionColor={colors.primary}
                 style={styles.composerInput}
                 value={commentBody}
               />
-              <Pressable
-                accessibilityLabel="Post comment"
+              <NoxaMotionPressable
+                accessibilityLabel={t("Post comment")}
                 accessibilityRole="button"
                 disabled={!commentBody.trim() || submittingComment}
                 onPress={() => void submitComment()}
-                style={({ pressed }) => [
+                style={[
                   styles.sendButton,
                   (!commentBody.trim() || submittingComment) && styles.disabled,
-                  pressed && styles.pressed,
                 ]}>
                 {submittingComment ? (
                   <ActivityIndicator color={colors.text} size="small" />
                 ) : (
                   <Ionicons name="arrow-up" size={19} color={colors.text} />
                 )}
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
           </View>
         ) : null}
       </KeyboardAvoidingView>
+      <NoxaPhotoViewer photos={post && post.id === postId && !loading && !notFound && post.image_url ? [{ id: post.id, uri: post.image_url }] : []}
+        selectedId={selectedPhotoId} onSelect={setSelectedPhotoId} onClose={() => setSelectedPhotoId(null)} />
       <ReportModal
         onClose={() => setReportTarget(null)}
         targetId={reportTarget?.id ?? null}
@@ -807,13 +817,13 @@ function HeaderButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={label}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
+      style={[styles.headerButton]}>
       <Ionicons name={icon} size={21} color={colors.text} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -831,17 +841,17 @@ function ActionButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={label}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+      style={[styles.actionButton]}>
       <Ionicons
         name={active && activeIcon ? activeIcon : icon}
         size={25}
         color={active ? colors.primaryHover : colors.text}
       />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -864,12 +874,13 @@ function CommentItem({
   onOpenProfile: () => void;
   onReply: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <View style={[styles.commentRow, index > 0 && styles.commentBorder]}>
-      <Pressable accessibilityRole="button" onPress={onOpenProfile}>
+      <NoxaMotionPressable accessibilityRole="button" onPress={onOpenProfile}>
         <ProfileAvatar profile={comment.author} size={38} />
-      </Pressable>
-      <Pressable disabled={disabled} delayLongPress={450} onLongPress={onDelete} style={styles.commentMain}>
+      </NoxaMotionPressable>
+      <NoxaMotionPressable disabled={disabled} delayLongPress={450} onLongPress={onDelete} style={styles.commentMain}>
         <Text style={styles.commentBody}>
           <Text style={styles.commentAuthor}>{profileName(comment.author)} </Text>
           {comment.replyTo ? (
@@ -884,17 +895,17 @@ function CommentItem({
               {comment.likeCount} {comment.likeCount === 1 ? "like" : "likes"}
             </Text>
           ) : null}
-          <Pressable accessibilityRole="button" disabled={disabled} onPress={onReply}>
-            <Text style={styles.replyButtonText}>Reply</Text>
-          </Pressable>
+          <NoxaMotionPressable accessibilityRole="button" disabled={disabled} onPress={onReply}>
+            <Text style={styles.replyButtonText}>{t("Reply")}</Text>
+          </NoxaMotionPressable>
         </View>
-      </Pressable>
-      <Pressable
-        accessibilityLabel={comment.likedByMe ? "Unlike comment" : "Like comment"}
+      </NoxaMotionPressable>
+      <NoxaMotionPressable
+        accessibilityLabel={comment.likedByMe ? t("Unlike comment") : t("Like comment")}
         accessibilityRole="button"
         disabled={busy || disabled}
         onPress={onLike}
-        style={({ pressed }) => [styles.commentLike, pressed && styles.pressed]}>
+        style={[styles.commentLike]}>
         {busy ? (
           <ActivityIndicator color={colors.textMuted} size="small" />
         ) : (
@@ -904,7 +915,7 @@ function CommentItem({
             color={comment.likedByMe ? colors.primaryHover : colors.textMuted}
           />
         )}
-      </Pressable>
+      </NoxaMotionPressable>
     </View>
   );
 }
@@ -920,12 +931,13 @@ function StateCard({
   onPress?: () => void;
   title?: string;
 }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.stateCard}>
       {loading ? <ActivityIndicator color={colors.primary} /> : null}
       {title ? <Text style={styles.stateTitle}>{title}</Text> : null}
       <Text style={styles.stateText}>{message}</Text>
-      {onPress ? <NoxaButton onPress={onPress} size="md" title="Back to Profile" /> : null}
+      {onPress ? <NoxaButton onPress={onPress} size="md" title={t("Back to Profile")} /> : null}
     </View>
   );
 }
@@ -983,6 +995,7 @@ const styles = StyleSheet.create({
   },
   avatarInitials: { color: colors.text, fontWeight: "900" },
   postImage: { width: "100%", aspectRatio: 1, backgroundColor: colors.surfaceSoft },
+  photoExpand: { position: "absolute", bottom: 12, right: 12, width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.64)" },
   actionRow: {
     minHeight: 58,
     flexDirection: "row",

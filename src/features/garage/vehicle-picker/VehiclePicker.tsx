@@ -1,7 +1,12 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import { NoxaButton, NoxaInput } from '@/src/components/ui';
+import { normalizeManualVehicleIdentity } from './identity';
 
 import {
   getCatalogVehicleGeneration,
@@ -32,6 +37,8 @@ import { YearCard } from './components/YearCard';
 import { pickerMotion } from './motion';
 
 type VehiclePickerProps = {
+  quickSetup?: boolean;
+  initialSelection?: VehiclePickerSelection | null;
   onCancel: () => void;
   onComplete: (selection: VehiclePickerSelection) => void;
   onManualEntry?: (vehicleType: SupportedVehicleType | null) => void;
@@ -45,6 +52,7 @@ const stepNumber: Partial<Record<VehiclePickerStep, number>> = {
   generation: 4,
   year: 5,
   confirm: 6,
+  manual: 4,
 };
 
 const preferredPopularMakeIds: Record<SupportedVehicleType, string[]> = {
@@ -57,12 +65,15 @@ function matchesQuery(label: string, query: string) {
 }
 
 function SearchField({ onChangeText, placeholder, value }: { onChangeText: (value: string) => void; placeholder: string; value: string }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.searchWrap}>
       <Ionicons name="search" size={18} color={colors.textMuted} />
       <TextInput
         autoCapitalize="none"
         autoCorrect={false}
+        accessibilityLabel={placeholder}
+        returnKeyType="search"
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={colors.textQuiet}
@@ -70,27 +81,38 @@ function SearchField({ onChangeText, placeholder, value }: { onChangeText: (valu
         value={value}
       />
       {value ? (
-        <Pressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => onChangeText('')}>
+        <NoxaMotionPressable accessibilityLabel={t("Clear search")} accessibilityRole="button" onPress={() => onChangeText('')}>
           <Ionicons name="close-circle" size={18} color={colors.textQuiet} />
-        </Pressable>
+        </NoxaMotionPressable>
       ) : null}
     </View>
   );
 }
 
 function ManualEntryAction({ onPress }: { onPress: () => void }) {
+  const { t } = useLanguage();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.manualAction, pressed && styles.pressed]}>
+    <NoxaMotionPressable accessibilityRole="button" onPress={onPress} style={[styles.manualAction]}>
       <Ionicons name="create-outline" size={17} color={colors.textMuted} />
-      <Text style={styles.manualText}>CAN’T FIND IT? ADD MANUALLY</Text>
-    </Pressable>
+      <Text style={styles.manualText}>{t("CAN’T FIND IT? ADD MANUALLY")}</Text>
+    </NoxaMotionPressable>
   );
 }
 
-export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: VehiclePickerProps) {
-  const [step, setStep] = useState<VehiclePickerStep>('type');
-  const [selection, setSelection] = useState<VehiclePickerSelection>(emptyVehiclePickerSelection);
+export function VehiclePicker({ quickSetup = false, initialSelection = null, onCancel, onComplete, onManualEntry, onSkip }: VehiclePickerProps) {
+  const { t } = useLanguage();
+  const [step, setStep] = useState<VehiclePickerStep>(initialSelection?.manualIdentity ? 'manual' : initialSelection?.year ? 'year' : 'type');
+  const [selection, setSelection] = useState<VehiclePickerSelection>(initialSelection ? { ...initialSelection, generationId: quickSetup ? null : initialSelection.generationId } : emptyVehiclePickerSelection);
   const [query, setQuery] = useState('');
+  const [manualBrand, setManualBrand] = useState(initialSelection?.manualIdentity?.brand ?? '');
+  const [manualModel, setManualModel] = useState(initialSelection?.manualIdentity?.model ?? '');
+  const [manualYear, setManualYear] = useState(initialSelection?.manualIdentity && initialSelection.year ? String(initialSelection.year) : '');
+  const [manualBackStep, setManualBackStep] = useState<VehiclePickerStep>('make');
+  const [direction, setDirection] = useState<'forward' | 'back'>('forward');
+  const scrollRef = useRef<ScrollView>(null);
+  const reduceMotion = useReducedMotion();
+  useEffect(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); }, [step]);
+  function feedback() { setDirection('forward'); if (!reduceMotion) void Haptics.selectionAsync().catch(() => undefined); }
 
   const make = selection.vehicleType && selection.makeId
     ? getCatalogVehicleMake(selection.vehicleType, selection.makeId)
@@ -147,12 +169,14 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
   }, [makeItems, popularMakes]);
 
   const selectType = (vehicleType: SupportedVehicleType) => {
+    feedback();
     setSelection({ ...emptyVehiclePickerSelection, vehicleType });
     setQuery('');
     setStep('make');
   };
 
   const selectMake = (makeId: string) => {
+    feedback();
     setSelection((current) => ({ ...current, makeId, modelId: null, generationId: null, year: null }));
     setQuery('');
     setStep('model');
@@ -160,24 +184,52 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
 
   const selectModel = (modelId: string) => {
     if (!selection.vehicleType || !selection.makeId) return;
+    feedback();
     const hasGenerations = hasVehiclePickerGenerationStep(selection.vehicleType, selection.makeId, modelId);
     setSelection((current) => ({ ...current, modelId, generationId: null, year: null }));
     setQuery('');
-    setStep(hasGenerations ? 'generation' : 'year');
+    setStep(!quickSetup && hasGenerations ? 'generation' : 'year');
   };
 
   const selectGeneration = (generationId: string) => {
+    feedback();
     setSelection((current) => ({ ...current, generationId, year: null }));
     setStep('year');
   };
 
   const selectYear = (year: number) => {
+    feedback();
+    if (quickSetup && selection.vehicleType && selection.makeId && selection.modelId) {
+      // Only resolve a generation when catalog year data identifies exactly one.
+      const matches = generationItems.filter(item => getVehicleYearPickerItems(selection.vehicleType!, selection.makeId!, selection.modelId!, item.generationId).some(candidate => candidate.year === year));
+      const next = { ...selection, year, generationId: matches.length === 1 ? matches[0].generationId : null };
+      setSelection(next);
+      onComplete(next);
+      return;
+    }
     setSelection((current) => ({ ...current, year }));
     setStep('confirm');
   };
 
+  const openManual = () => {
+    if (!selection.vehicleType) return;
+    if (onManualEntry) { onManualEntry(selection.vehicleType); return; }
+    setManualBrand(make?.name ?? (step === 'make' ? query.trim() : ''));
+    setManualModel(model?.name ?? (step === 'model' ? query.trim() : ''));
+    setManualYear(selection.year ? String(selection.year) : '');
+    setManualBackStep(step);
+    setDirection('forward');
+    setStep('manual');
+  };
+  const manualValue = normalizeManualVehicleIdentity(manualBrand, manualModel, manualYear);
   const goBack = () => {
+    setDirection('back');
     setQuery('');
+    if (step === 'manual') {
+      if (selection.manualIdentity) { setSelection({ ...emptyVehiclePickerSelection, vehicleType: selection.vehicleType }); setStep('make'); }
+      else setStep(manualBackStep);
+      return;
+    }
     if (step === 'type') {
       onCancel();
       return;
@@ -198,11 +250,11 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
       return;
     }
     if (step === 'year') {
-      if (selection.generationId) {
+      if (selection.generationId && !quickSetup) {
         setSelection((current) => ({ ...current, generationId: null, year: null }));
         setStep('generation');
       } else {
-        setSelection((current) => ({ ...current, modelId: null, year: null }));
+        setSelection((current) => ({ ...current, modelId: null, generationId: null, year: null }));
         setStep('model');
       }
       return;
@@ -213,8 +265,8 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
     }
   };
 
-  const progress = stepNumber[step] ?? 1;
-  const progressWidth = `${Math.min(progress, 6) / 6 * 100}%` as `${number}%`;
+  const progress = quickSetup ? (step === 'year' ? 4 : stepNumber[step] ?? 1) : stepNumber[step] ?? 1;
+  const progressWidth = `${Math.min(progress, quickSetup ? 5 : 6) / (quickSetup ? 5 : 6) * 100}%` as `${number}%`;
   const hasMakeQuery = query.trim().length > 0;
 
   return (
@@ -224,39 +276,37 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         {step === 'type' ? (
           <VehiclePickerStage
-            eyebrow="NOXA GARAGE"
+            direction={direction}
+            eyebrow={t("NOXA GARAGE")}
             onBack={goBack}
-            subtitle="Start with the machine that represents you."
-            title="What do you drive?">
+            subtitle={t("Start with the machine that represents you.")}
+            title={t("What do you drive?")}>
             <View style={styles.stack}>
               {getVehicleTypePickerItems().map((item) => (
                 <VehicleTypeCard key={item.motionKey} item={item} onPress={() => selectType(item.vehicleType)} />
               ))}
             </View>
-            {onSkip ? (
-              <Pressable accessibilityRole="button" onPress={onSkip} style={({ pressed }) => [styles.skipAction, pressed && styles.pressed]}>
-                <Text style={styles.skipText}>SKIP FOR NOW</Text>
-              </Pressable>
-            ) : null}
           </VehiclePickerStage>
         ) : null}
 
         {step === 'make' && selection.vehicleType ? (
           <VehiclePickerStage
-            eyebrow={selection.vehicleType === 'car' ? 'CAR' : 'MOTORCYCLE'}
+            direction={direction}
+            eyebrow={selection.vehicleType === 'car' ? t("CAR") : t("MOTORCYCLE")}
             onBack={goBack}
-            subtitle="Search or pick a familiar manufacturer."
-            title="Choose make">
-            <SearchField onChangeText={setQuery} placeholder="Search make" value={query} />
+            subtitle={t("Search or choose a manufacturer.")}
+            title={t("Choose make")}>
+            <SearchField onChangeText={setQuery} placeholder={t("Search make")} value={query} />
 
             {hasMakeQuery ? (
               <View style={styles.sectionBlock}>
-                <Text style={styles.sectionLabel}>SEARCH RESULTS</Text>
+                <Text style={styles.sectionLabel}>{t("SEARCH RESULTS")}</Text>
                 <View style={styles.stack}>
                   {filteredMakes.map((item) => (
                     <MakeCard key={item.motionKey} item={item} onPress={() => selectMake(item.makeId)} />
@@ -266,7 +316,7 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
             ) : (
               <>
                 <View style={styles.sectionBlock}>
-                  <Text style={styles.sectionLabel}>POPULAR</Text>
+                  <Text style={styles.sectionLabel}>{t("POPULAR")}</Text>
                   <View style={styles.popularGrid}>
                     {popularMakes.map((item) => (
                       <View key={`${item.motionKey}:popular-cell`} style={styles.popularCell}>
@@ -278,7 +328,7 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
 
                 {otherMakes.length > 0 ? (
                   <View style={styles.sectionBlock}>
-                    <Text style={styles.sectionLabel}>MORE MAKES</Text>
+                    <Text style={styles.sectionLabel}>{t("MORE MAKES")}</Text>
                     <View style={styles.stack}>
                       {otherMakes.map((item) => (
                         <MakeCard key={item.motionKey} item={item} onPress={() => selectMake(item.makeId)} />
@@ -289,35 +339,37 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
               </>
             )}
 
-            {filteredMakes.length === 0 ? <Text style={styles.emptyText}>No matching makes.</Text> : null}
-            {onManualEntry ? <ManualEntryAction onPress={() => onManualEntry(selection.vehicleType)} /> : null}
+            {filteredMakes.length === 0 ? <Text style={styles.emptyText}>{t("No matching makes.")}</Text> : null}
+            <ManualEntryAction onPress={openManual} />
           </VehiclePickerStage>
         ) : null}
 
         {step === 'model' && selection.vehicleType && selection.makeId ? (
           <VehiclePickerStage
-            eyebrow={make?.name ?? 'MODEL'}
+            direction={direction}
+            eyebrow={make?.name ?? t("MODEL")}
             onBack={goBack}
-            subtitle="Choose the exact model."
-            title="Choose model">
+            subtitle={t("Select your model.")}
+            title={t("Choose model")}>
             <VehicleIdentityPreview make={make?.name} vehicleType={selection.vehicleType} />
-            <SearchField onChangeText={setQuery} placeholder="Search model" value={query} />
+            <SearchField onChangeText={setQuery} placeholder={t("Search model")} value={query} />
             <View style={styles.stack}>
               {filteredModels.map((item) => (
                 <ModelCard key={item.motionKey} item={item} onPress={() => selectModel(item.modelId)} />
               ))}
             </View>
-            {filteredModels.length === 0 ? <Text style={styles.emptyText}>No matching models.</Text> : null}
-            {onManualEntry ? <ManualEntryAction onPress={() => onManualEntry(selection.vehicleType)} /> : null}
+            {filteredModels.length === 0 ? <Text style={styles.emptyText}>{t("No matching models.")}</Text> : null}
+            <ManualEntryAction onPress={openManual} />
           </VehiclePickerStage>
         ) : null}
 
         {step === 'generation' && selection.vehicleType && selection.makeId && selection.modelId ? (
           <VehiclePickerStage
-            eyebrow={model?.name ?? 'GENERATION'}
+            direction={direction}
+            eyebrow={model?.name ?? t("GENERATION")}
             onBack={goBack}
-            subtitle="Pick the generation that matches your vehicle."
-            title="Choose generation">
+            subtitle={t("Pick the generation that matches your vehicle.")}
+            title={t("Choose generation")}>
             <VehicleIdentityPreview make={make?.name} model={model?.name} vehicleType={selection.vehicleType} />
             <View style={styles.stack}>
               {generationItems.map((item) => (
@@ -329,10 +381,11 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
 
         {step === 'year' && selection.vehicleType && selection.makeId && selection.modelId ? (
           <VehiclePickerStage
-            eyebrow={generation?.label ?? model?.name ?? 'YEAR'}
+            direction={direction}
+            eyebrow={generation?.label ?? model?.name ?? t("YEAR")}
             onBack={goBack}
-            subtitle="Choose the production year."
-            title="Choose year">
+            subtitle={t("Choose the production year.")}
+            title={t("Choose year")}>
             <VehicleIdentityPreview
               generation={generation?.label}
               make={make?.name}
@@ -346,40 +399,59 @@ export function VehiclePicker({ onCancel, onComplete, onManualEntry, onSkip }: V
                 </View>
               ))}
             </View>
+            <ManualEntryAction onPress={openManual} />
+          </VehiclePickerStage>
+        ) : null}
+
+        {step === 'manual' && selection.vehicleType ? (
+          <VehiclePickerStage direction={direction} eyebrow={t("YOUR VEHICLE")} title={t("Add vehicle manually")}
+            subtitle={t("Enter your actual make, model and year if the catalog does not match.")} onBack={goBack}>
+            <NoxaInput label={t("Brand · required")} value={manualBrand} onChangeText={setManualBrand} maxLength={60} autoCapitalize="words" />
+            <NoxaInput label={t("Model")} value={manualModel} onChangeText={setManualModel} maxLength={60} autoCapitalize="words" />
+            <NoxaInput label={t("Year")} value={manualYear} onChangeText={setManualYear} maxLength={4} keyboardType="number-pad" />
+            <Text style={styles.emptyText}>{t("Use a four-digit year. Manual details do not change the shared catalog.")}</Text>
+            <NoxaButton fullWidth title={t("Continue")} disabled={!manualValue} onPress={() => {
+              if (!manualValue || !selection.vehicleType) return;
+              onComplete({ ...emptyVehiclePickerSelection, vehicleType: selection.vehicleType, year: manualValue.year,
+                manualIdentity: { brand: manualValue.brand, model: manualValue.model } });
+            }} />
           </VehiclePickerStage>
         ) : null}
 
         {step === 'confirm' && selection.vehicleType && selection.makeId && selection.modelId && selection.year ? (
           <VehiclePickerStage
-            eyebrow="YOUR VEHICLE"
+            direction={direction}
+            eyebrow={t("YOUR VEHICLE")}
             onBack={goBack}
-            subtitle="Confirm the identity before adding details."
-            title="Looks right?">
+            subtitle={t("Confirm the identity before adding details.")}
+            title={t("Looks right?")}>
             <View style={styles.confirmCard}>
               <View style={styles.confirmTopline}>
                 <View style={styles.confirmIcon}>
                   <VehicleTypeIcon vehicleType={selection.vehicleType} size={24} color={colors.primaryHover} />
                 </View>
-                <Text style={styles.confirmEyebrow}>{selection.vehicleType === 'motorcycle' ? 'MOTORCYCLE' : 'CAR'}</Text>
+                <Text style={styles.confirmEyebrow}>{selection.vehicleType === 'motorcycle' ? t("MOTORCYCLE") : t("CAR")}</Text>
               </View>
               <Text style={styles.confirmTitle}>{[make?.name, model?.name].filter(Boolean).join(' ')}</Text>
               <Text style={styles.confirmMeta}>{[generation?.label, selection.year].filter(Boolean).join(' · ')}</Text>
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 onPress={() => onComplete(selection)}
-                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
-                <Text style={styles.primaryButtonText}>USE THIS VEHICLE</Text>
+                style={[styles.primaryButton]}>
+                <Text style={styles.primaryButtonText}>{t("USE THIS VEHICLE")}</Text>
                 <Ionicons name="arrow-forward" size={17} color={colors.text} />
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
           </VehiclePickerStage>
         ) : null}
       </ScrollView>
+      {onSkip ? <View style={styles.skipFooter}><NoxaButton fullWidth variant="secondary" title={t("Skip vehicle for now")} onPress={onSkip} /></View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  skipFooter: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, paddingTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -395,7 +467,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xl,
-    paddingBottom: 120,
+    paddingBottom: spacing.xxl,
   },
   stack: {
     gap: spacing.sm,

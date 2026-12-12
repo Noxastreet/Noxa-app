@@ -1,0 +1,46 @@
+name: Isolated Supabase Storage API QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/isolated-storage-api-qa.yml'
+      - 'scripts/test-isolated-storage-api.mjs'
+      - 'supabase/migrations/**'
+permissions:
+  contents: read
+concurrency:
+  group: isolated-storage-api-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start disposable Supabase
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/noxa-storage"
+          npx --yes supabase@2.121.0 init --workdir "$RUNNER_TEMP/noxa-storage"
+          mkdir -p "$RUNNER_TEMP/noxa-storage/supabase/migrations"
+          for migration in 20260711123954_create_profiles.sql 20260711133446_create_vehicles.sql 20260711213200_create_vehicle_images_bucket.sql 20261211001753_private_vehicle_image_storage.sql; do
+            cp "supabase/migrations/$migration" "$RUNNER_TEMP/noxa-storage/supabase/migrations/"
+          done
+          # Local only; never load production notification or cron migrations.
+          npx --yes supabase@2.121.0 start --workdir "$RUNNER_TEMP/noxa-storage" --exclude realtime,studio,postgres-meta,edge-runtime,logflare,vector,supavisor
+      - name: Test real Storage API as two synthetic users
+        run: |
+          set -euo pipefail
+          npx --yes supabase@2.121.0 status --workdir "$RUNNER_TEMP/noxa-storage" -o json | node scripts/test-isolated-storage-api.mjs
+      - name: Remove disposable test environment
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/noxa-storage/supabase/config.toml" ]; then
+            npx --yes supabase@2.121.0 stop --workdir "$RUNNER_TEMP/noxa-storage" --no-backup
+          fi

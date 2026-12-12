@@ -1,4 +1,7 @@
+import { getLanguage } from '@/src/i18n/language';
 import { FunctionsHttpError } from '@supabase/supabase-js';
+import { isPlausibleRoadGeometry } from './runtime/routeProgress';
+import { getGroupDriveLifecycleFlags } from './driveLifecycle';
 
 import {
   isJwtValidationError,
@@ -43,6 +46,9 @@ function publicGroupDriveError(error: { code?: string; message?: string } | null
   if (/2 to 8 drivers|up to 8 drivers/i.test(message)) {
     return 'Drive Together supports 2 to 8 drivers.';
   }
+  if (/Finish or leave the current Drive Together lobby/i.test(message)) return 'Finish or leave the current Drive Together lobby first.';
+  if (/Invite at least one driver before starting/i.test(message)) return 'Wait for at least one driver to join.';
+  if (/Choose a destination before starting/i.test(message)) return 'Choose a destination before starting the drive.';
   if (/destination changed/i.test(message)) {
     return 'The destination changed. Recalculating your route.';
   }
@@ -134,25 +140,32 @@ export async function listMyGroupDrives(): Promise<GroupDriveListItem[]> {
   const invitationByDrive = new Map(
     (pendingRows ?? []).map((row) => [String(row.drive_session_id), String(row.id)]),
   );
-  return rows.map((row) => ({
+  return rows.map((row) => {
+    const sessionStatus = row.session_status as GroupDriveListItem['sessionStatus'];
+    const scheduledStartAt = (row.scheduled_start_at as string | null) ?? null;
+    const updatedAt = String(row.updated_at);
+    const lifecycle = getGroupDriveLifecycleFlags(sessionStatus, scheduledStartAt, updatedAt);
+    return {
     driveSessionId: String(row.drive_session_id),
     title: String(row.title ?? 'Group Drive'),
-    sessionStatus: row.session_status as GroupDriveListItem['sessionStatus'],
+    sessionStatus,
     myRole: (row.my_role as GroupDriveListItem['myRole']) ?? null,
     myParticipantStatus:
       (row.my_participant_status as GroupDriveListItem['myParticipantStatus']) ?? null,
     myInvitationStatus:
       (row.my_invitation_status as GroupDriveListItem['myInvitationStatus']) ?? null,
     invitationId: invitationByDrive.get(String(row.drive_session_id)) ?? null,
-    scheduledStartAt: (row.scheduled_start_at as string | null) ?? null,
+    scheduledStartAt,
     startedAt: (row.started_at as string | null) ?? null,
     completedAt: (row.completed_at as string | null) ?? null,
     routeDistanceMeters:
       row.route_distance_meters === null ? null : Number(row.route_distance_meters),
     routeDurationSeconds:
       row.route_duration_seconds === null ? null : Number(row.route_duration_seconds),
-    updatedAt: String(row.updated_at),
-  }));
+    updatedAt,
+    ...lifecycle,
+  };
+  });
 }
 
 export async function createDriveSession(title: string, description: string) {
@@ -205,7 +218,7 @@ export async function createQuickDriveRoom(
   destination: { latitude: number; longitude: number; label: string },
 ): Promise<DriveTogetherRoomCreateResult> {
   const result = await rpc<Record<string, unknown>>(
-    'noxa_create_quick_drive_with_destination',
+    'noxa_create_quick_lobby_with_destination',
     {
       target_user_ids: targetUserIds,
       destination_latitude: destination.latitude,
@@ -221,6 +234,10 @@ export async function createQuickDriveRoom(
     throw new Error('Drive Together could not be created.');
   }
   return { driveSessionId, invitationIds };
+}
+
+export async function startQuickDriveLobby(driveSessionId: string) {
+  return rpc<boolean>('noxa_start_quick_lobby', { target_drive_session_id: driveSessionId });
 }
 
 export async function inviteQuickDriveUser(driveSessionId: string, userId: string) {
@@ -347,6 +364,21 @@ export async function findMyActiveQuickDriveId() {
   return sessionsResult.data?.[0]?.id ? String(sessionsResult.data[0].id) : null;
 }
 
+// Reconnect a guest who accepted but whose host has not started yet.
+export async function findMyJoinedQuickDriveLobbyId() {
+  const userId = await currentUserId();
+  const membership = await supabase.from('drive_participants')
+    .select('drive_session_id').eq('user_id', userId).eq('status', 'accepted');
+  if (membership.error) throw new Error('Drive Together state could not be loaded.');
+  const ids = (membership.data ?? []).map(row => String(row.drive_session_id));
+  if (!ids.length) return null;
+  const rooms = await supabase.from('drive_sessions')
+    .select('id,updated_at').in('id', ids).eq('drive_mode', 'quick').eq('status', 'draft')
+    .order('updated_at', { ascending: false }).limit(1);
+  if (rooms.error) throw new Error('Drive Together state could not be loaded.');
+  return rooms.data?.[0]?.id ? String(rooms.data[0].id) : null;
+}
+
 export async function findMyWaitingQuickDrive() {
   const userId = await currentUserId();
   const sessionResult = await supabase
@@ -402,10 +434,21 @@ export async function updateDriveDetails(
 
 export async function calculateDriveRoute(
   points: { latitude: number; longitude: number }[],
+  signal?: AbortSignal,
 ): Promise<DriveRouteResult> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  const timeout = setTimeout(abort, 15_000);
   const { data, error } = await supabase.functions.invoke<DriveRouteResult>('drive-route', {
-    body: { points },
+    body: { points, language: getLanguage() },
+    signal: controller.signal,
+  }).finally(() => {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
   });
+  if (controller.signal.aborted) throw new Error('Route request timed out or was cancelled.');
   if (error) {
     const status = error instanceof FunctionsHttpError ? error.context.status : undefined;
     if (status === 401) throw new Error('Your session expired. Sign in again, then retry.');
@@ -418,10 +461,22 @@ export async function calculateDriveRoute(
     data.geometry?.type !== 'LineString' ||
     !Array.isArray(data.geometry.coordinates) ||
     data.geometry.coordinates.length < 2 ||
-    !Number.isFinite(data.distanceMeters) ||
-    !Number.isFinite(data.durationSeconds) ||
-    !data.provider ||
-    !Array.isArray(data.maneuvers)
+    !data.geometry.coordinates.every(point =>
+      Array.isArray(point) && point.length >= 2 &&
+      typeof point[0] === 'number' && Number.isFinite(point[0]) && Math.abs(point[0]) <= 180 &&
+      typeof point[1] === 'number' && Number.isFinite(point[1]) && Math.abs(point[1]) <= 90
+    ) ||
+    !Array.isArray(data.coordinates) ||
+    data.coordinates.length !== data.geometry.coordinates.length ||
+    !data.coordinates.every((point, index) => point &&
+      point.longitude === data.geometry.coordinates[index][0] &&
+      point.latitude === data.geometry.coordinates[index][1]
+    ) ||
+    !Number.isFinite(data.distanceMeters) || data.distanceMeters <= 0 ||
+    !Number.isFinite(data.durationSeconds) || data.durationSeconds <= 0 ||
+    !['mapbox-driving-traffic', 'openrouteservice-fastest'].includes(data.provider) ||
+    !Array.isArray(data.maneuvers) ||
+    !isPlausibleRoadGeometry(points, data.coordinates, data.distanceMeters)
   ) {
     throw new Error('The route response was invalid. Please retry.');
   }

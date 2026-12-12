@@ -1,8 +1,11 @@
+import { useLanguage } from '@/src/i18n/language';
+import { useReducedMotion } from 'react-native-reanimated';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { NoxaButton, NoxaLoadingState } from '@/src/components/ui';
@@ -41,12 +44,12 @@ function ScheduleChoice({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${label}, ${active ? 'selected' : 'not selected'}`}
       accessibilityRole="radio"
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={({ pressed }) => [styles.choice, active && styles.choiceActive, pressed && styles.pressed]}>
+      style={[styles.choice, active && styles.choiceActive]}>
       <View style={[styles.choiceIcon, active && styles.choiceIconActive]}>
         <Ionicons name={icon} size={20} color={active ? colors.text : colors.textMuted} />
       </View>
@@ -55,11 +58,13 @@ function ScheduleChoice({
         <Text style={styles.choiceCaption}>{caption}</Text>
       </View>
       <Ionicons name={active ? 'radio-button-on' : 'radio-button-off'} size={21} color={active ? colors.primaryHover : colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 export default function GroupDriveScheduleScreen() {
+  const { t } = useLanguage();
+  const reduceMotion = useReducedMotion();
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const editMode = params.mode === 'edit';
@@ -142,47 +147,47 @@ export default function GroupDriveScheduleScreen() {
 
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
-      <GroupDriveHeader title={editMode ? 'EDIT TIMING' : 'SCHEDULE'} subtitle="Invite-only · no visibility toggle" />
-      {!editMode ? <GroupDriveStep current={4} label="Timing" /> : null}
+      <GroupDriveHeader title={editMode ? 'EDIT TIMING' : 'SCHEDULE'} subtitle={t("Invite-only · no visibility toggle")} />
+      {!editMode ? <GroupDriveStep current={4} label={t("Timing")} /> : null}
       <View style={styles.intro}>
         <Text style={styles.title}>{editMode ? 'Update the timing.' : 'Choose when the group gets ready.'}</Text>
-        <Text style={styles.body}>A scheduled time never starts location sharing. The host starts the Active Drive explicitly later.</Text>
+        <Text style={styles.body}>{t("A scheduled time never starts location sharing. The host starts the Active Drive explicitly later.")}</Text>
       </View>
-      {loading ? <NoxaLoadingState label="Loading schedule…" /> : (
+      {loading ? <NoxaLoadingState label={t("Loading schedule…")} /> : (
         <View accessibilityRole="radiogroup" style={styles.choices}>
           <ScheduleChoice
             active={mode === 'ready'}
-            caption="Keep the drive ready until the host starts it"
+            caption={t("Keep the drive ready until the host starts it")}
             icon="flash-outline"
-            label="When everyone is ready"
+            label={t("When everyone is ready")}
             onPress={() => setMode('ready')}
           />
           <ScheduleChoice
             active={mode === 'scheduled'}
-            caption="Show invited drivers a planned start time"
+            caption={t("Show invited drivers a planned start time")}
             icon="calendar-outline"
-            label="Schedule for later"
+            label={t("Schedule for later")}
             onPress={() => setMode('scheduled')}
           />
         </View>
       )}
       {mode === 'scheduled' && !loading ? (
         <View style={styles.pickers}>
-          <Pressable accessibilityRole="button" onPress={() => openPicker('date')} style={({ pressed }) => [styles.picker, pressed && styles.pressed]}>
-            <Text style={styles.pickerLabel}>DATE</Text>
+          <NoxaMotionPressable accessibilityRole="button" onPress={() => openPicker('date')} style={[styles.picker]}>
+            <Text style={styles.pickerLabel}>{t("DATE")}</Text>
             <Text style={styles.pickerValue}>{dateFormat.format(scheduledAt)}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => openPicker('time')} style={({ pressed }) => [styles.picker, pressed && styles.pressed]}>
-            <Text style={styles.pickerLabel}>TIME</Text>
+          </NoxaMotionPressable>
+          <NoxaMotionPressable accessibilityRole="button" onPress={() => openPicker('time')} style={[styles.picker]}>
+            <Text style={styles.pickerLabel}>{t("TIME")}</Text>
             <Text style={styles.pickerValue}>{timeFormat.format(scheduledAt)}</Text>
-          </Pressable>
+          </NoxaMotionPressable>
         </View>
       ) : null}
       <View style={styles.privacyNote}>
         <Ionicons name="shield-checkmark-outline" size={20} color={colors.primaryHover} />
         <View style={styles.privacyCopy}>
-          <Text style={styles.privacyTitle}>Invite-only access</Text>
-          <Text style={styles.privacyBody}>There is no Public or Crew-wide visibility mode in the MVP.</Text>
+          <Text style={styles.privacyTitle}>{t("Invite-only access")}</Text>
+          <Text style={styles.privacyBody}>{t("There is no Public or Crew-wide visibility mode in the MVP.")}</Text>
         </View>
       </View>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -194,13 +199,13 @@ export default function GroupDriveScheduleScreen() {
         title={editMode ? 'Save timing' : 'Review route'}
         trailingIcon={editMode ? undefined : <Ionicons name="arrow-forward" size={18} color={colors.text} />}
       />
-      <Modal animationType="fade" transparent visible={pickerMode !== null} onRequestClose={() => setPickerMode(null)}>
+      <Modal animationType={reduceMotion ? "none" : "fade"} transparent visible={pickerMode !== null} onRequestClose={() => setPickerMode(null)}>
         <View style={styles.backdrop}>
           <View style={styles.pickerSheet}>
             <View style={styles.pickerHeader}>
-              <Pressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerMode(null)}><Text style={styles.pickerAction}>Cancel</Text></Pressable>
-              <Text style={styles.pickerTitle}>Select {pickerMode}</Text>
-              <Pressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}><Text style={styles.pickerDone}>Done</Text></Pressable>
+              <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={() => setPickerMode(null)}><Text style={styles.pickerAction}>{t("Cancel")}</Text></NoxaMotionPressable>
+              <Text style={styles.pickerTitle}>{t("Select")}{pickerMode}</Text>
+              <NoxaMotionPressable accessibilityRole="button" style={styles.pickerControl} onPress={commitPicker}><Text style={styles.pickerDone}>{t("Done")}</Text></NoxaMotionPressable>
             </View>
             <DateTimePicker
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}

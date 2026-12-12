@@ -1,11 +1,13 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
 import {
   FlatList,
   type ListRenderItemInfo,
   Modal,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -50,11 +52,11 @@ function CityRow({
   selected: boolean;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={selected ? `${city.name}, selected` : city.name}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.row, !isLast && styles.rowDivider, pressed && styles.rowPressed]}>
+      style={[styles.row, !isLast && styles.rowDivider]}>
       <View style={styles.rowCopy}>
         <Text numberOfLines={1} style={styles.rowLabel}>
           {city.name}
@@ -68,22 +70,23 @@ function CityRow({
       {selected ? (
         <Ionicons color={colors.primaryHover} name="checkmark-circle" size={20} style={styles.rowCheck} />
       ) : null}
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 function FallbackRow({ onPress, query }: { onPress: () => void; query: string }) {
+  const { t } = useLanguage();
   return (
-    <Pressable
-      accessibilityLabel={`Use "${query}" as my city`}
+    <NoxaMotionPressable
+      accessibilityLabel={t("Use “{city}” as my city", { city: query })}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.fallbackRow, pressed && styles.rowPressed]}>
+      style={[styles.fallbackRow]}>
       <Ionicons color={colors.textQuiet} name="add-circle-outline" size={20} />
       <Text numberOfLines={1} style={styles.fallbackText}>
-        Use “{query}” as my city
+        {t("Use “{city}” as my city", { city: query })}
       </Text>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -93,6 +96,8 @@ type ListRow =
   | { key: string; kind: 'fallback'; query: string };
 
 export function CityPicker({ countryCode, onClose, onSelect, selectedCity, visible }: CityPickerProps) {
+  const { t } = useLanguage();
+  const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState('');
 
   const country = getCountryByCode(countryCode);
@@ -173,40 +178,40 @@ export function CityPicker({ countryCode, onClose, onSelect, selectedCity, visib
   const isEmpty = hasQuery ? filteredCities.length === 0 && !showFallback : rows.length === 0;
 
   return (
-    <Modal animationType="slide" onRequestClose={closePicker} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} visible={visible}>
+    <Modal animationType={reduceMotion ? "none" : "slide"} onRequestClose={closePicker} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} visible={visible}>
       <View style={styles.root}>
         <View style={styles.header}>
-          <Pressable
-            accessibilityLabel="Close city picker"
+          <NoxaMotionPressable
+            accessibilityLabel={t("Close city picker")}
             accessibilityRole="button"
             hitSlop={8}
             onPress={closePicker}
-            style={({ pressed }) => [styles.closeButton, pressed && styles.rowPressed]}>
+            style={[styles.closeButton]}>
             <Ionicons color={colors.text} name="close" size={22} />
-          </Pressable>
+          </NoxaMotionPressable>
           <View style={styles.headerCopy}>
-            <Text style={styles.title}>{country ? `Cities in ${country.name}` : 'City'}</Text>
-            <Text style={styles.subtitle}>Search or pick from popular cities.</Text>
+            <Text style={styles.title}>{country ? `Cities in ${country.name}` : t("City")}</Text>
+            <Text style={styles.subtitle}>{t("Search or pick from popular cities.")}</Text>
           </View>
         </View>
 
         <View style={styles.searchWrap}>
           <Ionicons color={colors.textMuted} name="search" size={18} />
           <TextInput
-            accessibilityLabel="Search cities"
+            accessibilityLabel={t("Search cities")}
             autoCapitalize="words"
             autoCorrect={false}
             maxLength={80}
             onChangeText={setQuery}
-            placeholder="Search city"
+            placeholder={t("Search city")}
             placeholderTextColor={colors.textQuiet}
             style={styles.searchInput}
             value={query}
           />
           {query ? (
-            <Pressable accessibilityLabel="Clear search" accessibilityRole="button" onPress={() => setQuery('')}>
+            <NoxaMotionPressable accessibilityLabel={t("Clear search")} accessibilityRole="button" onPress={() => setQuery('')}>
               <Ionicons color={colors.textQuiet} name="close-circle" size={18} />
-            </Pressable>
+            </NoxaMotionPressable>
           ) : null}
         </View>
 

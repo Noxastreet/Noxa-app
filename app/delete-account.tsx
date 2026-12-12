@@ -1,3 +1,5 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -5,7 +7,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -40,6 +41,7 @@ const consequences = [
 ];
 
 export default function DeleteAccountScreen() {
+  const { t } = useLanguage();
   const [userId, setUserId] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [verificationMode, setVerificationMode] = useState<VerificationMode | null>(null);
@@ -168,17 +170,17 @@ export default function DeleteAccountScreen() {
         <View style={styles.shell}>
           <NoxaHeader
             left={
-              <Pressable
-                accessibilityLabel="Go back"
+              <NoxaMotionPressable
+                accessibilityLabel={t("Go back")}
                 accessibilityRole="button"
                 disabled={deleting}
                 onPress={() => router.back()}
-                style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+                style={[styles.backButton]}>
                 <Ionicons name="chevron-back" size={22} color={colors.text} />
-              </Pressable>
+              </NoxaMotionPressable>
             }
-            title="DELETE ACCOUNT"
-            subtitle="Permanent account and data removal"
+            title={t("DELETE ACCOUNT")}
+            subtitle={t("Permanent account and data removal")}
           />
 
           <ScrollView
@@ -189,25 +191,25 @@ export default function DeleteAccountScreen() {
               <View style={styles.dangerIcon}>
                 <Ionicons name="warning" size={27} color={colors.primaryHover} />
               </View>
-              <Text style={styles.heroEyebrow}>PERMANENT ACTION</Text>
-              <Text style={styles.heroTitle}>There is no undo.</Text>
+              <Text style={styles.heroEyebrow}>{t("PERMANENT ACTION")}</Text>
+              <Text style={styles.heroTitle}>{t("There is no undo.")}</Text>
               <Text style={styles.heroText}>
-                NOXA will permanently delete the account and associated data from active systems.
+                {t("NOXA will permanently delete the account and associated data from active systems.")}
               </Text>
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>WHAT WILL HAPPEN</Text>
+              <Text style={styles.cardTitle}>{t("WHAT WILL HAPPEN")}</Text>
               {consequences.map((item) => (
                 <View key={item} style={styles.consequenceRow}>
                   <Ionicons name="remove-circle-outline" size={17} color={colors.primaryHover} />
-                  <Text style={styles.consequenceText}>{item}</Text>
+                  <Text style={styles.consequenceText}>{t(item)}</Text>
                 </View>
               ))}
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>VERIFY YOUR IDENTITY</Text>
+              <Text style={styles.cardTitle}>{t("VERIFY YOUR IDENTITY")}</Text>
               {loadingAccount ? (
                 <ActivityIndicator color={colors.primary} />
               ) : email ? (
@@ -218,7 +220,7 @@ export default function DeleteAccountScreen() {
                   </Text>
                 </View>
               ) : (
-                <Text style={styles.errorText}>Sign in again before deleting your account.</Text>
+                <Text style={styles.errorText}>{t("Sign in again before deleting your account.")}</Text>
               )}
 
               {verificationMode === 'password' ? (
@@ -226,11 +228,11 @@ export default function DeleteAccountScreen() {
                   autoCapitalize="none"
                   autoComplete="current-password"
                   editable={!deleting}
-                  label="Current Password"
+                  label={t("Current Password")}
                   onChangeText={setPassword}
                   onTogglePassword={() => setPasswordVisible((current) => !current)}
                   passwordVisible={passwordVisible}
-                  placeholder="Your NOXA password"
+                  placeholder={t("Your NOXA password")}
                   secureTextEntry={!passwordVisible}
                   textContentType="password"
                   value={password}
@@ -238,13 +240,12 @@ export default function DeleteAccountScreen() {
               ) : verificationMode === 'google' || verificationMode === 'apple' ? (
                 <View style={styles.socialVerification}>
                   <Text style={styles.verificationText}>
-                    Confirm with {verificationMode === 'google' ? 'Google' : 'Apple'} before
-                    permanently deleting this account.
+                    {t("Confirm with {provider} before permanently deleting this account.", { provider: verificationMode === 'google' ? 'Google' : 'Apple' })}
                   </Text>
                   {socialVerified ? (
                     <View accessibilityLiveRegion="polite" style={styles.verifiedRow}>
                       <Ionicons name="checkmark-circle" size={19} color={colors.success} />
-                      <Text style={styles.verifiedText}>Identity verified</Text>
+                      <Text style={styles.verifiedText}>{t("Identity verified")}</Text>
                     </View>
                   ) : verificationMode === 'google' ? (
                     <NoxaGoogleAuthButton
@@ -262,17 +263,17 @@ export default function DeleteAccountScreen() {
                     </>
                   ) : (
                     <Text style={styles.errorText}>
-                      Verify this Apple account on an iPhone before deleting it.
+                      {t("Verify this Apple account on an iPhone before deleting it.")}
                     </Text>
                   )}
                 </View>
               ) : !loadingAccount ? (
-                <Text style={styles.errorText}>Sign in again before deleting your account.</Text>
+                <Text style={styles.errorText}>{t("Sign in again before deleting your account.")}</Text>
               ) : null}
 
               <View style={styles.confirmationGroup}>
                 <Text style={styles.confirmationLabel}>
-                  TYPE <Text style={styles.confirmationWord}>DELETE</Text> TO CONFIRM
+                  {t("TYPE TO CONFIRM: {word}", { word: "DELETE" })}
                 </Text>
                 <TextInput
                   autoCapitalize="characters"
@@ -295,30 +296,27 @@ export default function DeleteAccountScreen() {
                 </View>
               ) : null}
 
-              <Pressable
+              <NoxaMotionPressable
                 accessibilityRole="button"
                 disabled={!canDelete || deleting}
                 onPress={() => void deleteAccount()}
-                style={({ pressed }) => [
+                style={[
                   styles.deleteButton,
                   (!canDelete || deleting) && styles.disabled,
-                  pressed && canDelete && !deleting && styles.pressed,
                 ]}>
                 {deleting ? (
                   <ActivityIndicator color={colors.text} />
                 ) : (
                   <>
                     <Ionicons name="trash-outline" size={19} color={colors.text} />
-                    <Text style={styles.deleteText}>DELETE ACCOUNT PERMANENTLY</Text>
+                    <Text style={styles.deleteText}>{t("DELETE ACCOUNT PERMANENTLY")}</Text>
                   </>
                 )}
-              </Pressable>
+              </NoxaMotionPressable>
             </View>
 
             <Text style={styles.footerText}>
-              If deletion cannot be completed, contact noxastreetapp@gmail.com from your registered
-              email address.
-            </Text>
+              {t("If deletion cannot be completed, contact noxastreetapp@gmail.com from your registered\n              email address.")}</Text>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

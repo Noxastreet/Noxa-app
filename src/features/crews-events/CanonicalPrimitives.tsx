@@ -1,9 +1,13 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from "@expo/vector-icons";
 import { useState, type ReactNode } from "react";
-import { ImageBackground, Pressable, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
+import { ImageBackground, type ImageStyle } from 'expo-image';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
 
 import { NoxaAvatar, NoxaButton, NoxaCutBackground } from "@/src/components/ui";
-import { colors, geometry, radius, spacing, typography } from "@/src/theme";
+import { colors, geometry, spacing, typography } from "@/src/theme";
 
 export type CanonicalProfile = {
   id: string;
@@ -87,7 +91,10 @@ export function CanonicalArtwork({
       <ImageBackground
         onError={() => setFailedUri(uri)}
         source={{ uri }}
-        resizeMode="cover"
+        cachePolicy={remoteImageCachePolicy(uri)}
+        recyclingKey={uri}
+        allowDownscaling
+        contentFit="cover"
         style={[styles.artwork, style]}
         imageStyle={[styles.artworkImage, imageStyle]}
       >
@@ -179,14 +186,14 @@ export function CanonicalSectionHeader({
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {action ? (
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole={onAction ? "button" : undefined}
           disabled={!onAction}
           onPress={onAction}
-          style={({ pressed }) => [styles.sectionActionTarget, pressed && styles.pressed]}
+          style={styles.sectionActionTarget}
         >
           <Text style={styles.sectionAction}>{action}</Text>
-        </Pressable>
+        </NoxaMotionPressable>
       ) : null}
     </View>
   );
@@ -209,18 +216,19 @@ export function CanonicalPrimaryButton({
   variant?: "accent" | "surface" | "danger";
   compact?: boolean;
 }) {
+  const { t } = useLanguage();
   if (disabled && label === "YOU'RE HOSTING") return null;
 
   if (disabled && label === "OWNER") {
     return (
-      <View accessibilityLabel="Crew owner" style={styles.ownerStatus}>
+      <View accessibilityLabel={t("Crew owner")} style={styles.ownerStatus}>
         <NoxaCutBackground
           borderColor={colors.border}
           cut={geometry.cut.sm}
           fill="rgba(18,18,24,0.78)"
         />
         <Ionicons name={icon || "shield-checkmark-outline"} size={14} color={colors.textMuted} />
-        <Text numberOfLines={1} style={styles.ownerStatusText}>OWNER</Text>
+        <Text numberOfLines={1} style={styles.ownerStatusText}>{t("OWNER")}</Text>
       </View>
     );
   }

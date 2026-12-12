@@ -1,13 +1,14 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { memo } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, { LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
 import { NoxaAvatar } from '@/src/components/ui';
 import type { ParticipantStackPresentation, ParticipantStackRow } from '@/src/features/group-drive/runtime';
@@ -36,7 +37,7 @@ function ParticipantOrb({
   row: ParticipantStackRow;
   selected: boolean;
 }) {
-  const reduceMotion = useReducedMotion();
+  const { t } = useLanguage();
   const statusStyle = row.kind === 'arrived'
     ? styles.statusArrived
     : row.kind === 'distance'
@@ -45,16 +46,13 @@ function ParticipantOrb({
 
   return (
     <Animated.View layout={reorderTransition}>
-      <Pressable
+      <NoxaMotionPressable
         accessibilityLabel={row.accessibilityLabel}
         accessibilityRole="button"
         accessibilityState={{ selected }}
         hitSlop={4}
         onPress={onPress}
-        style={({ pressed }) => [
-          styles.touchTarget,
-          pressed && (reduceMotion ? styles.pressedReduced : styles.pressed),
-        ]}
+        style={styles.touchTarget}
         testID={`group-drive-participant-${row.userId}`}
       >
         <View style={[
@@ -75,8 +73,8 @@ function ParticipantOrb({
         >
           {row.kind === 'unavailable' ? '—' : row.valueLabel}
         </Text>
-        {row.isCurrentUser ? <Text style={styles.youLabel}>YOU</Text> : null}
-      </Pressable>
+        {row.isCurrentUser ? <Text style={styles.youLabel}>{t("YOU")}</Text> : null}
+      </NoxaMotionPressable>
     </Animated.View>
   );
 }
@@ -90,10 +88,10 @@ export const GroupDriveParticipantStack = memo(function GroupDriveParticipantSta
   style,
   testID = 'group-drive-participant-stack',
 }: GroupDriveParticipantStackProps) {
-  const reduceMotion = useReducedMotion();
+  const { t } = useLanguage();
 
   return (
-    <View accessibilityLabel="Group Drive participants" style={[styles.stack, style]} testID={testID}>
+    <View accessibilityLabel={t("Group Drive participants")} style={[styles.stack, style]} testID={testID}>
       {presentation.rows.map((row) => (
         <ParticipantOrb
           key={row.userId}
@@ -107,18 +105,15 @@ export const GroupDriveParticipantStack = memo(function GroupDriveParticipantSta
       ))}
       {presentation.hiddenCount > 0 ? (
         <Animated.View layout={reorderTransition}>
-          <Pressable
+          <NoxaMotionPressable
             accessibilityLabel={presentation.moreAccessibilityLabel ?? undefined}
             accessibilityRole="button"
             onPress={onOpenParticipants}
-            style={({ pressed }) => [
-              styles.more,
-              pressed && (reduceMotion ? styles.pressedReduced : styles.pressed),
-            ]}
+            style={styles.more}
             testID="group-drive-participant-more"
           >
             <Text style={styles.moreLabel}>+{presentation.hiddenCount}</Text>
-          </Pressable>
+          </NoxaMotionPressable>
         </Animated.View>
       ) : null}
     </View>

@@ -1,0 +1,154 @@
+name: NOXA Unified December - signed binaries only
+on:
+  push:
+    branches:
+      - release/noxa-unified-december-20261211
+    paths:
+      - .github/workflows/noxa-unified-december-binaries.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: noxa-unified-december-binaries
+  cancel-in-progress: false
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Require exact candidate Quality success
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 72); do
+            result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=pull_request&per_page=50" --jq '[.workflow_runs[] | select(.name == "Quality")] | sort_by(.id) | last | if . == null then "not-started" else (.status + ":" + (.conclusion // "")) end')"
+            echo "Quality for $GITHUB_SHA: $result"
+            case "$result" in
+              completed:success) exit 0 ;;
+              completed:*) echo "::error::Quality failed; no builds queued"; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Exact source Quality not confirmed"; exit 1
+  binary:
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        platform: [android, ios]
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      SOURCE_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: 25.3.0
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+      - name: Check current Free plan and remaining quota; fail closed
+        id: budget
+        shell: bash
+        run: |
+          set -euo pipefail
+          eas account:usage noxastreet --json --non-interactive > "$RUNNER_TEMP/usage.json"
+          node - "$RUNNER_TEMP/usage.json" <<'NODE'
+          const fs=require('node:fs');
+          const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          const platform=process.env.PLATFORM;
+          const quota=x.builds?.[platform]?.plan;
+          const total=x.builds?.plan;
+          if(x.account?.name!=='noxastreet'||String(x.account?.plan).toLowerCase()!=='free') throw Error('Free Expo plan not independently confirmed; no build authorized');
+          if(!quota||!total||![quota.used,quota.limit,total.used,total.limit].every(Number.isFinite)||quota.used<0||quota.limit<=0||total.used<0||total.limit<=0) throw Error('Build quota not independently confirmed; no build authorized');
+          const remaining=Math.max(0,Math.min(quota.limit-quota.used,total.limit-total.used));
+          const allowed=remaining>=1;
+          const msg=platform+' Free remaining build quota: '+remaining+(allowed?' (eligible)':' (no build queued)');
+          console.log(msg);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,msg+'\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,'allowed='+allowed+'\n');
+          NODE
+      - name: Verify native source configuration
+        if: steps.budget.outputs.allowed == 'true'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          npm ci
+          npx tsc --noEmit
+          npx expo config --type introspect --json > "$RUNNER_TEMP/native-config.json"
+          node - "$RUNNER_TEMP/native-config.json" <<'NODE'
+          const fs=require('node:fs');
+          const c=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          const original=require('./app.json').expo;
+          if(c.ios?.bundleIdentifier!=='com.karaketidis.noxa'||c.android?.package!=='com.karaketidis.noxa') throw Error('Unexpected package');
+          if(c.ios?.infoPlist?.NSPhotoLibraryUsageDescription!==original.ios.infoPlist.NSPhotoLibraryUsageDescription) throw Error('Native photo disclosure mismatch');
+          console.log('Native config identity and photo disclosure: PASS');
+          NODE
+      - name: Refuse duplicate builds and recheck Free quota
+        if: steps.budget.outputs.allowed == 'true'
+        run: |
+          set -euo pipefail
+          eas build:list --platform "$PLATFORM" --limit 50 --json --non-interactive > "$RUNNER_TEMP/prior.json"
+          node - "$RUNNER_TEMP/prior.json" <<'NODE'
+          const fs=require('node:fs');
+          const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          const list=Array.isArray(x)?x:(x.builds??x.data);
+          if(!Array.isArray(list)) throw Error('Unrecognized build listing');
+          if(list.some(b=>b.gitCommitHash===process.env.SOURCE_SHA&&b.buildProfile==='production'&&!['ERRORED','CANCELED'].includes(b.status))) throw Error('Existing build for exact SHA; refusing duplicate');
+          NODE
+          eas account:usage noxastreet --json --non-interactive > "$RUNNER_TEMP/usage-final.json"
+          node - "$RUNNER_TEMP/usage-final.json" <<'NODE'
+          const fs=require('node:fs');const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const q=x.builds?.[process.env.PLATFORM]?.plan;const total=x.builds?.plan;
+          if(x.account?.name!=='noxastreet'||String(x.account?.plan).toLowerCase()!=='free'||!q||!total||![q.used,q.limit,total.used,total.limit].every(Number.isFinite)||q.limit-q.used<1||total.limit-total.used<1)throw Error('Free quota changed or unverified; no build queued');
+          NODE
+      - name: Build signed candidate; never submit
+        if: steps.budget.outputs.allowed == 'true'
+        run: |
+          set -euo pipefail
+          eas build --platform "$PLATFORM" --profile production --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
+          node - "$RUNNER_TEMP/build.json" <<'NODE'
+          const fs=require('node:fs');
+          const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          const b=Array.isArray(x)?x[0]:x;
+          const platform=process.env.PLATFORM;
+          if(b.platform!==platform.toUpperCase()||b.gitCommitHash!==process.env.SOURCE_SHA||b.status!=='FINISHED'||b.buildProfile!=='production'||Number(b.appBuildVersion)<=(platform==='ios'?110:9)||!/^https:\/\//.test(b.artifacts?.buildUrl??'')) throw Error('Invalid build identity, version, status or artifact');
+          fs.appendFileSync(process.env.GITHUB_ENV,'BUILD_ID='+b.id+'\nBUILD_VERSION='+b.appBuildVersion+'\n');
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/artifact-url.txt',b.artifacts.buildUrl);
+          NODE
+      - name: Inspect exact signed archive without publishing
+        if: steps.budget.outputs.allowed == 'true'
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 2 --max-time 300 "$(cat "$RUNNER_TEMP/artifact-url.txt")" --output "$RUNNER_TEMP/candidate"
+          if [ "$PLATFORM" = android ]; then
+            unzip -tq "$RUNNER_TEMP/candidate"
+            unzip -l "$RUNNER_TEMP/candidate" 'base/manifest/AndroidManifest.xml' | grep -F 'base/manifest/AndroidManifest.xml'
+            jarsigner -verify "$RUNNER_TEMP/candidate" | tee "$RUNNER_TEMP/signature.txt"
+            grep -F 'jar verified.' "$RUNNER_TEMP/signature.txt"
+          else
+            python3 - <<'PY'
+          import json,os,plistlib,zipfile
+          with zipfile.ZipFile(os.environ['RUNNER_TEMP']+'/candidate') as z:
+              names=[n for n in z.namelist() if n.startswith('Payload/') and n.endswith('.app/Info.plist') and n.count('/')==2]
+              assert len(names)==1
+              p=plistlib.loads(z.read(names[0]))
+              assert p.get('CFBundleIdentifier')=='com.karaketidis.noxa'
+              assert str(p.get('CFBundleVersion'))==os.environ['BUILD_VERSION']
+              assert p.get('NSPhotoLibraryUsageDescription')==json.load(open('app.json'))['expo']['ios']['infoPlist']['NSPhotoLibraryUsageDescription']
+              assert any(n.startswith('Payload/') and n.endswith('/_CodeSignature/CodeResources') for n in z.namelist())
+          print('Signed IPA structure and Info.plist: PASS (not cryptographic signature verification)')
+          PY
+          fi
+          sha256sum "$RUNNER_TEMP/candidate" | awk '{print "Binary SHA256: "$1}' >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "Verified $PLATFORM EAS build $BUILD_ID version $BUILD_VERSION source $SOURCE_SHA; no store submission." >> "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/artifact-url.txt" "$RUNNER_TEMP/build.json"

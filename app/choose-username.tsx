@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -6,7 +7,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { NoxaButton, NoxaHeader, NoxaInput, NoxaScreen } from '@/src/components/ui';
 import { normalizeProfileUsername } from '@/src/features/profile/profileIdentityPersistence';
 import { supabase } from '@/src/lib/supabase';
-import { colors, radius, spacing, typography } from '@/src/theme';
+import { colors, spacing, typography } from '@/src/theme';
 
 function validateUsername(value: string) {
   const username = normalizeProfileUsername(value);
@@ -20,6 +21,7 @@ function validateUsername(value: string) {
 }
 
 export default function ChooseUsernameScreen() {
+  const { t } = useLanguage();
   const [value, setValue] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -108,7 +110,7 @@ export default function ChooseUsernameScreen() {
   return (
     <NoxaScreen padded={false}>
       <View style={styles.shell}>
-        <NoxaHeader title="CHOOSE USERNAME" subtitle="One-time account identity" />
+        <NoxaHeader title={t("CHOOSE USERNAME")} subtitle={t("One-time account identity")} />
         {isLoading ? (
           <View style={styles.loading}>
             <ActivityIndicator color={colors.primary} />
@@ -116,10 +118,10 @@ export default function ChooseUsernameScreen() {
         ) : (
           <View style={styles.content}>
             <View style={styles.copy}>
-              <Text style={styles.eyebrow}>YOUR PUBLIC HANDLE</Text>
-              <Text style={styles.title}>Choose how people find you.</Text>
+              <Text style={styles.eyebrow}>{t("YOUR PUBLIC HANDLE")}</Text>
+              <Text style={styles.title}>{t("Choose how people find you.")}</Text>
               <Text style={styles.body}>
-                Your username is unique in NOXA and stays attached to this account after confirmation.
+                {t("Your username is unique in NOXA and stays attached to this account after confirmation.")}
               </Text>
             </View>
             <NoxaInput
@@ -127,7 +129,7 @@ export default function ChooseUsernameScreen() {
               autoCorrect={false}
               editable={!isSaving}
               hint="3–20 characters · letters, numbers, underscore"
-              label="Username"
+              label={t("Username")}
               maxLength={20}
               onBlur={() => setValue(normalizeProfileUsername(value))}
               onChangeText={(next) => {
@@ -137,17 +139,17 @@ export default function ChooseUsernameScreen() {
               placeholder="noxa_driver"
               value={value}
             />
-            {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+            {error ? <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text> : null}
             <View style={styles.lockNote}>
               <Ionicons name="lock-closed-outline" size={17} color={colors.textMuted} />
-              <Text style={styles.lockText}>Username changes are locked after confirmation.</Text>
+              <Text style={styles.lockText}>{t("Username changes are locked after confirmation.")}</Text>
             </View>
             <NoxaButton
               disabled={Boolean(validation.error) || !value.trim()}
               fullWidth
               loading={isSaving}
               onPress={() => void save()}
-              title="Confirm username"
+              title={t("Confirm username")}
             />
           </View>
         )}

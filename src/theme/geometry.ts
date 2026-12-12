@@ -11,6 +11,9 @@ export const geometry = {
   },
   sheet: {
     gutter: 20,
+    floatingInset: 16,
+    floatingBottomGap: 12,
+    floatingRadius: 28,
     gap: 16,
     handleWidth: 38,
     handleHeight: 3,

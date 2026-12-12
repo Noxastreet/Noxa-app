@@ -1,6 +1,8 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { colors, radius, shadows, spacing, typography } from '@/src/theme';
@@ -12,11 +14,13 @@ type VehiclePhotoCardProps = {
   disabled?: boolean;
   onChoose: () => void;
   onRemove: () => void;
+  onPhotoError?: (uri: string) => void;
   photoUri: string | null;
   vehicleType: SupportedVehicleType;
 };
 
-export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUri, vehicleType }: VehiclePhotoCardProps) {
+export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, onPhotoError, photoUri, vehicleType }: VehiclePhotoCardProps) {
+  const { t } = useLanguage();
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const photoAvailable = Boolean(photoUri && photoUri !== failedUri);
   return (
@@ -26,7 +30,7 @@ export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUr
           <Animated.Image
             entering={pickerMotion.contentEnter}
             exiting={pickerMotion.contentExit}
-            onError={() => setFailedUri(photoUri)}
+            onError={() => { setFailedUri(photoUri); if (photoUri) onPhotoError?.(photoUri); }}
             source={{ uri: photoUri! }}
             style={styles.image}
           />
@@ -36,42 +40,42 @@ export function VehiclePhotoCard({ disabled = false, onChoose, onRemove, photoUr
             exiting={pickerMotion.contentExit}
             style={styles.placeholder}>
             <VehicleTypeIcon vehicleType={vehicleType} size={46} color={colors.primaryHover} />
-            <Text style={styles.placeholderTitle}>YOUR VEHICLE</Text>
-            <Text style={styles.placeholderCopy}>{failedUri && failedUri === photoUri ? 'Photo unavailable. Choose another photo.' : 'A cover photo is optional.'}</Text>
+            <Text style={styles.placeholderTitle}>{t("YOUR VEHICLE")}</Text>
+            <Text style={styles.placeholderCopy}>{t(failedUri && failedUri === photoUri ? 'Photo unavailable. Choose another photo.' : 'A cover photo is optional.')}</Text>
           </Animated.View>
         )}
         <View style={styles.scrim} />
         {photoAvailable ? (
           <Animated.View entering={pickerMotion.contentEnter} style={styles.photoBadge}>
             <Ionicons name="checkmark" size={13} color={colors.text} />
-            <Text style={styles.photoBadgeText}>COVER READY</Text>
+            <Text style={styles.photoBadgeText}>{t("COVER READY")}</Text>
           </Animated.View>
         ) : null}
       </View>
 
       <View style={styles.actions}>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           disabled={disabled}
           onPress={onChoose}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed, disabled && styles.disabled]}>
+          style={[styles.action, disabled && styles.disabled]}>
           <Ionicons name="images-outline" size={17} color={colors.text} />
-          <Text style={styles.actionText}>{photoUri ? 'CHANGE PHOTO' : 'CHOOSE PHOTO'}</Text>
-        </Pressable>
+          <Text style={styles.actionText}>{t(photoUri ? 'CHANGE PHOTO' : 'CHOOSE PHOTO')}</Text>
+        </NoxaMotionPressable>
         {photoUri ? (
           <Animated.View entering={pickerMotion.contentEnter} exiting={pickerMotion.contentExit}>
-            <Pressable
+            <NoxaMotionPressable
               accessibilityRole="button"
-              accessibilityLabel="Remove cover photo"
+              accessibilityLabel={t("Remove cover photo")}
               disabled={disabled}
               onPress={onRemove}
-              style={({ pressed }) => [styles.removeAction, pressed && styles.pressed, disabled && styles.disabled]}>
+              style={[styles.removeAction, disabled && styles.disabled]}>
               <Ionicons name="trash-outline" size={17} color={colors.primaryHover} />
-            </Pressable>
+            </NoxaMotionPressable>
           </Animated.View>
         ) : null}
       </View>
-      <Text style={styles.help}>JPEG, PNG, WEBP, HEIC or HEIF · up to 6 MB</Text>
+      <Text style={styles.help}>{t("JPEG, PNG, WEBP, HEIC or HEIF · up to 6 MB")}</Text>
     </Animated.View>
   );
 }

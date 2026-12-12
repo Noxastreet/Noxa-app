@@ -19,7 +19,7 @@ for (const file of ['app', 'src', 'components'].flatMap(files)) {
       const tag = node.tagName.getText(ast);
       const attributes = node.attributes.properties.filter(ts.isJsxAttribute);
       const names = attributes.map((a) => a.name.getText(ast));
-      if (['Pressable', 'TouchableOpacity', 'TouchableWithoutFeedback', 'Text'].includes(tag) && names.includes('onPress')) {
+      if (['Pressable', 'NoxaMotionPressable', 'AnimatedPressable', 'TouchableOpacity', 'TouchableWithoutFeedback', 'Text'].includes(tag) && names.includes('onPress')) {
         controls += 1;
         if (!names.includes('accessibilityRole')) missingRoles.push(file + ':' + (ast.getLineAndCharacterOfPosition(node.pos).line + 1));
       }
@@ -36,18 +36,19 @@ for (const file of ['app', 'src', 'components'].flatMap(files)) {
 assert.equal(missingRoles.length, 0, 'Interactive controls missing roles: ' + missingRoles.join(', '));
 const drive = fs.readFileSync('src/features/group-drive/DriveTogetherMapLayer.tsx', 'utf8');
 for (const label of ['Accept destination request', 'Decline destination request', 'Share my location with Drive Together participants', 'Stop sharing my Drive Together location', 'Retry clearing my last Drive Together location', 'Clear destination search']) {
-  assert.ok(drive.includes('accessibilityLabel="' + label + '"'), label + ' must stay discoverable with a screen reader');
+  assert.ok((drive.includes('accessibilityLabel="' + label + '"') || drive.includes('accessibilityLabel={t(' + JSON.stringify(label) + ')}')), label + ' must stay discoverable with a screen reader');
 }
-assert.ok(/accessibilityRole="checkbox" accessibilityState=\{\{ checked: selected \}\}/.test(drive), 'Driver invitation selection must expose checked state');
+assert.ok(/accessibilityRole="checkbox" accessibilityState=\{\{ checked: selected, disabled: working \}\}/.test(drive) && /disabled=\{working\}\s*onPress=\{\(\) => toggleFriend\(friend.id\)\}/.test(drive), 'Driver invitation selection must expose checked state');
 const map = fs.readFileSync('src/features/mapbox/MapboxLiveMap.tsx', 'utf8');
 assert.ok(/accessibilityState=\{\{ selected: selectedDriverId === driver.user_id \}\}/.test(map), 'Map driver selection must be announced without changing privacy-safe labels');
 const auth = fs.readFileSync('src/components/auth/NoxaAuthField.tsx', 'utf8');
 assert.ok(!auth.includes('console.log'), 'Auth field lifecycle logging must not ship');
 
-const entry = fs.readFileSync('app/welcome.tsx', 'utf8');
+const entry = fs.readFileSync('src/features/onboarding/NoxaFirstJourney.tsx', 'utf8');
 assert.ok(entry.includes('maxFontSizeMultiplier={1.5}'), 'Brand display headline must not overwhelm entry actions at accessibility text sizes');
-assert.ok(entry.includes('responsive.fontScale > 1.3'), 'Entry decorative spacer must collapse for accessibility text sizes');
-assert.ok(entry.includes('style={styles.scroll}'), 'Entry scroll viewport must be bounded');
+assert.ok(entry.includes('fontScale > 1.3') && entry.includes('styles.pageCompact'), 'Entry layout must adapt for accessibility text sizes');
+assert.ok(entry.includes('style={styles.scroll}') && entry.includes('contentContainerStyle'), 'Entry scroll viewport must be bounded');
+assert.ok(entry.includes('step < 2 ?') && entry.includes('key={section}'), 'Only the current preview section is mounted for screen readers');
 const authScreen = fs.readFileSync('src/components/auth/NoxaAuthScreen.tsx', 'utf8');
 const authAst = ts.createSourceFile('AuthScreen.tsx', authScreen, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function assertFixedBack(node, insideScroll = false) {

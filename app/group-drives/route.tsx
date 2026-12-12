@@ -1,8 +1,11 @@
+import { useLanguage } from '@/src/i18n/language';
+import { useReducedMotion } from 'react-native-reanimated';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { NoxaButton } from '@/src/components/ui';
@@ -60,11 +63,11 @@ function PointRow({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${label}, ${point?.label ?? 'not selected'}`}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.pointRow, pressed && styles.pressed]}>
+      style={[styles.pointRow]}>
       <View style={styles.pointIcon}>
         <Ionicons name={icon} size={20} color={point ? colors.primaryHover : colors.textMuted} />
       </View>
@@ -75,11 +78,13 @@ function PointRow({
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 export default function GroupDriveRouteScreen() {
+  const { t } = useLanguage();
+  const reduceMotion = useReducedMotion();
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const editMode = params.mode === 'edit';
@@ -191,18 +196,17 @@ export default function GroupDriveRouteScreen() {
 
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
-      <GroupDriveHeader title={editMode ? 'EDIT ROUTE' : 'BUILD ROUTE'} subtitle="Start and destination only" />
-      {!editMode ? <GroupDriveStep current={2} label="Route" /> : null}
+      <GroupDriveHeader title={editMode ? 'EDIT ROUTE' : 'BUILD ROUTE'} subtitle={t("Start and destination only")} />
+      {!editMode ? <GroupDriveStep current={2} label={t("Route")} /> : null}
       <View style={styles.intro}>
         <Text style={styles.title}>{editMode ? 'Update the route.' : 'Choose two real points.'}</Text>
         <Text style={styles.body}>
-          The route stays private. Invited drivers receive only an approximate destination before joining.
-        </Text>
+          {t("The route stays private. Invited drivers receive only an approximate destination before joining.")}</Text>
       </View>
       <View style={styles.routeSurface}>
-        <PointRow icon="radio-button-on" label="Start" point={start} onPress={() => openPicker('start')} />
+        <PointRow icon="radio-button-on" label={t("Start")} point={start} onPress={() => openPicker('start')} />
         <View style={styles.connector} />
-        <PointRow icon="flag" label="Destination" point={end} onPress={() => openPicker('end')} />
+        <PointRow icon="flag" label={t("Destination")} point={end} onPress={() => openPicker('end')} />
       </View>
       <View style={styles.note}>
         <Ionicons name="map-outline" size={19} color={colors.textMuted} />
@@ -217,7 +221,7 @@ export default function GroupDriveRouteScreen() {
         title={editMode ? 'Save route' : 'Calculate route'}
         trailingIcon={editMode ? undefined : <Ionicons name="arrow-forward" size={18} color={colors.text} />}
       />
-      <Modal animationType="slide" visible={pickerTarget !== null} onRequestClose={() => setPickerTarget(null)}>
+      <Modal animationType={reduceMotion ? "none" : "slide"} visible={pickerTarget !== null} onRequestClose={() => setPickerTarget(null)}>
         <MapboxEventLocationPickerCompat
           confirmLabel={pickerTarget === 'start' ? 'Confirm Start' : 'Confirm Destination'}
           headerTitle={pickerTarget === 'start' ? 'Group Drive start' : 'Group Drive destination'}

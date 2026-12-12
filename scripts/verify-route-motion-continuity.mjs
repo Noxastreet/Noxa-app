@@ -31,7 +31,7 @@ assert(
 );
 
 assert(
-  /setRoute\(nextRoute\);[\s\S]{0,120}setRouteStatus\(nextRoute \? "ready" : "error"\);[\s\S]{0,180}requestAnimationFrame\(\(\) =>[\s\S]{0,180}fitRouteToMap/.test(home),
+  /setRoute\(nextRoute\);[\s\S]{0,120}setRouteStatus\(nextRoute \? "ready" : "error"\);[\s\S]{0,180}if \(nextRoute && !rerouting\)[\s\S]{0,180}requestAnimationFrame\(\(\) =>[\s\S]{0,180}fitRouteToMap/.test(home),
   'Route data/state must commit before the camera fit begins.',
 );
 
@@ -51,4 +51,11 @@ assert(
   'Route-card motion must not add GPS/location runtime primitives.',
 );
 
+assert(
+  /if \(!rerouting\) \{\s*setIsRouteFollowing\(false\);\s*setRoute\(null\);/.test(home)
+    && /if \(rerouting && !nextRoute\) \{[\s\S]{0,300}setRouteStatus\("ready"\);[\s\S]{0,120}return;/.test(home)
+    && /updateEventRerouteState\(soloRerouteRef\.current,[\s\S]{0,220}navigationLocation\)/.test(home)
+    && /if \(result\.shouldReroute\) void requestRoute\(true, true\)/.test(home),
+  'Rerouting must preserve camera ownership, retain old geometry on failure and use confirmed GPS samples.',
+);
 console.log('PASS: NOXA route continuity motion contract');

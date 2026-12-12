@@ -22,11 +22,11 @@ const quickSql = fs.readFileSync(
   'utf8',
 );
 const activeCancelGuardSql = fs.readFileSync(
-  path.join(repoRoot, 'supabase/migrations/20260927174500_drive_together_active_cancel_guard.sql'),
+  path.join(repoRoot, 'supabase/migrations/20260927173821_drive_together_active_cancel_guard.sql'),
   'utf8',
 );
 const sharedDestinationSql = fs.readFileSync(
-  path.join(repoRoot, 'supabase/migrations/20260928130000_drive_together_shared_destination.sql'),
+  path.join(repoRoot, 'supabase/migrations/20260928154656_drive_together_shared_destination.sql'),
   'utf8',
 );
 
@@ -612,8 +612,161 @@ try {
   );
   pass('all participants arriving automatically ends and deletes the quick room without History');
 
+  // Candidate opt-in flow runs after the full legacy quick-drive regression.
+  await db.exec(fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261210231412_quick_lobby_manual_start.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261211001414_pre_release_audit_fixes.sql'), 'utf8'));
+  const rpcPerms = await db.query(`select
+    has_function_privilege('anon','public.noxa_start_quick_lobby(uuid)','EXECUTE') anon_start,
+    has_function_privilege('authenticated','public.noxa_start_quick_lobby(uuid)','EXECUTE') authenticated_start`);
+  assert.deepEqual(rpcPerms.rows, [{anon_start:false, authenticated_start:true}]);
+  pass('manual lobby start RPC grants authenticated access only');
+
+  const lobbyRoom = await asRole(db, 'authenticated', ids.host, () =>
+    scalar(db,'select public.noxa_create_quick_lobby_with_destination($1,$2,$3,$4)',
+      [[ids.friend, ids.secondFriend],40.6264,22.9484,'Shared destination']));
+  const lobbyId = lobbyRoom.drive_session_id;
+  assert.equal(await scalar(db,'select quick_manual_start from public.drive_sessions where id=$1',[lobbyId]),true);
+  await expectError('host cannot start alone',()=>asRole(db,'authenticated',ids.host,()=>
+    scalar(db,'select public.noxa_start_quick_lobby($1)',[lobbyId])),/at least one driver/i);
+  const lobbyInviteRows = await db.query('select id,invited_user_id from public.drive_invitations where drive_session_id=$1',[lobbyId]);
+  const lobbyInvites = new Map(lobbyInviteRows.rows.map(r=>[r.invited_user_id,r.id]));
+  assert.equal(await asRole(db,'authenticated',ids.friend,()=>scalar(db,
+    'select public.noxa_respond_to_drive_invitation($1,true)',[lobbyInvites.get(ids.friend)])),true);
+  assert.equal(await scalar(db,'select status from public.drive_sessions where id=$1',[lobbyId]),'draft');
+  assert.equal(await scalar(db,'select count(*)::int from public.drive_participants where drive_session_id=$1 and status=\'accepted\'',[lobbyId]),2);
+  assert.equal(await scalar(db,'select count(*)::int from public.drive_location_state where drive_session_id=$1',[lobbyId]),0);
+  pass('acceptance joins the lobby without starting or creating location records');
+  assert.equal(await asRole(db,'authenticated',ids.friend,()=>scalar(db,'select count(*)::int from public.drive_sessions where id=$1',[lobbyId])),1);
+  assert.equal(await asRole(db,'authenticated',ids.outsider,()=>scalar(db,'select count(*)::int from public.drive_sessions where id=$1',[lobbyId])),0);
+  pass('accepted guest can recover draft room, outsider cannot read it');
+  for(const actor of [ids.friend,ids.outsider]) await expectError('non-host cannot start',()=>asRole(db,'authenticated',actor,()=>
+    scalar(db,'select public.noxa_start_quick_lobby($1)',[lobbyId])),/unavailable/i);
+  assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_propose_quick_drive_destination($1,$2,$3,$4)',[lobbyId,40.6401,22.9444,'Updated point'])),true);
+  assert.equal(await scalar(db,'select destination_version from public.drive_sessions where id=$1',[lobbyId]),2);
+  pass('host can update the common destination in the existing lobby');
+  assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_start_quick_lobby($1)',[lobbyId])),true);
+  const startedLobby=await db.query("select status,started_at::text,destination_version from public.drive_sessions where id=$1",[lobbyId]);
+  assert.equal(startedLobby.rows[0].status,'active');
+  assert.equal(startedLobby.rows[0].destination_version,2);
+  assert.equal(await scalar(db,"select count(*)::int from public.drive_participants where drive_session_id=$1 and status='active'",[lobbyId]),2);
+  assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_start_quick_lobby($1)',[lobbyId])),true);
+  assert.deepEqual((await db.query("select status,started_at::text,destination_version from public.drive_sessions where id=$1",[lobbyId])).rows,startedLobby.rows);
+  pass('host starts the same room atomically, duplicate Start does not reset the drive');
+  assert.equal(await asRole(db,'authenticated',ids.secondFriend,()=>scalar(db,'select public.noxa_respond_to_drive_invitation($1,true)',[lobbyInvites.get(ids.secondFriend)])),true);
+  assert.equal(await scalar(db,"select count(*)::int from public.drive_participants where drive_session_id=$1 and status='active'",[lobbyId]),3);
+  pass('late invitation joins the already-active room');
+
+  const firstJoin = await db.query('select joined_at::text from public.drive_participants where drive_session_id=$1 and user_id=$2', [lobbyId, ids.friend]);
+  assert.equal(await asRole(db,'authenticated',ids.friend,()=>scalar(db,'select public.noxa_leave_drive($1)',[lobbyId])),true);
+  assert.equal(await scalar(db,"select status from public.drive_participants where drive_session_id=$1 and user_id=$2",[lobbyId,ids.friend]),'left');
+  const rejoinInvite = await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_invite_quick_drive_user($1,$2)',[lobbyId,ids.friend]));
+  assert.equal(await asRole(db,'authenticated',ids.friend,()=>scalar(db,'select public.noxa_respond_to_drive_invitation($1,true)',[rejoinInvite])),true);
+  const rejoined = await db.query('select status,left_at,joined_at::text from public.drive_participants where drive_session_id=$1 and user_id=$2', [lobbyId, ids.friend]);
+  assert.equal(rejoined.rows.length,1);
+  assert.equal(rejoined.rows[0].status,'active');
+  assert.equal(rejoined.rows[0].left_at,null);
+  assert.ok(rejoined.rows[0].joined_at >= firstJoin.rows[0].joined_at);
+  pass('an explicitly re-invited driver rejoins the same active room without a duplicate participant row');
+
+  assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_end_drive($1)',[lobbyId])),true);
+
+  const legacyRoom=await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_create_quick_drive_with_destination($1,$2,$3,$4)',[[ids.friend],40.6264,22.9484,'Legacy']));
+  assert.equal(await scalar(db,'select quick_manual_start from public.drive_sessions where id=$1',[legacyRoom.drive_session_id]),false);
+  assert.equal(await asRole(db,'authenticated',ids.friend,()=>scalar(db,'select public.noxa_respond_to_drive_invitation($1,true)',[legacyRoom.invitation_ids[0]])),true);
+  assert.equal(await scalar(db,'select status from public.drive_sessions where id=$1',[legacyRoom.drive_session_id]),'active');
+  pass('previous builds keep the legacy first-join auto-start behavior');
+  assert.equal(await asRole(db,'authenticated',ids.host,()=>scalar(db,'select public.noxa_end_drive($1)',[legacyRoom.drive_session_id])),true);
+
   console.log(`\nDrive Together quick-flow local database smoke: PASS (${checks} checks)`);
   console.log('Production and hosted Supabase were not contacted.');
 } finally {
   await db.close();
+}
+
+
+/* Exercise the production room subscription with a deferred HTTP snapshot. */
+{
+  const { default: ts } = await import('typescript');
+  const handlers = new Map();
+  const requests = [];
+  let removed = 0;
+  let ended = 0;
+  const versions = [];
+  const roomId = 'synthetic-room';
+  const channel = {
+    on(_kind, filter, callback) {
+      handlers.set(filter.event, callback);
+      return this;
+    },
+    subscribe(callback) {
+      handlers.set('status', callback);
+      return this;
+    },
+  };
+  const query = {
+    select() { return this; },
+    eq() { return this; },
+    maybeSingle() {
+      return new Promise((resolve) => requests.push(resolve));
+    },
+  };
+  const fakeSupabase = {
+    from() { return query; },
+    channel() { return channel; },
+    async removeChannel() { removed += 1; },
+  };
+  const filename = 'src/features/group-drive/runtime/quickRoomRealtime.ts';
+  const output = ts.transpileModule(fs.readFileSync(path.join(repoRoot, filename), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    fileName: filename,
+  }).outputText;
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', output)(
+    (id) => {
+      assert.equal(id, '@/src/lib/supabase');
+      return { supabase: fakeSupabase };
+    },
+    module, module.exports,
+  );
+  const row = (version) => ({
+    id: roomId, status: 'active', host_id: 'synthetic-host',
+    destination_latitude: 1, destination_longitude: 1,
+    destination_label: 'Synthetic destination', destination_version: version,
+    destination_updated_by: null, destination_updated_at: null,
+    proposed_destination_latitude: null, proposed_destination_longitude: null,
+    proposed_destination_by: null, proposed_destination_at: null,
+  });
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const pending = module.exports.subscribeToQuickDriveRoomState(roomId, {
+    onState: (room) => versions.push(room.destination.version),
+    onEnded: () => { ended += 1; },
+    onError: (error) => { throw error; },
+  });
+  assert.equal(requests.length, 1);
+  handlers.get('UPDATE')();
+  handlers.get('UPDATE')();
+  handlers.get('status')('SUBSCRIBED');
+  assert.equal(requests.length, 1, 'No concurrent HTTP reads');
+  requests[0]({ data: row(1), error: null });
+  const teardown = await pending;
+  try {
+    assert.equal(requests.length, 2, 'Updates during a read trigger one immediate follow-up');
+    requests[1]({ data: row(2), error: null });
+    await flush();
+    assert.deepEqual(versions, [1, 2]);
+    handlers.get('DELETE')({ old: { id: 'other-room' } });
+    assert.equal(requests.length, 2, 'Unrelated deletion must not affect current room');
+    handlers.get('DELETE')({ old: { id: roomId } });
+    assert.equal(ended, 0, 'Deletion event alone is not authoritative');
+    assert.equal(requests.length, 3);
+    requests[2]({ data: null, error: null });
+    await flush();
+    assert.equal(ended, 1);
+    assert.equal(removed, 1);
+    handlers.get('UPDATE')();
+    assert.equal(requests.length, 3, 'Closed room ignores late events');
+    console.log('Quick room reconciliation regression: PASS');
+  } finally {
+    await teardown();
+  }
 }

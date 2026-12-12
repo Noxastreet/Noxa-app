@@ -30,7 +30,22 @@ assert(
 );
 assert(
   /catch \{[\s\S]*invalidateDriverLocation\([\s\S]*Could not get your location/.test(map),
-  'GPS/current-position failure must invalidate the previous location.',
+  'GPS/current-position failure must invalidate location when no verified fresh native sample remains.',
+);
+assert(
+  /const freshMapLocation = useCallback/.test(map)
+    && /age > MAPBOX_FRESH_LOCATION_MS/.test(map)
+    && /point\.accuracy > \(isRouteMode \? 50 : MAPBOX_FRESH_LOCATION_ACCURACY_METERS\)/.test(map)
+    && /Location\.hasServicesEnabledAsync\(\)[\s\S]*const fresh = freshMapLocation\(\);\s*if \(fresh\)\s*(?:return fresh;|\{\s*if \(isMountedRef\.current\) setDriverLocation\(fresh\);\s*return fresh;\s*\})/.test(map),
+  'Reuse recent native GPS only after validating services, timestamp and accuracy.',
+);
+assert(
+  /Location\.getLastKnownPositionAsync\(\{\s*maxAge: MAPBOX_FRESH_LOCATION_MS,\s*requiredAccuracy: MAPBOX_FRESH_LOCATION_ACCURACY_METERS,[\s\S]*handleMapboxUserLocation\(\{[\s\S]*timestamp: cached\.timestamp,[\s\S]*accuracy: cached\.coords\.accuracy,[\s\S]*const accepted = freshMapLocation\(\);/.test(map),
+  'Cached GPS must preserve native timestamp and accuracy and pass the same freshness checks before reuse.',
+);
+assert(
+  /catch \{[\s\S]*Location\.getForegroundPermissionsAsync\(\)[\s\S]*Location\.hasServicesEnabledAsync\(\)[\s\S]*enabled && permission\.status === Location\.PermissionStatus\.GRANTED[\s\S]*const fresh = canRetain \? freshMapLocation\(\) : null;[\s\S]*invalidateDriverLocation\(/.test(map),
+  'Transient one-shot failures may preserve native GPS only when OS permission and services remain available; otherwise fail closed.',
 );
 assert(
   /nextState === "active"[\s\S]*loadDriverLocation\(\{ requestPermission: false \}\)[\s\S]*restoreLiveDriveSession\(\)/.test(map),

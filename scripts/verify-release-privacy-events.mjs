@@ -13,6 +13,8 @@ const push = fs.readFileSync('src/lib/pushNotifications.ts', 'utf8');
 const editor = fs.readFileSync('app/event-editor.tsx', 'utf8');
 const detail = fs.readFileSync('src/features/crews-events/CanonicalEventDetailScreen.tsx', 'utf8');
 const eventExperience = fs.readFileSync('src/lib/eventExperience.ts', 'utf8');
+const onboarding = fs.readFileSync('app/onboarding.tsx', 'utf8');
+const onboardingPermissions = fs.readFileSync('src/features/onboarding/OnboardingPermissionSetup.tsx', 'utf8');
 const migration = fs.readFileSync(
   'supabase/migrations/20261002125126_expand_event_categories.sql',
   'utf8',
@@ -103,6 +105,36 @@ assert(
   /const eventChatId = firstDataString\(data, 'event_chat_id', 'eventChatId'\)/.test(pushBridge)
     && /pathname: '\/event-chat'/.test(pushBridge),
   'Event Chat push taps must deep link into the exact Event Chat before generic event routing.',
+);
+
+assert(
+  /onContinue=\{openPermissionSetup\} onSkip=\{openPermissionSetup\}/.test(onboarding)
+    && /<OnboardingPermissionSetup onBack=.*?onContinue=\{openVehicleSetup\}/.test(onboarding),
+  'New-account onboarding must include permission education before vehicle setup.',
+);
+assert(
+  /if \(isReplay\)[\s\S]*?<NoxaFirstJourney mode="replay"/.test(onboarding)
+    && /router\.replace\('\/visibility-setup'\)/.test(onboarding),
+  'Replay must remain read-only and sharing consent must remain separate.',
+);
+assert(
+  /async function requestCurrentPermission\(\)/.test(onboardingPermissions)
+    && /onPress=\{step\.request && !result \? \(\) => void requestCurrentPermission\(\) : next\}/.test(onboardingPermissions)
+    && /title=\{t\("Not now"\)\}/.test(onboardingPermissions)
+    && /Location\.requestForegroundPermissionsAsync\(\)/.test(onboardingPermissions)
+    && /Notifications\.requestPermissionsAsync\(\)/.test(onboardingPermissions),
+  'Foreground GPS and notifications must be requested one at a time by a user action, with a skip option.',
+);
+assert(
+  /key: 'background'[\s\S]{0,800}?request: false/.test(onboardingPermissions)
+    && /key: 'media'[\s\S]{0,800}?request: false/.test(onboardingPermissions)
+    && !/requestBackgroundPermissionsAsync|requestCameraPermissionsAsync|requestMediaLibraryPermissionsAsync|startLiveDrive/.test(onboardingPermissions),
+  'Background and media education must not preempt feature-specific consent or start sharing.',
+);
+assert(
+  /void registerCurrentPushDevice\(\)/.test(pushBridge)
+    && !/requestAndRegisterCurrentPushDevice/.test(pushBridge),
+  'Entering the main app must not immediately re-request skipped notifications.',
 );
 
 for (const category of ['drift', 'drag', 'rally', 'offroad', 'show']) {

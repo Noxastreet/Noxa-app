@@ -14,13 +14,14 @@ const quickMigration = fs.readFileSync(
   'utf8',
 );
 const destinationMigration = fs.readFileSync(
-  'supabase/migrations/20260928130000_drive_together_shared_destination.sql',
+  'supabase/migrations/20260928154656_drive_together_shared_destination.sql',
   'utf8',
 );
 const arrivalGuardMigration = fs.readFileSync(
-  'supabase/migrations/20261001115500_guard_quick_drive_arrival.sql',
+  'supabase/migrations/20261001090038_guard_quick_drive_arrival.sql',
   'utf8',
 );
+const invitationRejoinMigration = fs.readFileSync('supabase/migrations/20261211001414_pre_release_audit_fixes.sql', 'utf8');
 const api = fs.readFileSync('src/features/group-drive/api.ts', 'utf8');
 const layer = fs.readFileSync(
   'src/features/group-drive/DriveTogetherMapLayer.tsx',
@@ -101,6 +102,30 @@ assert(
   'Each participant must publish only their own remaining distance for the current destination version.',
 );
 assert(
+  /on conflict \(drive_session_id, user_id\) do update/.test(invitationRejoinMigration)
+    && /status in \('left', 'removed'\)/.test(invitationRejoinMigration)
+    && /is_authorized_rejoin/.test(invitationRejoinMigration)
+    && /invitation\.status = 'invited'/.test(invitationRejoinMigration)
+    && /joined_at = now\(\)/.test(invitationRejoinMigration),
+  'A departed driver may rejoin only after a new pending invitation from the room host, reusing the existing participant row.',
+);
+assert(
+  /roomIdRef\.current = nextRoomId/.test(layer)
+    && /detailsRequestIdRef\.current \+= 1/.test(layer)
+    && /requestId === detailsRequestIdRef\.current && roomIdRef\.current === id/.test(layer)
+    && /if \(!isCurrentRoomRequest\(\)\) return null/.test(layer),
+  'A late details response from a previous Drive Together room must never overwrite or clear the current room.',
+);
+assert(
+  /if \(roomIdRef\.current !== id\) return null/.test(layer)
+    && /if \(roomIdRef\.current === nextRoomId\) return/.test(layer)
+    && /isCurrentRoomSubscription = \(\) => !disposed && roomIdRef\.current === roomId/.test(layer)
+    && /if \(isCurrentRoomSubscription\(\)\) setRoomState\(state\)/.test(layer)
+    && /if \(isCurrentRoomSubscription\(\)\) clearRoom\(\)/.test(layer),
+  'An obsolete room subscription or request must not affect a newer room; same-room focus must not invalidate an in-flight request.',
+);
+
+assert(
   /all_arrived/.test(destinationMigration)
     && /delete from public\.drive_sessions/.test(destinationMigration)
     && /drive_mode = 'quick'/.test(destinationMigration),
@@ -155,8 +180,8 @@ assert(
   'Cancel room must confirm, validate the backend result, and fail visibly instead of clearing UI optimistically.',
 );
 assert(
-  /onPanelVisibilityChange\(sheetVisible\)/.test(layer)
-    && /!driveTogetherPanelVisible && !driveTogetherNavigation && selectedEvent/.test(map),
+  /onPanelVisibilityChange\(sheetPresented\)/.test(layer)
+    && /!exclusiveDriveChrome && selectedEvent/.test(map),
   'Drive Together must suppress competing event/route cards while its panel is visible.',
 );
 assert(
@@ -173,7 +198,7 @@ assert(
 );
 assert(
   /useNavigation/.test(map)
-    && /const hideRootTabs =[\s\S]{0,180}driveTogetherPanelVisible[\s\S]{0,120}Boolean\(driveTogetherNavigation\)[\s\S]{0,120}isRouteFocusMode/.test(map)
+    && /const exclusiveDriveChrome =[\s\S]{0,180}driveTogetherPanelVisible[\s\S]{0,120}Boolean\(driveTogetherNavigation\)[\s\S]{0,120}isRouteFocusMode/.test(map)
     && /tabBarStyle: hideRootTabs \? \{ display: "none" \} : undefined/.test(map),
   'Root navigation must hide while Drive Together or focused navigation owns the bottom chrome.',
 );
@@ -185,11 +210,11 @@ assert(
 assert(
   /topOffset: number/.test(sheet)
     && /bottomInset: number/.test(sheet)
-    && /windowHeight - topOffset - bottomOffset/.test(sheet)
+    && /windowHeight - topOffset - floatingBottom/.test(sheet)
     && /COLLAPSED_HEIGHT = 108/.test(sheet)
-    && /left: 0/.test(sheet)
-    && /right: 0/.test(sheet),
-  'Drive Together must use a compact attached map sheet that respects safe-area chrome.',
+    && /left: Math\.max\(insets\.left, geometry\.sheet\.floatingInset\)/.test(sheet)
+    && /right: Math\.max\(insets\.right, geometry\.sheet\.floatingInset\)/.test(sheet),
+  'Drive Together must use a compact floating map sheet that respects safe-area chrome.',
 );
 assert(
   /distanceLabel/.test(participantRail)
@@ -212,10 +237,46 @@ assert(
     && /Math\.max\([\s\S]*projection\.remainingMeters[\s\S]*directDestinationMeters/.test(
       fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8'),
     )
-    && /arrived:\s*directDestinationMeters <= QUICK_DRIVE_ARRIVAL_METERS/.test(
+    && /arrived:\s*isConfirmedNavigationArrival\(route, projection, location, target, QUICK_DRIVE_ARRIVAL_METERS\)/.test(
       fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8'),
     ),
   'Drive Together arrival must be gated by physical distance to the destination, not route projection alone.',
+);
+
+const quickNavigationRuntime = fs.readFileSync('src/features/group-drive/runtime/quickNavigation.ts', 'utf8');
+assert(
+  /if \(maneuver\.type === 'depart'\) continue;/.test(quickNavigationRuntime)
+    && /progress === null \|\| progress < progressFraction/.test(quickNavigationRuntime),
+  'Departure and passed maneuvers must not freeze the next-turn instruction.',
+);
+assert(
+  !/return 'ARRIVED'/.test(quickNavigationRuntime.slice(quickNavigationRuntime.indexOf('export function formatQuickRemainingDistance')))
+    && /navigation\.projection\?\.arrived \? t\("ARRIVED"\) : formatQuickRemainingDistance\(myDistance\)/.test(layer),
+  'Only confirmed arrival may display ARRIVED; turn distance is always numeric.',
+);
+assert(
+  /const ownNavigationLocation = useMemo\(\(\) => currentLocation[\s\S]{0,420}accuracy: currentLocation\.accuracy,[\s\S]{0,120}timestamp: currentLocation\.timestamp,[\s\S]{0,100}: null, \[currentLocation\]\)/.test(layer),
+  'Local Drive Together navigation must never depend on delayed shared server positions.',
+);
+
+assert(
+  /const routeTarget = useMemo<RouteTarget \| null>/.test(navigation)
+    && /\[destinationVersion, destinationLatitude, destinationLongitude\]/.test(navigation)
+    && /destinationRef\.current = routeTarget;\s*resetRoute\(\)/.test(navigation)
+    && /const publishProgressRef = useRef\(publishProgress\)/.test(navigation),
+  'Equivalent shared destinations and publishing-consent changes must not restart local navigation.',
+);
+assert(
+  /routeGenerationRef\.current \+= 1;[\s\S]{0,200}routingPromiseRef\.current = null;/.test(navigation)
+    && /generation !== routeGenerationRef\.current/.test(navigation)
+    && /if \(routingPromiseRef\.current\) return;/.test(navigation)
+    && /if \(!location\) \{[\s\S]{0,320}setProjection\(null\);[\s\S]{0,80}setStatus\('locating'\)/.test(navigation),
+  'Obsolete routes must not overwrite current state; GPS loss must suppress old progress.',
+);
+assert(
+  /lastRouteAttemptAtRef\.current = Date\.now\(\)/.test(navigation)
+    && /Date\.now\(\) - lastRouteAttemptAtRef\.current >= QUICK_DRIVE_REROUTE_COOLDOWN_MS/.test(navigation),
+  'Automatic route retries must have a bounded request cadence.',
 );
 
 assert(
@@ -242,7 +303,9 @@ assert(
 );
 assert(
   /lineColor:\s*colors\.routeActive/.test(mapRuntime)
-    && /lineWidth:\s*7\.5/.test(mapRuntime)
+    && /lineWidth:\s*8\.5/.test(mapRuntime)
+    && /id="noxa-route-casing"[\s\S]{0,160}slot="top"[\s\S]{0,160}lineEmissiveStrength:\s*1/.test(mapRuntime)
+    && /id="noxa-route-line"[\s\S]{0,160}slot="top"[\s\S]{0,160}lineEmissiveStrength:\s*1/.test(mapRuntime)
     && /routeActive:\s*'#FF1744'/.test(
       fs.readFileSync('src/theme/colors.ts', 'utf8'),
     ),
@@ -263,21 +326,24 @@ assert(
   'Drive Together must expose navigation chrome and restore follow mode after a manual map pan.',
 );
 assert(
-  /followPadding=\{\{[\s\S]{0,180}paddingTop: 110[\s\S]{0,180}paddingBottom: 260/.test(mapRuntime)
-    && /followUserMode=\{UserTrackingMode\.FollowWithCourse\}/.test(mapRuntime),
-  'Driving camera must keep forward-looking screen space and follow the user course.',
+  /followPadding=\{\{[\s\S]{0,180}paddingTop: isRouteMode \? 220 : 100[\s\S]{0,180}paddingBottom: isRouteMode \? 110 : 100/.test(mapRuntime)
+    && /followUserMode=\{isRouteMode && useCourseBearing \? UserTrackingMode\.FollowWithCourse : UserTrackingMode\.Follow\}/.test(mapRuntime)
+    && /followUserLocation=\{followUserLocation && Boolean\(driverLocation\) && !nativeFollowSuspended\}/.test(mapRuntime)
+    && /COURSE_BEARING_ENTER_SPEED_MPS = 1\.5/.test(mapRuntime)
+    && /COURSE_BEARING_EXIT_SPEED_MPS = 0\.8/.test(mapRuntime),
+  'Driving camera must position the puck lower with forward screen space, follow course at driving speed, and avoid unstable course at rest.',
 );
 
 assert(
   /DriveTogetherMapLayer/.test(map)
-    && /accessibilityLabel="Drive Together"/.test(map)
+    && /accessibilityLabel=(?:"Drive Together"|\{t\(["']Drive Together["']\)\})/.test(map)
     && /setDriveTogetherOpen\(true\)/.test(map)
     && /for \(const driver of driveTogetherDrivers\) merged\.set\(driver\.user_id, driver\)/.test(map)
     && /routeDestination=\{driveTogetherNavigation\?\.destination/.test(map),
   'Home/Map must own the Drive Together entry, participant markers, route, and destination pin.',
 );
 assert(
-  !/accessibilityLabel="Group Drives"[\s\S]{0,300}router\.push\("\/group-drives"\)/.test(map),
+  !/accessibilityLabel=(?:"Group Drives"|\{t\(["']Group Drives["']\)\})[\s\S]{0,300}router\.push\("\/group-drives"\)/.test(map),
   'Home/Map must not send the primary Drive Together action into the legacy wizard.',
 );
 assert(
@@ -308,6 +374,92 @@ assert(
   'Legacy planned Group Drive flow must remain available as a reversible fallback.',
 );
 
+assert(
+  /inviteBusyRef\.current = true;[\s\S]*createQuickDriveRoom/.test(layer),
+  "Room creation must reject duplicate in-flight submissions.",
+);
+
+assert(
+  /await inviteQuickDriveUser\(roomId, userId\);[\s\S]{0,350}next\.delete\(userId\)/.test(layer),
+  "Successful invitations must be removed from retry selection.",
+);
+
+assert(
+  /catch \(inviteError\) \{[\s\S]{0,250}await refreshDetails\(roomId\)/.test(layer),
+  "Invitation failure must reconcile server state before retry.",
+);
+
+assert(
+  /const selectedCount = source\.filter[\s\S]*disabled=\{selectedCount < 1 \|\| selectedCount > maxSelectableFriends/.test(layer),
+  "Invitation action must count only visible eligible friends and respect capacity.",
+);
+
+assert(
+  /\{error \? <Text accessibilityRole="alert" style=\{styles\.error\}>\{t\(error\)\}<\/Text> : null\}\s*\{composerMode === 'create-friends'/.test(layer),
+  "Invitation composer must display request failures.",
+);
+
+assert(
+  /if \(!isHost \|\| !roomId \|\| occupiedSlots >= 8 \|\| working\) return;/.test(layer),
+  "Only the host may open invitations when capacity is available.",
+);
+
+assert(
+  /const exclusiveDriveChrome =\s*driveTogetherPanelVisible \|\| driveTogetherOpen \|\| Boolean\(driveTogetherNavigation\) \|\| isRouteFocusMode;/.test(map) && /const hideRootTabs = exclusiveDriveChrome \|\| contextualPanelVisible \|\| contextualPanelRetained;/.test(map),
+  "Root tabs must yield immediately to a requested Drive Together panel.",
+);
+
+assert(
+  /useLayoutEffect\(\(\) => \{\s*navigation\.setOptions\(\{\s*tabBarStyle: hideRootTabs[\s\S]{0,130}\}, \[hideRootTabs, navigation\]\);/.test(map),
+  "Root tab options must update during layout without cleanup on every visibility change.",
+);
+
+assert(
+  /\{selectedDriverId && selectedDriver && !exclusiveDriveChrome \? \(/.test(map),
+  "Driver card must not overlap exclusive bottom chrome.",
+);
+
+assert(
+  /useLayoutEffect\(\(\) => \{\s*onPanelVisibilityChange\(sheetPresented\);/.test(layer),
+  "Retained sheet must own bottom chrome until exit completes.",
+);
+
+assert(
+  /const available = Math\.max\(0, windowHeight - topOffset - floatingBottom\);[\s\S]{0,380}const medium = Math\.min\(expanded,/.test(sheet),
+  "All sheet snap heights must fit the current viewport.",
+);
+
+assert(
+  /accessibilityActions=\{\[\{ name: 'increment' \}, \{ name: 'decrement' \}\]\}/.test(sheet),
+  "Sheet handle must expose accessible snap adjustments.",
+);
+
 if (!process.exitCode) {
   console.log('Drive Together shared-destination static contract passed.');
 }
+
+// New builds opt into the manual lobby. Historical migration assertions above
+// intentionally preserve legacy clients' first-join behavior.
+assert(
+  /noxa_create_quick_lobby_with_destination/.test(api)
+    && /noxa_start_quick_lobby/.test(api)
+    && /findMyJoinedQuickDriveLobbyId\(\)/.test(layer),
+  'Manual lobby creation, host start and waiting guest recovery must be wired.',
+);
+assert(
+  /const lobbyReady = Boolean\(!roomActive && isHost && destination && joinedDrivers >= 2\)/.test(layer)
+    && /title=\{t\("Start Drive Together"\)\}[\s\S]{0,150}onPress=\{\(\) => void startLobby\(\)\}/.test(layer)
+    && /if \(!roomId \|\| !lobbyReady \|\| working \|\| inviteBusyRef\.current\) return/.test(layer),
+  'Only a ready host can issue a single explicit Start action.',
+);
+assert(
+  /if \(roomActive \|\| !isHost\) finishActive\(\)/.test(layer)
+    && /if \(working \|\| \(!roomActive && !isHost\)\) return/.test(layer),
+  'Waiting guests must be able to leave and cannot change the destination before start.',
+);
+assert(
+  /active: Boolean\(roomId && roomActive && destination\)/.test(layer)
+    && /verifiedActive/.test(layer),
+  'Navigation and location sharing must remain gated on active room state.',
+);
+console.log('Explicit lobby UI contract passed.');

@@ -17,9 +17,12 @@ function subject(path, name) {
   const code = ts.transpileModule(fs.readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText + '\nexports.subject = ' + name + ';';
   vm.runInNewContext(code, { exports, console, require(module) {
     if (module === 'react') return react;
+    if (module === '@/src/i18n/language') return { useLanguage: () => ({ t: (key, values) => key.replace(/\{(\w+)\}/g, (match, name) => values?.[name] ?? match), language: 'en', locale: 'en-GB' }), getLanguage: () => 'en' };
     if (module === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (module === 'react-native') return native;
-    if (module === 'react-native-reanimated') return { __esModule: true, default: { View: 'Animated.View', Image: 'Animated.Image' }, useReducedMotion: () => false };
+    if (module === 'expo-image') return { ImageBackground: 'ImageBackground', Image: 'Image' };
+    if (module === '@/src/components/ui/remoteImageCachePolicy') return { remoteImageCachePolicy: () => 'none' };
+    if (module === 'react-native-reanimated') return { __esModule: true, default: { View: 'Animated.View', Image: 'Animated.Image' }, useReducedMotion: () => false, LinearTransition: { duration() { return this; }, reduceMotion() { return this; } }, ReduceMotion: { System: 0 } };
     return new Proxy({}, { get: () => token });
   } });
   return (props) => { cursor = 0; return exports.subject(props); };

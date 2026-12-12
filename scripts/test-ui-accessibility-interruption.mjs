@@ -31,6 +31,7 @@ function harness(path, privateName) {
     exports,
     require(module) {
       if (module === 'react') return react;
+    if (module === '@/src/i18n/language') return { useLanguage: () => ({ t: (key, values) => key.replace(/\{(\w+)\}/g, (match, name) => values?.[name] ?? match), language: 'en', locale: 'en-GB' }), getLanguage: () => 'en' };
       if (module === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
       if (module === 'react-native') return { Pressable: 'Pressable', View: 'View', Text: 'Text', Platform: { OS: 'ios' }, StyleSheet: { create: (s) => s } };
       if (module === 'react-native-reanimated') return {
@@ -43,7 +44,7 @@ function harness(path, privateName) {
         interpolate: (v, input, output) => output[0] + v * (output[1] - output[0]),
       };
       if (module === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ bottom: 0 }) };
-      if (module === '@/src/theme') return { colors: token, geometry: { cut: token, controlHeight: token }, spacing: token, radius: token, shadows: token, typography: { v2: { label: token } }, animations: { spring: { press: {}, tab: {}, surface: {} }, press: 80, pressOpacity: 0.88, pressedScale: 0.98, iconPressedScale: 0.92 } };
+      if (module === '@/src/theme') return { colors: token, geometry: { cut: token, controlHeight: token, sheet: token }, spacing: token, radius: token, shadows: token, typography: { v2: { label: token } }, animations: { spring: { press: {}, tab: {}, surface: {} }, press: 80, pressOpacity: 0.88, pressedScale: 0.98, iconPressedScale: 0.92 } };
       return {};
     },
   });

@@ -1,16 +1,19 @@
+import { useLanguage } from '@/src/i18n/language';
+import { createLatestReadGate } from '@/src/lib/latestReadGate';
+import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
+import { Image, ImageBackground, type ImageStyle } from 'expo-image';
+import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
+import { NoxaPhotoViewer } from '@/src/components/ui/NoxaPhotoViewer';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   Alert,
-  Image,
-  ImageBackground,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  type ImageStyle,
 } from 'react-native';
 
 import {
@@ -29,6 +32,7 @@ import { VehicleTypeIcon } from '@/src/features/garage/vehicle-picker/components
 import { formatProfileLocation } from '@/src/features/profile/formatProfileLocation';
 import { stopLiveDriveSession } from '@/src/lib/liveDrive';
 import { getCurrentSessionUser, supabase } from '@/src/lib/supabase';
+import { resolveVehicleCoverUrl } from '@/src/features/garage/vehicleImages';
 import { resetToSignedOutHome } from '@/src/navigation/authNavigation';
 import { colors, radius, spacing, typography } from '@/src/theme';
 
@@ -77,13 +81,14 @@ function formatUsername(username: string | null) {
 }
 
 function TopBar() {
+  const { t } = useLanguage();
   return (
     <NoxaRootHeader
       actions={
         <>
           <NoxaIconButton
-            accessibilityHint="Show or scan a one-time code to add a driver"
-            accessibilityLabel="Quick Connect"
+            accessibilityHint={t("Show or scan a one-time code to add a driver")}
+            accessibilityLabel={t("Quick Connect")}
             icon="qr-code-outline"
             onPress={() =>
               router.push({
@@ -95,7 +100,7 @@ function TopBar() {
             variant="surface"
           />
           <NoxaIconButton
-            accessibilityLabel="Profile settings"
+            accessibilityLabel={t("Profile settings")}
             icon="settings-outline"
             onPress={() => router.push('/settings')}
             size={44}
@@ -103,7 +108,7 @@ function TopBar() {
           />
         </>
       }
-      title="PROFILE"
+      title={t("PROFILE")}
     />
   );
 }
@@ -119,9 +124,10 @@ function Identity({
   errorMessage: string | null;
   onRetry: () => void;
 }) {
-  const displayName = profile?.display_name ?? 'NOXA Driver';
-  const username = formatUsername(profile?.username ?? null);
-  const bio = profile?.bio?.trim() || 'Tell the community about yourself.';
+  const { t } = useLanguage();
+  const displayName = profile?.display_name ?? t("NOXA Driver");
+  const username = profile?.username ? formatUsername(profile.username) : t("Add username");
+  const bio = profile?.bio?.trim() || t("Tell the community about yourself.");
   const location = formatProfileLocation(profile?.country_code, profile?.city);
 
   return (
@@ -132,7 +138,7 @@ function Identity({
         </View>
         <View style={styles.identityNames}>
           <Text numberOfLines={1} style={styles.name}>{displayName}</Text>
-          <Text numberOfLines={1} style={styles.username}>{isLoading ? 'Loading profile…' : username}</Text>
+          <Text numberOfLines={1} style={styles.username}>{isLoading ? t("Loading profile…") : username}</Text>
           {location ? (
             <View style={styles.locationRow}>
               {location.flag ? (
@@ -151,21 +157,21 @@ function Identity({
       <Text style={styles.bio}>{bio}</Text>
 
       <NoxaButton
-        accessibilityLabel="Edit Profile"
+        accessibilityLabel={t("Edit Profile")}
         fullWidth
         onPress={() => router.push('/edit-profile')}
         size="md"
-        title="EDIT PROFILE"
+        title={t("EDIT PROFILE")}
         variant="secondary"
       />
 
       {errorMessage ? (
         <View style={styles.inlineErrorRow}>
-          <Text style={styles.inlineError}>{errorMessage}</Text>
+          <Text style={styles.inlineError}>{t(errorMessage)}</Text>
           <NoxaButton
             onPress={onRetry}
             size="sm"
-            title="RETRY"
+            title={t("RETRY")}
             variant="secondary"
           />
         </View>
@@ -175,25 +181,26 @@ function Identity({
 }
 
 function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | null; vehiclesCount: number }) {
+  const { t } = useLanguage();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
 
   if (!vehicle) {
     return (
       <NoxaDetailReveal style={styles.section}>
-        <Text style={styles.sectionEyebrow}>YOUR GARAGE</Text>
-        <Pressable
+        <Text style={styles.sectionEyebrow}>{t("YOUR GARAGE")}</Text>
+        <NoxaMotionPressable
           accessibilityRole="button"
           onPress={() => router.push('/vehicle-picker')}
-          style={({ pressed }) => [styles.emptyGarage, pressed && styles.pressed]}>
+          style={styles.emptyGarage}>
           <View style={styles.emptyGarageIcon}>
             <Ionicons name="add" size={21} color={colors.primaryHover} />
           </View>
           <View style={styles.emptyGarageCopy}>
-            <Text style={styles.emptyGarageTitle}>Add your first vehicle</Text>
-            <Text style={styles.emptyGarageText}>Make your automotive identity visible in NOXA.</Text>
+            <Text style={styles.emptyGarageTitle}>{t("Add your first vehicle")}</Text>
+            <Text style={styles.emptyGarageText}>{t("Make your automotive identity visible in NOXA.")}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} />
-        </Pressable>
+        </NoxaMotionPressable>
       </NoxaDetailReveal>
     );
   }
@@ -201,7 +208,7 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
   const details = [
     vehicle.year ? String(vehicle.year) : null,
     vehicle.horsepower === null ? null : `${vehicle.horsepower} HP`,
-    vehicle.color,
+    vehicle.color ? t(vehicle.color) : null,
   ].filter(Boolean).join(' · ');
 
   const content = (
@@ -210,13 +217,13 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
       <View style={styles.vehicleTopRow}>
         <View style={styles.vehicleTypeBadge}>
           <VehicleTypeIcon vehicleType={vehicle.vehicle_type} size={14} color={colors.primaryHover} />
-          <Text style={styles.vehicleTypeText}>{vehicle.vehicle_type === 'motorcycle' ? 'MOTORCYCLE' : 'CAR'}</Text>
+          <Text style={styles.vehicleTypeText}>{vehicle.vehicle_type === 'motorcycle' ? t("MOTORCYCLE") : t("CAR")}</Text>
         </View>
-        <Text style={styles.vehicleCount}>{vehicle.is_primary ? 'PRIMARY' : vehiclesCount === 1 ? '1 VEHICLE' : `${vehiclesCount} VEHICLES`}</Text>
+        <Text style={styles.vehicleCount}>{vehicle.is_primary ? t("PRIMARY") : vehiclesCount === 1 ? t("1 VEHICLE") : t("{count} VEHICLES", { count: String(vehiclesCount) })}</Text>
       </View>
       <View style={styles.vehicleCopy}>
         <Text numberOfLines={1} style={styles.vehicleTitle}>{vehicle.brand}</Text>
-        <Text numberOfLines={1} style={styles.vehicleModel}>{vehicle.model || 'Vehicle'}</Text>
+        <Text numberOfLines={1} style={styles.vehicleModel}>{vehicle.model || t("Vehicle")}</Text>
         {details ? <Text numberOfLines={1} style={styles.vehicleMeta}>{details}</Text> : null}
       </View>
     </>
@@ -225,10 +232,10 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
   return (
     <NoxaDetailReveal style={styles.section}>
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionEyebrow}>YOUR GARAGE</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/garage')}>
-          <Text style={styles.sectionLink}>VIEW ALL</Text>
-        </Pressable>
+        <Text style={styles.sectionEyebrow}>{t("YOUR GARAGE")}</Text>
+        <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/(tabs)/garage')}>
+          <Text style={styles.sectionLink}>{t("VIEW ALL")}</Text>
+        </NoxaMotionPressable>
       </View>
       <NoxaPressableSurface
         accessibilityLabel={`Open ${vehicle.brand} ${vehicle.model || ''}`.trim()}
@@ -244,7 +251,10 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
           <ImageBackground
             onError={() => setFailedCoverUrl(vehicle.cover_image_url)}
             source={{ uri: vehicle.cover_image_url }}
-            resizeMode="cover"
+            cachePolicy={remoteImageCachePolicy(vehicle.cover_image_url)}
+            recyclingKey={vehicle.cover_image_url}
+            allowDownscaling
+            contentFit="cover"
             style={styles.vehicleArtwork}
             imageStyle={styles.vehicleArtworkRadius as ImageStyle}>
             {content}
@@ -253,7 +263,7 @@ function GarageFeature({ vehicle, vehiclesCount }: { vehicle: ProfileVehicle | n
           <View style={[styles.vehicleArtwork, styles.vehicleFallback]}>
             <View style={styles.vehicleFallbackVisual}>
               <VehicleTypeIcon vehicleType={vehicle.vehicle_type} size={34} color={colors.textMuted} />
-              <Text style={styles.vehicleFallbackLabel}>NO PHOTO</Text>
+              <Text style={styles.vehicleFallbackLabel}>{t("NO PHOTO")}</Text>
             </View>
             {content}
           </View>
@@ -272,84 +282,95 @@ function SocialContext({
   followersCount: number;
   followingCount: number;
 }) {
+  const { t } = useLanguage();
   return (
     <NoxaDetailReveal style={styles.section}>
-      <Text style={styles.sectionEyebrow}>COMMUNITY</Text>
+      <Text style={styles.sectionEyebrow}>{t("COMMUNITY")}</Text>
       <View style={styles.socialRow}>
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           disabled={!profileId}
           onPress={profileId ? () => router.push({ pathname: '/social-list', params: { userId: profileId, mode: 'followers' } }) : undefined}
-          style={({ pressed }) => [styles.socialMetric, pressed && styles.pressed]}>
+          style={styles.socialMetric}>
           <Text style={styles.socialValue}>{followersCount}</Text>
-          <Text style={styles.socialLabel}>Followers</Text>
-        </Pressable>
+          <Text style={styles.socialLabel}>{t("Followers")}</Text>
+        </NoxaMotionPressable>
         <View style={styles.socialDivider} />
-        <Pressable
+        <NoxaMotionPressable
           accessibilityRole="button"
           disabled={!profileId}
           onPress={profileId ? () => router.push({ pathname: '/social-list', params: { userId: profileId, mode: 'following' } }) : undefined}
-          style={({ pressed }) => [styles.socialMetric, pressed && styles.pressed]}>
+          style={styles.socialMetric}>
           <Text style={styles.socialValue}>{followingCount}</Text>
-          <Text style={styles.socialLabel}>Following</Text>
-        </Pressable>
+          <Text style={styles.socialLabel}>{t("Following")}</Text>
+        </NoxaMotionPressable>
       </View>
     </NoxaDetailReveal>
   );
 }
 
 function ProfilePosts({ posts, isLoading }: { posts: ProfilePost[]; isLoading: boolean }) {
+  const { t } = useLanguage();
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+  const photos = posts.filter(post => Boolean(post.image_url)).map(post => ({ id: post.id, uri: post.image_url, postId: post.id }));
   return (
     <NoxaDetailReveal style={styles.section}>
       <View style={styles.sectionHeaderRow}>
         <View>
-          <Text style={styles.sectionEyebrow}>MOMENTS</Text>
-          <Text style={styles.sectionCaption}>{posts.length === 1 ? '1 shared moment' : `${posts.length} shared moments`}</Text>
+          <Text style={styles.sectionEyebrow}>{t("MOMENTS")}</Text>
+          <Text style={styles.sectionCaption}>{t("{count} shared moments", { count: String(posts.length) })}</Text>
         </View>
-        <Pressable accessibilityLabel="Create post" accessibilityRole="button" onPress={() => router.push('/post-editor')}>
+        <NoxaMotionPressable accessibilityLabel={t("Create post")} accessibilityRole="button" onPress={() => router.push('/post-editor')}>
           <Ionicons name="add" size={20} color={colors.textMuted} />
-        </Pressable>
+        </NoxaMotionPressable>
       </View>
 
       {isLoading ? (
-        <Text style={styles.mutedText}>Loading moments…</Text>
+        <Text style={styles.mutedText}>{t("Loading moments…")}</Text>
       ) : posts.length ? (
         <View style={styles.postGrid}>
           {posts.slice(0, 6).map((post) => (
-            <Pressable
+            <NoxaMotionPressable
               key={post.id}
-              accessibilityLabel="Open post"
+              accessibilityLabel={t("Open photo")}
               accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/post-details', params: { id: post.id } })}
-              style={({ pressed }) => [styles.postTile, pressed && styles.pressed]}>
-              <Image source={{ uri: post.image_url }} style={styles.postImage} />
-            </Pressable>
+              onPress={() => setSelectedPhotoId(post.id)}
+              style={styles.postTile}>
+              <Image source={{ uri: post.image_url }} cachePolicy={remoteImageCachePolicy(post.image_url)} recyclingKey={post.image_url} allowDownscaling contentFit="cover" style={styles.postImage} />
+            </NoxaMotionPressable>
           ))}
         </View>
       ) : (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/post-editor')} style={({ pressed }) => [styles.momentEmpty, pressed && styles.pressed]}>
+        <NoxaMotionPressable accessibilityRole="button" onPress={() => router.push('/post-editor')} style={styles.momentEmpty}>
           <Ionicons name="camera-outline" size={20} color={colors.textMuted} />
-          <Text style={styles.mutedText}>Share a photo when you want to.</Text>
+          <Text style={styles.mutedText}>{t("Share a photo when you want to.")}</Text>
           <Ionicons name="chevron-forward" size={17} color={colors.textQuiet} />
-        </Pressable>
+        </NoxaMotionPressable>
       )}
+      <NoxaPhotoViewer photos={isLoading ? [] : photos} selectedId={selectedPhotoId}
+        onSelect={setSelectedPhotoId} onClose={() => setSelectedPhotoId(null)}
+        onOpenPost={(id) => {
+          setSelectedPhotoId(null);
+          router.push({ pathname: '/post-details', params: { id } });
+        }} />
     </NoxaDetailReveal>
   );
 }
 
 function AccountActions({ isSigningOut, onSignOut }: { isSigningOut: boolean; onSignOut: () => void }) {
+  const { t } = useLanguage();
   return (
     <NoxaDetailReveal style={styles.section}>
-      <Text style={styles.sectionEyebrow}>ACCOUNT</Text>
+      <Text style={styles.sectionEyebrow}>{t("ACCOUNT")}</Text>
       <View style={styles.contextList}>
-        <NoxaListRow icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
-        <NoxaListRow icon="notifications-outline" label="Notifications" onPress={() => router.push('/notifications')} />
+        <NoxaListRow icon="settings-outline" label={t("Settings")} onPress={() => router.push('/settings')} />
+        <NoxaListRow icon="notifications-outline" label={t("Notifications")} onPress={() => router.push('/notifications')} />
         <NoxaListRow
           destructive
           disabled={isSigningOut}
           icon="log-out-outline"
           isLast
-          label={isSigningOut ? 'Logging out…' : 'Log Out'}
+          label={isSigningOut ? t("Logging out…") : t("Log Out")}
           onPress={onSignOut}
         />
       </View>
@@ -358,6 +379,7 @@ function AccountActions({ isSigningOut, onSignOut }: { isSigningOut: boolean; on
 }
 
 export default function ProfileScreen() {
+  const { t } = useLanguage();
   const { gutter } = useResponsive();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [profileData, setProfileData] = useState<CurrentUserProfile | null>(null);
@@ -369,78 +391,120 @@ export default function ProfileScreen() {
   const [featuredVehicle, setFeaturedVehicle] = useState<ProfileVehicle | null>(null);
   const [posts, setPosts] = useState<ProfilePost[]>([]);
   const hasLoadedProfileRef = useRef(false);
+  const focusedRef = useRef(false);
+  const loadedUserIdRef = useRef<string | null>(null);
+  const [readGate] = useState(createLatestReadGate);
 
   const loadProfile = useCallback(async () => {
-    if (!hasLoadedProfileRef.current) setIsProfileLoading(true);
-    setProfileError(null);
+    if (!focusedRef.current) return;
+    const request = readGate.start();
+    try {
+      if (!hasLoadedProfileRef.current) setIsProfileLoading(true);
+      setProfileError(null);
 
-    const user = await getCurrentSessionUser();
+      const user = await getCurrentSessionUser();
+      if (!readGate.isCurrent(request)) return;
+      if (loadedUserIdRef.current !== (user?.id ?? null)) {
+        loadedUserIdRef.current = user?.id ?? null;
+        hasLoadedProfileRef.current = false;
+        setProfileData(null);
+        setFollowersCount(0);
+        setFollowingCount(0);
+        setVehiclesCount(0);
+        setFeaturedVehicle(null);
+        setPosts([]);
+        setIsProfileLoading(true);
+      }
 
-    if (!user) {
-      setProfileData(null);
-      setProfileError('Sign in to load profile.');
-      setFollowersCount(0);
-      setFollowingCount(0);
-      setVehiclesCount(0);
-      setFeaturedVehicle(null);
-      setPosts([]);
-      hasLoadedProfileRef.current = true;
-      setIsProfileLoading(false);
-      return;
+      if (!user) {
+        setProfileData(null);
+        setProfileError('Sign in to load profile.');
+        setFollowersCount(0);
+        setFollowingCount(0);
+        setVehiclesCount(0);
+        setFeaturedVehicle(null);
+        setPosts([]);
+        hasLoadedProfileRef.current = true;
+        setIsProfileLoading(false);
+        return;
+      }
+
+      const [profileResult, followersResult, followingResult, vehiclesResult, postsResult] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, display_name, username, avatar_url, bio, city, country_code')
+          .eq('id', user.id)
+          .abortSignal(request.signal)
+          .single(),
+        supabase
+          .from('follows')
+          .select('follower_id', { count: 'exact', head: true })
+          .eq('following_id', user.id)
+          .abortSignal(request.signal),
+        supabase
+          .from('follows')
+          .select('following_id', { count: 'exact', head: true })
+          .eq('follower_id', user.id)
+          .abortSignal(request.signal),
+        supabase
+          .from('vehicles')
+          .select('id, vehicle_type, brand, model, year, horsepower, color, cover_image_url, is_primary', { count: 'exact' })
+          .eq('owner_id', user.id)
+          .order('is_primary', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .abortSignal(request.signal)
+          .maybeSingle(),
+        supabase
+          .from('posts')
+          .select('id,image_url,created_at')
+          .eq('author_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(12)
+          .abortSignal(request.signal),
+      ]);
+      if (!readGate.isCurrent(request)) return;
+
+      if (profileResult.error || followersResult.error || followingResult.error || vehiclesResult.error) {
+        setProfileError('Unable to load profile.');
+        hasLoadedProfileRef.current = true;
+        setIsProfileLoading(false);
+        return;
+      }
+
+      const nextProfile = profileResult.data as CurrentUserProfile;
+      setProfileData(previous => previous && equalScalarRows(previous, nextProfile) ? previous : nextProfile);
+      setFollowersCount(followersResult.count ?? 0);
+      setFollowingCount(followingResult.count ?? 0);
+      setVehiclesCount(vehiclesResult.count ?? 0);
+      const rawNextVehicle = (vehiclesResult.data as ProfileVehicle | null) ?? null;
+      const nextVehicle = rawNextVehicle
+        ? { ...rawNextVehicle, cover_image_url: await resolveVehicleCoverUrl(rawNextVehicle.cover_image_url) }
+        : null;
+      if (!readGate.isCurrent(request)) return;
+      setFeaturedVehicle(previous => previous && nextVehicle && equalScalarRows(previous, nextVehicle) ? previous : nextVehicle);
+      setPosts(previous => retainEqualSnapshot(previous, postsResult.error ? [] : (postsResult.data ?? []) as ProfilePost[], equalScalarRows));
+      if (postsResult.error) setProfileError('Profile loaded, but moments are unavailable.');
+    } catch {
+      if (readGate.isCurrent(request)) setProfileError('Unable to load profile.');
+    } finally {
+      if (readGate.isCurrent(request)) {
+        hasLoadedProfileRef.current = true;
+        setIsProfileLoading(false);
+        readGate.finish(request);
+      }
     }
-
-    const [profileResult, followersResult, followingResult, vehiclesResult, postsResult] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('id, display_name, username, avatar_url, bio, city, country_code')
-        .eq('id', user.id)
-        .single(),
-      supabase
-        .from('follows')
-        .select('follower_id', { count: 'exact', head: true })
-        .eq('following_id', user.id),
-      supabase
-        .from('follows')
-        .select('following_id', { count: 'exact', head: true })
-        .eq('follower_id', user.id),
-      supabase
-        .from('vehicles')
-        .select('id, vehicle_type, brand, model, year, horsepower, color, cover_image_url, is_primary', { count: 'exact' })
-        .eq('owner_id', user.id)
-        .order('is_primary', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from('posts')
-        .select('id,image_url,created_at')
-        .eq('author_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(12),
-    ]);
-
-    if (profileResult.error || followersResult.error || followingResult.error || vehiclesResult.error) {
-      setProfileError('Unable to load profile.');
-      hasLoadedProfileRef.current = true;
-      setIsProfileLoading(false);
-      return;
-    }
-
-    setProfileData(profileResult.data as CurrentUserProfile);
-    setFollowersCount(followersResult.count ?? 0);
-    setFollowingCount(followingResult.count ?? 0);
-    setVehiclesCount(vehiclesResult.count ?? 0);
-    setFeaturedVehicle((vehiclesResult.data as ProfileVehicle | null) ?? null);
-    setPosts(postsResult.error ? [] : (postsResult.data ?? []) as ProfilePost[]);
-    if (postsResult.error) setProfileError('Profile loaded, but moments are unavailable.');
-    hasLoadedProfileRef.current = true;
-    setIsProfileLoading(false);
-  }, []);
+  }, [readGate]);
 
   useFocusEffect(
     useCallback(() => {
+      focusedRef.current = true;
       void loadProfile();
-    }, [loadProfile]),
+      return () => {
+        focusedRef.current = false;
+        readGate.cancel();
+      };
+    }, [loadProfile, readGate]),
   );
 
   const signOut = async () => {
@@ -453,8 +517,8 @@ export default function ProfileScreen() {
     } catch {
       setIsSigningOut(false);
       Alert.alert(
-        'Logout paused',
-        'NOXA could not clear your current Group Drive location. Check your connection and try again.',
+        t("Logout paused"),
+        t("NOXA could not clear your current Group Drive location. Check your connection and try again."),
       );
       return;
     }
@@ -463,7 +527,7 @@ export default function ProfileScreen() {
     setIsSigningOut(false);
 
     if (error) {
-      Alert.alert('Logout failed', "We couldn't log you out. Please try again.");
+      Alert.alert(t("Logout failed"), t("We couldn't log you out. Please try again."));
       return;
     }
 
@@ -473,9 +537,9 @@ export default function ProfileScreen() {
   const confirmSignOut = () => {
     if (isSigningOut) return;
 
-    Alert.alert('Log out of NOXA?', 'You will need to sign in again on this device.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log Out', style: 'destructive', onPress: signOut },
+    Alert.alert(t("Log out of NOXA?"), t("You will need to sign in again on this device."), [
+      { text: t("Cancel"), style: 'cancel' },
+      { text: t("Log Out"), style: 'destructive', onPress: signOut },
     ]);
   };
 
@@ -502,7 +566,6 @@ const styles = StyleSheet.create({
     paddingBottom: 144,
     gap: spacing.xl,
   },
-  pressed: { opacity: 0.82, transform: [{ translateY: 1 }, { scale: 0.987 }] },
   disabled: { opacity: 0.45 },
   topBar: {
     minHeight: 48,

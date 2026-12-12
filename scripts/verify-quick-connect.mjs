@@ -10,7 +10,7 @@ function assert(condition, message) {
 }
 
 const migration = fs.readFileSync(
-  'supabase/migrations/20260929103000_quick_connect_friends.sql',
+  'supabase/migrations/20260929013254_quick_connect_friends.sql',
   'utf8',
 );
 const api = fs.readFileSync('src/features/quick-connect/api.ts', 'utf8');
@@ -76,12 +76,12 @@ assert(
   'Camera permission must be scoped to Quick Connect scanning.',
 );
 assert(
-  !/accessibilityLabel="Quick Connect"/.test(crews)
+  !/accessibilityLabel=(?:"Quick Connect"|\{t\(["']Quick Connect["']\)\})/.test(crews)
     && !/pathname: "\/quick-connect"/.test(crews),
   'Crew chrome must stay Crew-specific and must not own the global Quick Connect action.',
 );
 assert(
-  /accessibilityLabel="Quick Connect"/.test(profile)
+  /accessibilityLabel=(?:"Quick Connect"|\{t\(["']Quick Connect["']\)\})/.test(profile)
     && /pathname: '\/quick-connect'/.test(profile)
     && /mode: 'share'/.test(profile),
   'Profile must expose Quick Connect as a global social identity action.',

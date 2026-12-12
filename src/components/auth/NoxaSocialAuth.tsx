@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -15,7 +16,9 @@ import { colors, spacing, typography } from '@/src/theme';
 
 type SocialProvider = 'apple' | 'google';
 
-export function NoxaSocialAuth() {
+type Props = { disabled?: boolean; onBusyChange?: (busy: boolean) => void; placement?: 'last' | 'first' };
+export function NoxaSocialAuth({ disabled = false, onBusyChange, placement = 'last' }: Props) {
+  const { t } = useLanguage();
   const [activeProvider, setActiveProvider] = useState<SocialProvider | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -48,8 +51,9 @@ export function NoxaSocialAuth() {
   };
 
   const handleProvider = async (provider: SocialProvider) => {
-    if (activeProvider) return;
+    if (activeProvider || disabled) return;
 
+    onBusyChange?.(true);
     setActiveProvider(provider);
     setErrorMessage(null);
 
@@ -65,18 +69,16 @@ export function NoxaSocialAuth() {
       setErrorMessage(getSocialAuthErrorMessage(provider, error));
     } finally {
       setActiveProvider(null);
+      onBusyChange?.(false);
     }
   };
 
-  const isBusy = activeProvider !== null;
+  const isBusy = activeProvider !== null || disabled;
+  const divider = <View style={styles.divider}><View style={styles.dividerLine} /><Text style={styles.dividerText}>{placement === 'first' ? 'or use email' : t("or continue with")}</Text><View style={styles.dividerLine} /></View>;
 
   return (
-    <View style={styles.section}>
-      <View style={styles.divider}>
-        <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>or continue with</Text>
-        <View style={styles.dividerLine} />
-      </View>
+    <View style={[styles.section, placement === 'first' && styles.firstSection]}>
+      {placement === 'last' ? divider : null}
 
       <NoxaGoogleAuthButton
         disabled={isBusy}
@@ -91,9 +93,10 @@ export function NoxaSocialAuth() {
         />
       ) : null}
 
+      {placement === 'first' ? divider : null}
       {errorMessage ? (
         <Text accessibilityLiveRegion="polite" style={styles.error}>
-          {errorMessage}
+          {t(errorMessage)}
         </Text>
       ) : null}
     </View>
@@ -105,6 +108,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.lg,
   },
+  firstSection: { marginTop: 0 },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',

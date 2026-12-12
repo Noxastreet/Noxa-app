@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import { Image } from 'react-native';
 
 import { NoxaButton } from '@/src/components/ui';
@@ -20,9 +21,10 @@ export function NoxaGoogleAuthButton({
   onPress,
   title = 'Continue with Google',
 }: NoxaGoogleAuthButtonProps) {
+  const { t } = useLanguage();
   return (
     <NoxaButton
-      accessibilityHint="Opens Google account authentication"
+      accessibilityHint={t("Opens Google account authentication")}
       disabled={disabled}
       fullWidth
       leadingIcon={

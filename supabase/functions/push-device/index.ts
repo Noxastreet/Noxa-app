@@ -142,27 +142,14 @@ Deno.serve(async (req) => {
     return response({ error: "Device could not be registered." }, 500);
   }
 
-  const { data: updatedPreference, error: preferenceError } = await admin
+  // A device registration must never override an existing account preference.
+  // Insert defaults only for the first registration, including concurrent registrations.
+  const { error: preferenceError } = await admin
     .from("notification_preferences")
-    .update({ push_enabled: true })
-    .eq("user_id", userData.user.id)
-    .select("user_id")
-    .maybeSingle();
+    .upsert({ user_id: userData.user.id }, { onConflict: "user_id", ignoreDuplicates: true });
   if (preferenceError) {
-    console.error("NOXA push preference update failed.", preferenceError.message);
-    return response({ error: "Notification preference could not be updated." }, 500);
-  }
-  if (!updatedPreference) {
-    const { error: insertPreferenceError } = await admin
-      .from("notification_preferences")
-      .insert({ user_id: userData.user.id, push_enabled: true });
-    if (insertPreferenceError) {
-      console.error(
-        "NOXA push preference creation failed.",
-        insertPreferenceError.message,
-      );
-      return response({ error: "Notification preference could not be created." }, 500);
-    }
+    console.error("NOXA push preference creation failed.", preferenceError.message);
+    return response({ error: "Notification preference could not be created." }, 500);
   }
 
   return response({ success: true });

@@ -138,7 +138,7 @@ export function NoxaButton({
         styles[size],
         fullWidth && styles.fullWidth,
         style,
-        isDisabled && styles.disabled,
+        disabled && !loading && styles.disabled,
       ]}>
       <Animated.View
         style={[
@@ -152,10 +152,10 @@ export function NoxaButton({
           roundedRadius={radius.lg}
           fill={palette.fill}
         />
-        <View style={styles.content}>
-          {loading ? (
-            <ActivityIndicator color={loadingColor} size="small" style={styles.leadingIcon} />
-          ) : leadingIcon ? (
+        <View style={[styles.content, loading && styles.hiddenContent]}
+          accessibilityElementsHidden={loading}
+          importantForAccessibility={loading ? 'no-hide-descendants' : 'auto'}>
+          {leadingIcon ? (
             <View style={styles.leadingIcon}>{leadingIcon}</View>
           ) : null}
           <Text
@@ -163,12 +163,17 @@ export function NoxaButton({
               styles.text,
               styles[`${size}Text`],
               styles[`${variant}Text`],
-              isDisabled && styles.disabledText,
+              disabled && !loading && styles.disabledText,
             ]}>
             {title}
           </Text>
-          {!loading && trailingIcon ? <View style={styles.trailingIcon}>{trailingIcon}</View> : null}
+          {trailingIcon ? <View style={styles.trailingIcon}>{trailingIcon}</View> : null}
         </View>
+        {loading ? (
+          <View pointerEvents="none" style={styles.loadingOverlay}>
+            <ActivityIndicator accessible={false} color={loadingColor} size="small" />
+          </View>
+        ) : null}
       </Animated.View>
     </Pressable>
   );
@@ -200,6 +205,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     maxWidth: '100%',
   },
+  hiddenContent: { opacity: 0 },
+  loadingOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   leadingIcon: { marginRight: spacing.sm },
   trailingIcon: { marginLeft: spacing.sm },
   disabled: { opacity: 0.42 },

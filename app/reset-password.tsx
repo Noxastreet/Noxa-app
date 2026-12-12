@@ -1,3 +1,4 @@
+import { useLanguage } from '@/src/i18n/language';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -17,6 +18,7 @@ import { colors, spacing, typography } from '@/src/theme';
 type RecoveryState = 'verifying' | 'ready' | 'invalid' | 'saved';
 
 export default function ResetPasswordScreen() {
+  const { t } = useLanguage();
   const incomingUrl = Linking.useLinkingURL();
   const [recoveryState, setRecoveryState] = useState<RecoveryState>('verifying');
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -155,8 +157,8 @@ export default function ResetPasswordScreen() {
   return (
     <NoxaAuthScreen
       onBack={() => router.replace('/sign-in')}
-      subtitle={subtitle}
-      title={title}>
+      subtitle={t(subtitle)}
+      title={t(title)}>
       {recoveryState === 'verifying' ? (
         <View style={styles.centerState}>
           <ActivityIndicator color={colors.primary} size="large" />
@@ -165,18 +167,18 @@ export default function ResetPasswordScreen() {
         <NoxaButton
           fullWidth
           onPress={() => router.replace('/forgot-password')}
-          title="Request New Link"
+          title={t("Request New Link")}
         />
       ) : recoveryState === 'saved' ? (
-        <NoxaButton fullWidth onPress={() => router.replace('/sign-in')} title="Back to Sign In" />
+        <NoxaButton fullWidth onPress={() => router.replace('/sign-in')} title={t("Back to Sign In")} />
       ) : (
         <View style={styles.form}>
           <NoxaAuthField
             autoCapitalize="none"
             autoComplete="new-password"
             editable={!isSaving}
-            error={passwordError}
-            label="New Password"
+            error={passwordError ? t(passwordError) : undefined}
+            label={t("New Password")}
             onChangeText={(value) => {
               setPassword(value);
               if (passwordError) setPasswordError(undefined);
@@ -193,7 +195,7 @@ export default function ResetPasswordScreen() {
             autoCapitalize="none"
             autoComplete="new-password"
             editable={!isSaving}
-            label="Confirm Password"
+            label={t("Confirm Password")}
             onChangeText={(value) => {
               setConfirmPassword(value);
               if (passwordError) setPasswordError(undefined);
@@ -208,7 +210,7 @@ export default function ResetPasswordScreen() {
             value={confirmPassword}
           />
 
-          {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+          {formError ? <Text style={styles.formError}>{t(formError)}</Text> : null}
 
           <View style={styles.submit}>
             <NoxaButton
@@ -216,7 +218,7 @@ export default function ResetPasswordScreen() {
               fullWidth
               loading={isSaving}
               onPress={() => void updatePassword()}
-              title="Update Password"
+              title={t("Update Password")}
             />
           </View>
         </View>

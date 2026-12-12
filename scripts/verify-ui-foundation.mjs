@@ -68,7 +68,7 @@ assert(
 assert(
   /<NoxaSurface/.test(tab)
     && /styles\.indicator/.test(tab)
-    && /roundedRadius=\{radius\.xxl\}/.test(tab)
+    && /roundedRadius=\{geometry\.sheet\.floatingRadius\}/.test(tab)
     && /labelActive/.test(tab),
   'Root navigation must use the shared rounded surface, readable labels and animated indicator.',
 );
@@ -76,6 +76,27 @@ assert(
 assert(
   !/borderWidth:\s*1[\s\S]{0,120}backgroundColor:\s*colors\.surface/.test(empty),
   'Empty states must remain flat L1 content rather than becoming another card.',
+);
+
+const rows = fs.readFileSync('src/components/ui/NoxaListRow.tsx', 'utf8');
+const topBar = fs.readFileSync('src/components/ui/NoxaTopBar.tsx', 'utf8');
+assert(
+  /style=\{\[styles\.content, loading && styles\.hiddenContent\]\}/.test(button)
+    && /hiddenContent: \{ opacity: 0 \}/.test(button)
+    && /loadingOverlay: \{ \.\.\.StyleSheet\.absoluteFillObject/.test(button)
+    && /accessibilityElementsHidden=\{loading\}/.test(button),
+  'Loading must preserve the complete action geometry while showing one accessible busy state.',
+);
+assert(
+  /maxWidth: '36%', flexShrink: 1/.test(rows)
+    && /accessibilityLabel=\{\[label, value, caption\]\.filter\(Boolean\)\.join/.test(rows)
+    && /caption: \{[^\n]+fontSize: 13, lineHeight: 18/.test(rows),
+  'List rows must preserve readable labels and include supporting content in accessible names.',
+);
+assert(
+  /left \|\| centered \?/.test(topBar) && /right \|\| centered \?/.test(topBar)
+    && /centeredText: \{ textAlign: 'center' \}/.test(topBar),
+  'Header must reserve balanced side slots only when needed and center wrapped titles.',
 );
 
 if (!process.exitCode) {

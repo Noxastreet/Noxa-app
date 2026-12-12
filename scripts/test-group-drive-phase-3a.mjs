@@ -82,6 +82,8 @@ let activeSnapshotIndex = 0;
 const handlers = {};
 let subscriptionStatus;
 let lifecycleTick = null;
+let channelCreations = 0;
+let failLocationRead = false;
 const tableReads = {
   drive_sessions: 0,
   drive_participants: 0,
@@ -89,11 +91,14 @@ const tableReads = {
 };
 
 function resultFor(table, index) {
+  if (table === 'drive_location_state' && failLocationRead) {
+    return Promise.resolve({ data: null, error: { message: 'Simulated network interruption' } });
+  }
   const value = table === 'drive_sessions'
     ? { data: { status: 'active', active_expires_at: '2026-08-20T20:00:00.000Z' }, error: null }
     : table === 'drive_participants'
       ? { data: [{ user_id: 'user-a', status: 'active' }], error: null }
-      : { data: databaseRows[index].map((item) => ({
+      : { data: (databaseRows[index] ?? databaseRows.at(-1)).map((item) => ({
           id: item.id,
           drive_session_id: item.driveSessionId,
           user_id: item.userId,
@@ -126,7 +131,7 @@ const supabase = {
       then(resolve, reject) { return resultFor(table, index).then(resolve, reject); },
     };
   },
-  channel: () => channel,
+  channel: () => { channelCreations += 1; return channel; },
   removeChannel: async () => 'ok',
 };
 const realtime = compile('src/features/group-drive/runtime/realtime.ts', {
@@ -175,10 +180,48 @@ try {
   assert.equal(tableReads.drive_sessions, sessionReadsBeforeHeartbeat + 1);
   assert.equal(tableReads.drive_participants, participantReadsBeforeHeartbeat + 1);
 
+  // A degraded channel must reconcile missed GPS rows without extra reads
+  // once it has successfully subscribed again.
+  subscriptionStatus('CHANNEL_ERROR');
+  const disconnectedReads = tableReads.drive_location_state;
+  lifecycleTick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  lifecycleTick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(tableReads.drive_location_state, disconnectedReads + 2,
+    'degraded connection must recover missed peer rows on each bounded heartbeat');
+  subscriptionStatus('SUBSCRIBED');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const recoveredReads = tableReads.drive_location_state;
+  lifecycleTick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(tableReads.drive_location_state, recoveredReads,
+    'healthy connection must return to lifecycle-only polling');
+
+  const channelsBeforeClose = channelCreations;
+  subscriptionStatus('CLOSED');
+  lifecycleTick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(channelCreations, channelsBeforeClose + 1,
+    'closed realtime channel must be recreated');
   await teardown();
+
+  // Failure of the initial HTTP snapshot must not permanently prevent recovery.
+  failLocationRead = true;
+  const recovered = [];
+  const teardownOffline = await realtime.subscribeToActiveDriveRealtime('drive-a', {
+    onSnapshot: (value) => recovered.push(value),
+  });
+  assert.equal(recovered.length, 0, 'initial network error cannot fabricate a snapshot');
+  failLocationRead = false;
+  subscriptionStatus('SUBSCRIBED');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.ok(recovered.at(-1)?.locations.byOpaqueId['opaque-live'],
+    'subscription must recover after the first snapshot failed');
+  await teardownOffline();
 } finally {
   globalThis.setInterval = originalSetInterval;
   globalThis.clearInterval = originalClearInterval;
 }
 
-console.log('Group Drive Phase 3A simulation/state smoke: PASS (15 checks)');
+console.log('Group Drive Phase 3A simulation/state and reconnect smoke: PASS');

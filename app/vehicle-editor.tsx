@@ -1,12 +1,22 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { NoxaButton, NoxaInput, NoxaScreen } from '@/src/components/ui';
 import { VehicleTypeIcon } from '@/src/features/garage/vehicle-picker/components/VehicleTypeIcon';
+import {
+  PRIVATE_VEHICLE_IMAGES_BUCKET,
+  PRIVATE_VEHICLE_IMAGE_PREFIX,
+  PUBLIC_VEHICLE_IMAGES_BUCKET,
+  getVehicleImageStorageRef,
+  removeOwnedVehicleImage,
+  resolveVehicleCoverUrl,
+} from '@/src/features/garage/vehicleImages';
 import { supabase } from '@/src/lib/supabase';
 import { geometry, colors, radius, shadows, spacing, typography } from '@/src/theme';
 
@@ -17,7 +27,6 @@ const colorsAvailable = [
   { name: 'Midnight', value: '#050608' },
 ];
 
-const vehicleImagesBucket = 'vehicle-images';
 const maxCoverImageBytes = 6 * 1024 * 1024;
 const supportedCoverMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'] as const;
 type VehicleType = 'car' | 'motorcycle';
@@ -72,8 +81,9 @@ type NormalizedVehicle = {
 };
 
 type UploadedCoverImage = {
+  bucket: typeof PUBLIC_VEHICLE_IMAGES_BUCKET | typeof PRIVATE_VEHICLE_IMAGES_BUCKET;
   path: string;
-  publicUrl: string;
+  storedValue: string;
 };
 
 const initialForm: VehicleForm = {
@@ -217,29 +227,6 @@ function getSafeExtension(asset: ImagePicker.ImagePickerAsset, contentType: stri
   return contentType.split('/')[1] ?? 'jpeg';
 }
 
-function getPreviousOwnedVehicleImagePath(publicUrl: string | null, userId: string) {
-  if (!publicUrl) {
-    return null;
-  }
-
-  try {
-    const url = new URL(publicUrl);
-    const marker = `/storage/v1/object/public/${vehicleImagesBucket}/`;
-    const markerIndex = url.pathname.indexOf(marker);
-
-    if (markerIndex === -1) {
-      return null;
-    }
-
-    const path = decodeURIComponent(url.pathname.slice(markerIndex + marker.length));
-    const [ownerFolder] = path.split('/');
-
-    return ownerFolder === userId ? path : null;
-  } catch {
-    return null;
-  }
-}
-
 function getSaveErrorMessage(error: { message?: string } | unknown) {
   const message = typeof error === 'object' && error && 'message' in error ? String(error.message) : '';
 
@@ -251,15 +238,16 @@ function getSaveErrorMessage(error: { message?: string } | unknown) {
 }
 
 function BackButton({ disabled }: { disabled: boolean }) {
+  const { t } = useLanguage();
   return (
-    <Pressable
-      accessibilityLabel="Go back"
+    <NoxaMotionPressable
+      accessibilityLabel={t("Go back")}
       accessibilityRole="button"
       disabled={disabled}
       onPress={() => router.back()}
-      style={({ pressed }) => [styles.backButton, disabled && styles.disabled, pressed && !disabled && styles.pressed]}>
+      style={[styles.backButton, disabled && styles.disabled]}>
       <Ionicons name="chevron-back" size={22} color={colors.text} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -274,30 +262,31 @@ function FormSection({ title, eyebrow, children }: { title: string; eyebrow: str
 }
 
 function ColorSelector({ disabled, error, onSelect, selectedColor }: { disabled: boolean; error?: string; onSelect: (color: string) => void; selectedColor: string }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.fieldGroup}>
-      <Text style={styles.label}>Color</Text>
+      <Text style={styles.label}>{t("Color")}</Text>
       <View style={styles.colorRow}>
         {colorsAvailable.map((option) => {
           const isSelected = selectedColor === option.name;
 
           return (
-            <Pressable
+            <NoxaMotionPressable
               key={option.name}
               accessibilityRole="radio"
-              accessibilityLabel={`Select ${option.name}`}
+              accessibilityLabel={t('Select color {color}', { color: t(option.name) })}
               accessibilityState={{ checked: isSelected }}
               disabled={disabled}
               onPress={() => onSelect(option.name)}
-              style={({ pressed }) => [styles.colorChip, isSelected && styles.colorChipSelected, pressed && styles.pressed, disabled && styles.disabled]}
+              style={[styles.colorChip, isSelected && styles.colorChipSelected, disabled && styles.disabled]}
             >
               <View style={[styles.swatch, { backgroundColor: option.value }]} />
-              <Text style={styles.colorName}>{option.name}</Text>
-            </Pressable>
+              <Text style={styles.colorName}>{t(option.name)}</Text>
+            </NoxaMotionPressable>
           );
         })}
       </View>
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error ? <Text style={styles.errorText}>{t(error)}</Text> : null}
     </View>
   );
 }
@@ -327,6 +316,7 @@ function VehicleCoverEditor({
   vehicleType: VehicleType;
   year: string;
 }) {
+  const { t } = useLanguage();
   const hasImage = Boolean(previewUri);
   const vehicleName = [brand.trim(), model.trim()].filter(Boolean).join(' ');
 
@@ -345,53 +335,53 @@ function VehicleCoverEditor({
         <View style={styles.coverTopline}>
           <View style={styles.garageBadge}>
             <VehicleTypeIcon vehicleType={vehicleType} size={14} color={colors.primaryHover} />
-            <Text style={styles.garageBadgeText}>{vehicleType === 'motorcycle' ? 'MOTORCYCLE' : 'CAR'}</Text>
+            <Text style={styles.garageBadgeText}>{vehicleType === 'motorcycle' ? t("MOTORCYCLE") : t("CAR")}</Text>
           </View>
-          <Text style={styles.coverVisibility}>{isPublic ? 'PUBLIC' : 'PRIVATE'}</Text>
+          <Text style={styles.coverVisibility}>{isPublic ? t("PUBLIC") : t("PRIVATE")}</Text>
         </View>
         <View style={styles.coverCopy}>
           <Text numberOfLines={2} style={styles.coverVehicleName}>
-            {vehicleName || 'YOUR VEHICLE'}
+            {vehicleName || t("YOUR VEHICLE")}
           </Text>
           <View style={styles.coverSpecs}>
-            <Text style={styles.coverSpec}>{year.trim() || 'YEAR'}</Text>
+            <Text style={styles.coverSpec}>{year.trim() || t("YEAR")}</Text>
             {horsepower.trim() ? (
               <>
                 <View style={styles.specDot} />
-                <Text style={styles.coverSpec}>{horsepower.trim()} HP</Text>
+                <Text style={styles.coverSpec}>{horsepower.trim()} {t("HP")}</Text>
               </>
             ) : null}
           </View>
         </View>
       </View>
       <View style={styles.coverActions}>
-        <Pressable accessibilityRole="button" disabled={disabled} onPress={onChoose} style={({ pressed }) => [styles.coverActionButton, pressed && styles.pressed, disabled && styles.disabled]}>
+        <NoxaMotionPressable accessibilityRole="button" disabled={disabled} onPress={onChoose} style={[styles.coverActionButton, disabled && styles.disabled]}>
           <Ionicons name="image" size={16} color={colors.text} />
           <Text style={styles.coverActionText}>{hasImage ? 'CHANGE COVER' : 'CHOOSE COVER'}</Text>
-        </Pressable>
+        </NoxaMotionPressable>
         {hasImage ? (
-          <Pressable accessibilityRole="button" disabled={disabled} onPress={onRemove} style={({ pressed }) => [styles.coverActionButton, styles.coverRemoveButton, pressed && styles.pressed, disabled && styles.disabled]}>
+          <NoxaMotionPressable accessibilityRole="button" disabled={disabled} onPress={onRemove} style={[styles.coverActionButton, styles.coverRemoveButton, disabled && styles.disabled]}>
             <Ionicons name="trash-outline" size={16} color={colors.primary} />
-            <Text style={[styles.coverActionText, styles.coverRemoveText]}>REMOVE</Text>
-          </Pressable>
+            <Text style={[styles.coverActionText, styles.coverRemoveText]}>{t("REMOVE")}</Text>
+          </NoxaMotionPressable>
         ) : null}
         {isBusy ? <ActivityIndicator color={colors.primary} size="small" /> : null}
       </View>
-      <Text style={styles.coverHelp}>JPEG, PNG, WEBP, HEIC or HEIF · up to 6 MB</Text>
+      <Text style={styles.coverHelp}>{t("JPEG, PNG, WEBP, HEIC or HEIF · up to 6 MB")}</Text>
     </View>
   );
 }
 
 function VisibilityOption({ active, description, disabled, icon, label, onPress }: { active: boolean; description: string; disabled: boolean; icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ checked: active }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.visibilityOption, active && styles.visibilityOptionActive, pressed && styles.pressed, disabled && styles.disabled]}>
+    <NoxaMotionPressable accessibilityRole="radio" accessibilityState={{ checked: active }} disabled={disabled} onPress={onPress} style={[styles.visibilityOption, active && styles.visibilityOptionActive, disabled && styles.disabled]}>
       <View style={[styles.visibilityIcon, active && styles.visibilityIconActive]}>
         <Ionicons name={icon} size={20} color={active ? colors.primaryHover : colors.textMuted} />
       </View>
       <Text style={styles.visibilityTitle}>{label}</Text>
       <Text style={styles.visibilityDescription}>{description}</Text>
       <View style={[styles.radio, active && styles.radioActive]}>{active ? <View style={styles.radioDot} /> : null}</View>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
@@ -417,15 +407,17 @@ function getParamId(id: string | string[] | undefined) {
 }
 
 function FieldError({ children, message }: { children: ReactNode; message?: string }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.fieldWrap}>
       {children}
-      {message ? <Text style={styles.errorText}>{message}</Text> : null}
+      {message ? <Text style={styles.errorText}>{t(message)}</Text> : null}
     </View>
   );
 }
 
 export default function VehicleEditorScreen() {
+  const { t } = useLanguage();
   const navigation = useNavigation();
   const submittingRef = useRef(false);
   const allowNavigationRef = useRef(false);
@@ -439,7 +431,9 @@ export default function VehicleEditorScreen() {
   const [isLoadingVehicle, setIsLoadingVehicle] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedCoverAsset, setSelectedCoverAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
   const [isCoverRemoved, setIsCoverRemoved] = useState(false);
+  const [originalIsPublic, setOriginalIsPublic] = useState(true);
 
   useEffect(
     () =>
@@ -455,7 +449,7 @@ export default function VehicleEditorScreen() {
     setErrors((current) => ({ ...current, [field]: undefined, form: undefined }));
   };
 
-  const coverPreviewUri = selectedCoverAsset?.uri ?? (!isCoverRemoved && form.coverImageUrl ? form.coverImageUrl : null);
+  const coverPreviewUri = selectedCoverAsset?.uri ?? (!isCoverRemoved ? coverPreviewUrl : null);
 
   const chooseCoverImage = async () => {
     if (isSubmitting) {
@@ -497,11 +491,16 @@ export default function VehicleEditorScreen() {
     }
 
     setSelectedCoverAsset(null);
+    setCoverPreviewUrl(null);
     setIsCoverRemoved(true);
     setErrors((current) => ({ ...current, coverImageUrl: undefined, form: undefined }));
   };
 
-  const uploadCoverImage = async (asset: ImagePicker.ImagePickerAsset, userId: string): Promise<UploadedCoverImage> => {
+  const uploadCoverImage = async (
+    asset: ImagePicker.ImagePickerAsset,
+    userId: string,
+    isPublic: boolean,
+  ): Promise<UploadedCoverImage> => {
     const contentType = normalizeMimeType(asset.mimeType);
 
     if (!contentType || !supportedCoverMimeTypes.includes(contentType as (typeof supportedCoverMimeTypes)[number])) {
@@ -510,6 +509,7 @@ export default function VehicleEditorScreen() {
 
     const arrayBuffer = await fetch(asset.uri).then((response) => response.arrayBuffer());
 
+    if (!arrayBuffer.byteLength) throw new Error('Photo unavailable. Choose another photo.');
     if (arrayBuffer.byteLength > maxCoverImageBytes) {
       throw new Error('Please choose an image smaller than 6 MB.');
     }
@@ -517,39 +517,85 @@ export default function VehicleEditorScreen() {
     const extension = getSafeExtension(asset, contentType);
     const randomSuffix = Math.random().toString(36).slice(2, 10);
     const path = `${userId}/${Date.now()}-${randomSuffix}.${extension}`;
-    const { error: uploadError } = await supabase.storage.from(vehicleImagesBucket).upload(path, arrayBuffer, {
+    const bucket = isPublic ? PUBLIC_VEHICLE_IMAGES_BUCKET : PRIVATE_VEHICLE_IMAGES_BUCKET;
+    const { error: uploadError } = await supabase.storage.from(bucket).upload(path, arrayBuffer, {
       contentType,
-      cacheControl: '3600',
+      cacheControl: isPublic ? '0' : '3600',
       upsert: false,
     });
 
-    if (uploadError) {
-      throw uploadError;
-    }
+    if (uploadError) throw uploadError;
 
-    const { data } = supabase.storage.from(vehicleImagesBucket).getPublicUrl(path);
+    const storedValue = isPublic
+      ? supabase.storage.from(PUBLIC_VEHICLE_IMAGES_BUCKET).getPublicUrl(path).data.publicUrl
+      : `${PRIVATE_VEHICLE_IMAGE_PREFIX}${path}`;
 
-    return { path, publicUrl: data.publicUrl };
+    return { bucket, path, storedValue };
   };
 
-  const removeOwnedCoverImage = async (publicUrl: string | null, userId: string) => {
-    const path = getPreviousOwnedVehicleImagePath(publicUrl, userId);
-
-    if (!path) {
-      return;
+  const copyVehicleCoverForVisibility = async (
+    currentStoredValue: string,
+    userId: string,
+    isPublic: boolean,
+  ): Promise<UploadedCoverImage | null> => {
+    const previous = getVehicleImageStorageRef(currentStoredValue);
+    if (!previous) {
+      if (!isPublic) throw new Error(t("Choose a new photo before making this vehicle private."));
+      return null;
     }
 
-    const { error } = await supabase.storage.from(vehicleImagesBucket).remove([path]);
-
-    if (error) {
-      console.warn('Unable to clean up previous vehicle cover image.', error.message);
+    const targetBucket = isPublic ? PUBLIC_VEHICLE_IMAGES_BUCKET : PRIVATE_VEHICLE_IMAGES_BUCKET;
+    if (previous.bucket === targetBucket) return null;
+    if (previous.path.split('/')[0] !== userId) {
+      throw new Error('You can only change the visibility of a vehicle photo you own.');
     }
+
+    // Public storage is served through its canonical public endpoint; private
+    // storage must continue to use an authenticated download.
+    let file: Blob;
+    if (previous.bucket === PUBLIC_VEHICLE_IMAGES_BUCKET) {
+      const publicUrl = supabase.storage.from(PUBLIC_VEHICLE_IMAGES_BUCKET).getPublicUrl(previous.path).data.publicUrl;
+      const response = await fetch(publicUrl);
+      if (!response.ok) throw new Error('The existing vehicle photo could not be copied.');
+      file = await response.blob();
+    } else {
+      const { data, error: downloadError } = await supabase.storage.from(PRIVATE_VEHICLE_IMAGES_BUCKET).download(previous.path);
+      if (downloadError || !data) throw downloadError ?? new Error('The existing vehicle photo could not be copied.');
+      file = data;
+    }
+    if (file.size === 0 || file.size > 6 * 1024 * 1024) throw new Error('The existing vehicle photo could not be copied.');
+
+    const extension = previous.path.split('.').pop()?.toLowerCase() || 'jpg';
+    const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
+    const contentType = file.type || `image/${extension === 'jpg' ? 'jpeg' : extension}`;
+    const { error: uploadError } = await supabase.storage.from(targetBucket).upload(path, await file.arrayBuffer(), {
+      contentType,
+      cacheControl: isPublic ? '0' : '3600',
+      upsert: false,
+    });
+    if (uploadError) throw uploadError;
+
+    const storedValue = isPublic
+      ? supabase.storage.from(PUBLIC_VEHICLE_IMAGES_BUCKET).getPublicUrl(path).data.publicUrl
+      : `${PRIVATE_VEHICLE_IMAGE_PREFIX}${path}`;
+    return { bucket: targetBucket, path, storedValue };
   };
+
+  const removeUploadedCoverImage = async (cover: UploadedCoverImage | null) => {
+    if (!cover) return;
+    const { error } = await supabase.storage.from(cover.bucket).remove([cover.path]);
+    if (error) console.warn('Unable to clean up temporary vehicle cover image.', error.message);
+  };
+
+  const removeOwnedCoverImage = async (storedValue: string | null, userId: string) =>
+    removeOwnedVehicleImage(storedValue, userId);
 
   const loadVehicleForEdit = useCallback(async () => {
     if (!vehicleId) {
       setForm(initialForm);
       setVehicleType('car');
+      setCoverPreviewUrl(null);
+      setOriginalIsPublic(true);
       setLoadError(null);
       setIsLoadingVehicle(false);
       return;
@@ -590,6 +636,8 @@ export default function VehicleEditorScreen() {
     setForm(formFromVehicle(loadedVehicle));
     setVehicleType(loadedVehicle.vehicle_type === 'motorcycle' ? 'motorcycle' : 'car');
     setSelectedCoverAsset(null);
+    setCoverPreviewUrl(await resolveVehicleCoverUrl(loadedVehicle.cover_image_url));
+    setOriginalIsPublic(loadedVehicle.is_public ?? true);
     setIsCoverRemoved(false);
     setIsLoadingVehicle(false);
   }, [vehicleId]);
@@ -614,6 +662,8 @@ export default function VehicleEditorScreen() {
     submittingRef.current = true;
     allowNavigationRef.current = false;
     setIsSubmitting(true);
+    let uploadedCoverImage: UploadedCoverImage | null = null;
+    let migratedCoverImage: UploadedCoverImage | null = null;
 
     try {
       const { data, error } = await supabase.auth.getUser();
@@ -634,16 +684,22 @@ export default function VehicleEditorScreen() {
         return;
       }
 
-      let uploadedCoverImage: UploadedCoverImage | null = null;
-      let coverImageUrl = isEditMode ? validation.values.cover_image_url : null;
+      const previousCoverImageUrl = isEditMode ? form.coverImageUrl || null : null;
+      let coverImageUrl: string | null = null;
 
       if (selectedCoverAsset) {
-        uploadedCoverImage = await uploadCoverImage(selectedCoverAsset, user.id);
-        coverImageUrl = uploadedCoverImage.publicUrl;
+        uploadedCoverImage = await uploadCoverImage(selectedCoverAsset, user.id, validation.values.is_public);
+        coverImageUrl = uploadedCoverImage.storedValue;
       } else if (isEditMode && !isCoverRemoved) {
-        coverImageUrl = form.coverImageUrl || null;
-      } else {
-        coverImageUrl = null;
+        coverImageUrl = previousCoverImageUrl;
+        if (coverImageUrl) {
+          migratedCoverImage = await copyVehicleCoverForVisibility(
+            coverImageUrl,
+            user.id,
+            validation.values.is_public,
+          );
+          if (migratedCoverImage) coverImageUrl = migratedCoverImage.storedValue;
+        }
       }
 
       const vehiclePayload = {
@@ -665,9 +721,8 @@ export default function VehicleEditorScreen() {
         const { data: updatedVehicle, error: updateError } = await supabase.from('vehicles').update(vehiclePayload).eq('id', vehicleId).eq('owner_id', user.id).select('id').maybeSingle();
 
         if (updateError) {
-          if (uploadedCoverImage) {
-            await supabase.storage.from(vehicleImagesBucket).remove([uploadedCoverImage.path]);
-          }
+          await removeUploadedCoverImage(uploadedCoverImage);
+          await removeUploadedCoverImage(migratedCoverImage);
 
           submittingRef.current = false;
           setIsSubmitting(false);
@@ -676,9 +731,8 @@ export default function VehicleEditorScreen() {
         }
 
         if (!updatedVehicle) {
-          if (uploadedCoverImage) {
-            await supabase.storage.from(vehicleImagesBucket).remove([uploadedCoverImage.path]);
-          }
+          await removeUploadedCoverImage(uploadedCoverImage);
+          await removeUploadedCoverImage(migratedCoverImage);
 
           submittingRef.current = false;
           setIsSubmitting(false);
@@ -686,8 +740,32 @@ export default function VehicleEditorScreen() {
           return;
         }
 
-        if (isCoverRemoved || uploadedCoverImage) {
-          await removeOwnedCoverImage(form.coverImageUrl, user.id);
+        const oldCoverRef = getVehicleImageStorageRef(previousCoverImageUrl);
+        const changedCover = isCoverRemoved || uploadedCoverImage || migratedCoverImage;
+        if (changedCover && previousCoverImageUrl) {
+          const oldCoverRemoved = await removeOwnedCoverImage(previousCoverImageUrl, user.id);
+          if (!oldCoverRemoved && oldCoverRef?.bucket === PUBLIC_VEHICLE_IMAGES_BUCKET && !validation.values.is_public) {
+            const { data: rolledBackVehicle, error: rollbackError } = await supabase
+              .from('vehicles')
+              .update({ cover_image_url: previousCoverImageUrl, is_public: originalIsPublic })
+              .eq('id', vehicleId)
+              .eq('owner_id', user.id)
+              .select('id')
+              .maybeSingle();
+            const rollbackConfirmed = !rollbackError && Boolean(rolledBackVehicle);
+            // Keep the new cover if rollback is unconfirmed: the vehicle may
+            // still reference it. Do not silently destroy a referenced image.
+            if (rollbackConfirmed) {
+              await removeUploadedCoverImage(uploadedCoverImage);
+              await removeUploadedCoverImage(migratedCoverImage);
+            }
+            submittingRef.current = false;
+            setIsSubmitting(false);
+            setErrors({ form: !rollbackConfirmed
+              ? t("Vehicle privacy could not be confirmed. Please contact NOXA support before sharing this vehicle.")
+              : t("The previous public photo could not be removed. This vehicle remains public; please try again.") });
+            return;
+          }
         }
 
         allowNavigationRef.current = true;
@@ -707,9 +785,7 @@ export default function VehicleEditorScreen() {
         .single();
 
       if (insertError) {
-        if (uploadedCoverImage) {
-          await supabase.storage.from(vehicleImagesBucket).remove([uploadedCoverImage.path]);
-        }
+        await removeUploadedCoverImage(uploadedCoverImage);
 
         submittingRef.current = false;
         setIsSubmitting(false);
@@ -728,6 +804,8 @@ export default function VehicleEditorScreen() {
       submittingRef.current = false;
       setIsSubmitting(false);
     } catch (error) {
+      await removeUploadedCoverImage(uploadedCoverImage);
+      await removeUploadedCoverImage(migratedCoverImage);
       submittingRef.current = false;
       setIsSubmitting(false);
       setErrors({ form: getSaveErrorMessage(error) });
@@ -739,7 +817,7 @@ export default function VehicleEditorScreen() {
       <NoxaScreen padded={false}>
         <View style={styles.stateWrap}>
           <ActivityIndicator color={colors.primary} />
-          <Text style={styles.stateTitle}>Loading vehicle...</Text>
+          <Text style={styles.stateTitle}>{t("Loading vehicle...")}</Text>
         </View>
       </NoxaScreen>
     );
@@ -749,9 +827,9 @@ export default function VehicleEditorScreen() {
     return (
       <NoxaScreen padded={false}>
         <View style={styles.stateWrap}>
-          <Text style={styles.stateTitle}>Unable to edit vehicle</Text>
+          <Text style={styles.stateTitle}>{t("Unable to edit vehicle")}</Text>
           <Text style={styles.stateCopy}>{loadError}</Text>
-          <NoxaButton title="Back" onPress={() => router.back()} />
+          <NoxaButton title={t("Back")} onPress={() => router.back()} />
         </View>
       </NoxaScreen>
     );
@@ -780,57 +858,57 @@ export default function VehicleEditorScreen() {
             year={form.year}
           />
 
-          {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
+          {errors.form ? <Text style={styles.formError}>{t(errors.form)}</Text> : null}
 
-          <FormSection eyebrow="01 / VEHICLE" title="Vehicle identity">
+          <FormSection eyebrow={t("01 / VEHICLE")} title={t("Vehicle identity")}>
             <FieldError message={errors.brand}>
-              <NoxaInput editable={!isSubmitting} label="Brand · required" maxLength={60} onChangeText={(value) => setField('brand', value)} placeholder="Porsche" value={form.brand} autoCapitalize="words" />
+              <NoxaInput editable={!isSubmitting} label={t("Brand · required")} maxLength={60} onChangeText={(value) => setField('brand', value)} placeholder="Porsche" value={form.brand} autoCapitalize="words" />
             </FieldError>
             <FieldError message={errors.model}>
-              <NoxaInput editable={!isSubmitting} label="Model" maxLength={60} onChangeText={(value) => setField('model', value)} placeholder="911 GT3 RS" value={form.model} autoCapitalize="words" />
+              <NoxaInput editable={!isSubmitting} label={t("Model")} maxLength={60} onChangeText={(value) => setField('model', value)} placeholder="911 GT3 RS" value={form.model} autoCapitalize="words" />
             </FieldError>
             <FieldError message={errors.year}>
-              <NoxaInput editable={!isSubmitting} label="Year" onChangeText={(value) => setField('year', value)} placeholder="2024" value={form.year} keyboardType="number-pad" />
+              <NoxaInput editable={!isSubmitting} label={t("Year")} onChangeText={(value) => setField('year', value)} placeholder="2024" value={form.year} keyboardType="number-pad" />
             </FieldError>
             <ColorSelector disabled={isSubmitting} error={errors.color} onSelect={(value) => setField('color', value)} selectedColor={form.color} />
           </FormSection>
 
-          {errors.coverImageUrl ? <Text style={styles.formError}>{errors.coverImageUrl}</Text> : null}
+          {errors.coverImageUrl ? <Text style={styles.formError}>{t(errors.coverImageUrl)}</Text> : null}
 
-          <FormSection eyebrow="02 / PERFORMANCE" title="Performance details">
+          <FormSection eyebrow={t("02 / PERFORMANCE")} title={t("Performance details")}>
             <FieldError message={errors.horsepower}>
-              <NoxaInput editable={!isSubmitting} label="Horsepower · optional" onChangeText={(value) => setField('horsepower', value)} placeholder="518" value={form.horsepower} keyboardType="number-pad" />
+              <NoxaInput editable={!isSubmitting} label={t("Horsepower · optional")} onChangeText={(value) => setField('horsepower', value)} placeholder="518" value={form.horsepower} keyboardType="number-pad" />
             </FieldError>
             <FieldError message={errors.tuningStage}>
-              <NoxaInput editable={!isSubmitting} label="Tuning stage" maxLength={40} onChangeText={(value) => setField('tuningStage', value)} placeholder="Stage 2 / Track build / OEM+" value={form.tuningStage} />
+              <NoxaInput editable={!isSubmitting} label={t("Tuning stage")} maxLength={40} onChangeText={(value) => setField('tuningStage', value)} placeholder="Stage 2 / Track build / OEM+" value={form.tuningStage} />
             </FieldError>
             <FieldError message={errors.zeroToHundred}>
-              <NoxaInput editable={!isSubmitting} label="0–100 km/h · seconds" onChangeText={(value) => setField('zeroToHundred', value)} placeholder="3.8" value={form.zeroToHundred} keyboardType="decimal-pad" />
+              <NoxaInput editable={!isSubmitting} label={t("0–100 km/h · seconds")} onChangeText={(value) => setField('zeroToHundred', value)} placeholder="3.8" value={form.zeroToHundred} keyboardType="decimal-pad" />
             </FieldError>
             <FieldError message={errors.transmission}>
-              <NoxaInput editable={!isSubmitting} label="Transmission" maxLength={40} onChangeText={(value) => setField('transmission', value)} placeholder="Manual / DCT / Automatic" value={form.transmission} />
+              <NoxaInput editable={!isSubmitting} label={t("Transmission")} maxLength={40} onChangeText={(value) => setField('transmission', value)} placeholder={t("Manual / DCT / Automatic")} value={form.transmission} />
             </FieldError>
             <FieldError message={errors.drivetrain}>
-              <NoxaInput editable={!isSubmitting} label="Drivetrain" maxLength={40} onChangeText={(value) => setField('drivetrain', value)} placeholder="RWD / AWD / FWD" value={form.drivetrain} />
+              <NoxaInput editable={!isSubmitting} label={t("Drivetrain")} maxLength={40} onChangeText={(value) => setField('drivetrain', value)} placeholder="RWD / AWD / FWD" value={form.drivetrain} />
             </FieldError>
           </FormSection>
 
-          <FormSection eyebrow="03 / PROFILE" title="Story & visibility">
+          <FormSection eyebrow={t("03 / PROFILE")} title={t("Story & visibility")}>
             <FieldError message={errors.description}>
               <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Description</Text>
-                <TextInput editable={!isSubmitting} maxLength={1000} multiline onChangeText={(value) => setField('description', value)} placeholder="Tell the story behind the build…" placeholderTextColor={colors.textMuted} selectionColor={colors.primary} style={styles.textArea} textAlignVertical="top" value={form.description} />
+                <Text style={styles.label}>{t("Description")}</Text>
+                <TextInput editable={!isSubmitting} maxLength={1000} multiline onChangeText={(value) => setField('description', value)} placeholder={t("Tell the story behind the build…")} placeholderTextColor={colors.textMuted} selectionColor={colors.primary} style={styles.textArea} textAlignVertical="top" value={form.description} />
                 <Text style={styles.characterCount}>{form.description.length} / 1000</Text>
               </View>
             </FieldError>
             <View style={styles.visibilityOptions}>
-              <VisibilityOption active={form.isPublic} description="Visible to every NOXA driver" disabled={isSubmitting} icon="earth-outline" label="Public" onPress={() => setField('isPublic', true)} />
-              <VisibilityOption active={!form.isPublic} description="Visible only to you" disabled={isSubmitting} icon="lock-closed-outline" label="Private" onPress={() => setField('isPublic', false)} />
+              <VisibilityOption active={form.isPublic} description={t("Visible to every NOXA driver")} disabled={isSubmitting} icon="earth-outline" label={t("Public")} onPress={() => setField('isPublic', true)} />
+              <VisibilityOption active={!form.isPublic} description={t("Visible only to you")} disabled={isSubmitting} icon="lock-closed-outline" label={t("Private")} onPress={() => setField('isPublic', false)} />
             </View>
           </FormSection>
         </ScrollView>
         <View style={styles.fixedFooter}>
-          <NoxaButton disabled={isSubmitting} loading={isSubmitting} onPress={saveVehicle} title={isEditMode ? 'SAVE CHANGES' : 'ADD TO GARAGE'} fullWidth />
+          <NoxaButton disabled={isSubmitting} loading={isSubmitting} onPress={saveVehicle} title={isEditMode ? t("SAVE CHANGES") : t("ADD TO GARAGE")} fullWidth />
         </View>
       </KeyboardAvoidingView>
     </NoxaScreen>

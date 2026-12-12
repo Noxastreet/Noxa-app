@@ -1,0 +1,93 @@
+[
+  {
+    "file": "app/choose-username.tsx",
+    "strings": [
+      "noxa_driver"
+    ]
+  },
+  {
+    "file": "app/crew-manage.tsx",
+    "strings": [
+      "@username"
+    ]
+  },
+  {
+    "file": "app/delete-account.tsx",
+    "strings": [
+      "DELETE"
+    ]
+  },
+  {
+    "file": "app/forgot-password.tsx",
+    "strings": [
+      "you@example.com"
+    ]
+  },
+  {
+    "file": "app/post-editor.tsx",
+    "strings": [
+      "Thessaloniki, Greece"
+    ]
+  },
+  {
+    "file": "app/quick-connect.tsx",
+    "strings": [
+      "AB12-CD34-EF"
+    ]
+  },
+  {
+    "file": "app/settings.tsx",
+    "strings": [
+      "NOXA, crafted by KARAKETIDIS",
+      "NOXA",
+      "CRAFTED BY KARAKETIDIS"
+    ]
+  },
+  {
+    "file": "app/sign-in.tsx",
+    "strings": [
+      "you@example.com"
+    ]
+  },
+  {
+    "file": "app/sign-up.tsx",
+    "strings": [
+      "you@example.com"
+    ]
+  },
+  {
+    "file": "app/vehicle-editor.tsx",
+    "strings": [
+      "Porsche",
+      "911 GT3 RS",
+      "Stage 2 / Track build / OEM+",
+      "RWD / AWD / FWD"
+    ]
+  },
+  {
+    "file": "src/components/brand/NoxaCompactLogo.tsx",
+    "strings": [
+      "NOXA"
+    ]
+  },
+  {
+    "file": "src/components/brand/NoxaWordmark.tsx",
+    "strings": [
+      "NOXA",
+      "OWN THE NIGHT"
+    ]
+  },
+  {
+    "file": "src/features/crews-events/CanonicalCrewsScreen.tsx",
+    "strings": [
+      "Apex Collective",
+      "Thessaloniki"
+    ]
+  },
+  {
+    "file": "src/features/onboarding/OnboardingIdentitySetup.tsx",
+    "strings": [
+      "noxa_driver"
+    ]
+  }
+]

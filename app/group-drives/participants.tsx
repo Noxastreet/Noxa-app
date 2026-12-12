@@ -1,7 +1,9 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
 import { NoxaAvatar, NoxaButton, NoxaInput, NoxaLoadingState } from '@/src/components/ui';
@@ -33,45 +35,47 @@ function SelectMark({ selected, disabled }: { selected: boolean; disabled?: bool
 }
 
 function FriendRow({ friend, selected, onPress }: { friend: DriveInviteFriend; selected: boolean; onPress: () => void }) {
+  const { t } = useLanguage();
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${friend.displayName}, ${friend.unavailable ? 'already invited' : selected ? 'selected' : 'not selected'}`}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected || friend.unavailable, disabled: friend.unavailable }}
       disabled={friend.unavailable}
       onPress={onPress}
-      style={({ pressed }) => [styles.optionRow, pressed && styles.pressed, friend.unavailable && styles.disabled]}>
+      style={[styles.optionRow, friend.unavailable && styles.disabled]}>
       <NoxaAvatar initials={initials(friend.displayName)} size={44} />
       <View style={styles.optionCopy}>
         <Text numberOfLines={1} style={styles.optionTitle}>{friend.displayName}</Text>
-        <Text style={styles.optionCaption}>{friend.unavailable ? 'Already part of this drive' : 'Mutual friend'}</Text>
+        <Text style={styles.optionCaption}>{friend.unavailable ? 'Already part of this drive' : t("Mutual friend")}</Text>
       </View>
       <SelectMark selected={selected || friend.unavailable} disabled={friend.unavailable} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 function CrewRow({ crew, selected, onPress }: { crew: DriveInviteCrew; selected: boolean; onPress: () => void }) {
+  const { t } = useLanguage();
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityLabel={`${crew.name}, ${crew.memberCount} individual invitations, ${selected ? 'selected' : 'not selected'}`}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.optionRow, pressed && styles.pressed]}>
+      style={[styles.optionRow]}>
       <View style={styles.crewIcon}><Ionicons name="people" size={20} color={colors.text} /></View>
       <View style={styles.optionCopy}>
         <Text numberOfLines={1} style={styles.optionTitle}>{crew.name}</Text>
         <Text style={styles.optionCaption}>
-          {crew.memberCount} {crew.memberCount === 1 ? 'member receives' : 'members receive'} individual invites
-        </Text>
+          {crew.memberCount} {crew.memberCount === 1 ? 'member receives' : 'members receive'} {t("individual invites")}</Text>
       </View>
       <SelectMark selected={selected} />
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 export default function GroupDriveParticipantsScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string; mode?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const editMode = params.mode === 'edit';
@@ -156,24 +160,24 @@ export default function GroupDriveParticipantsScreen() {
 
   return (
     <Screen scroll keyboardAvoiding constrained={false} contentStyle={styles.content}>
-      <GroupDriveHeader title={editMode ? 'EDIT PEOPLE' : 'ADD PEOPLE'} subtitle="Each person chooses for themselves" />
-      {!editMode ? <GroupDriveStep current={3} label="Participants" /> : null}
+      <GroupDriveHeader title={editMode ? 'EDIT PEOPLE' : 'ADD PEOPLE'} subtitle={t("Each person chooses for themselves")} />
+      {!editMode ? <GroupDriveStep current={3} label={t("Participants")} /> : null}
       <View style={styles.intro}>
         <Text style={styles.title}>{editMode ? 'Invite more people.' : 'Choose who gets an invitation.'}</Text>
-        <Text style={styles.body}>Selecting a Crew sends separate invitations to its current members. Nobody joins automatically.</Text>
+        <Text style={styles.body}>{t("Selecting a Crew sends separate invitations to its current members. Nobody joins automatically.")}</Text>
       </View>
       <NoxaInput
         autoCapitalize="none"
-        label="Find a friend"
+        label={t("Find a friend")}
         onChangeText={setQuery}
-        placeholder="Name or username"
+        placeholder={t("Name or username")}
         value={query}
       />
-      {loading ? <NoxaLoadingState label="Loading people…" /> : null}
+      {loading ? <NoxaLoadingState label={t("Loading people…")} /> : null}
       {!loading ? (
         <>
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>FRIENDS</Text>
+            <Text style={styles.sectionLabel}>{t("FRIENDS")}</Text>
             {visibleFriends.length ? visibleFriends.map((friend) => (
               <FriendRow
                 friend={friend}
@@ -181,10 +185,10 @@ export default function GroupDriveParticipantsScreen() {
                 selected={selectedFriends.has(friend.id)}
                 onPress={() => toggle(setSelectedFriends, friend.id)}
               />
-            )) : <Text style={styles.emptyCopy}>No matching mutual friends.</Text>}
+            )) : <Text style={styles.emptyCopy}>{t("No matching mutual friends.")}</Text>}
           </View>
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>YOUR CREWS</Text>
+            <Text style={styles.sectionLabel}>{t("YOUR CREWS")}</Text>
             {crews.length ? crews.map((crew) => (
               <CrewRow
                 crew={crew}
@@ -192,7 +196,7 @@ export default function GroupDriveParticipantsScreen() {
                 selected={selectedCrews.has(crew.id)}
                 onPress={() => toggle(setSelectedCrews, crew.id)}
               />
-            )) : <Text style={styles.emptyCopy}>You are not in a Crew with inviteable members.</Text>}
+            )) : <Text style={styles.emptyCopy}>{t("You are not in a Crew with inviteable members.")}</Text>}
           </View>
         </>
       ) : null}

@@ -1,7 +1,9 @@
+import { useLanguage } from '@/src/i18n/language';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { NoxaButton, NoxaScreen } from '@/src/components/ui';
 import { CanonicalAvatar, CanonicalPill, type CanonicalProfile } from '@/src/features/crews-events/CanonicalPrimitives';
@@ -29,18 +31,19 @@ function handleOf(profile: CanonicalProfile | null) {
 
 function MiniAction({ title, danger, disabled, onPress }: { title: string; danger?: boolean; disabled?: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <NoxaMotionPressable
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.miniAction, danger && styles.miniDanger, disabled && styles.disabled, pressed && !disabled && styles.pressed]}
+      style={[styles.miniAction, danger && styles.miniDanger, disabled && styles.disabled]}
     >
       <Text style={[styles.miniText, danger && styles.miniDangerText]}>{title}</Text>
-    </Pressable>
+    </NoxaMotionPressable>
   );
 }
 
 export default function CrewManageScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const crewId = Array.isArray(params.id) ? params.id[0] : params.id || '';
   const [crew, setCrew] = useState<Crew | null>(null);
@@ -250,12 +253,12 @@ export default function CrewManageScreen() {
   return (
     <NoxaScreen padded={false}>
       <View style={styles.header}>
-        <Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+        <NoxaMotionPressable accessibilityLabel={t("Go back")} accessibilityRole="button" onPress={() => router.back()} style={[styles.iconButton]}>
           <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </Pressable>
+        </NoxaMotionPressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.title}>CREW MANAGEMENT</Text>
-          <Text numberOfLines={1} style={styles.subtitle}>{crew?.name ?? 'Crew'}</Text>
+          <Text style={styles.title}>{t("CREW MANAGEMENT")}</Text>
+          <Text numberOfLines={1} style={styles.subtitle}>{crew?.name ?? t("Crew")}</Text>
         </View>
         <View style={styles.iconButton} />
       </View>
@@ -265,54 +268,54 @@ export default function CrewManageScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.primary} onRefresh={() => { setRefreshing(true); void load(false); }} />}
       >
         {loading ? (
-          <View style={styles.state}><ActivityIndicator color={colors.primary} /><Text style={styles.muted}>Loading management…</Text></View>
+          <View style={styles.state}><ActivityIndicator color={colors.primary} /><Text style={styles.muted}>{t("Loading management…")}</Text></View>
         ) : !canManage ? (
-          <View style={styles.state}><Ionicons name="lock-closed-outline" size={32} color={colors.primary} /><Text style={styles.stateTitle}>Management unavailable</Text><Text style={styles.muted}>{error}</Text></View>
+          <View style={styles.state}><Ionicons name="lock-closed-outline" size={32} color={colors.primary} /><Text style={styles.stateTitle}>{t("Management unavailable")}</Text><Text style={styles.muted}>{error}</Text></View>
         ) : (
           <>
-            {error ? <Pressable accessibilityRole="button" accessibilityLabel="Dismiss error" onPress={() => setError(null)} style={styles.error}><Text style={styles.errorText}>{error}</Text></Pressable> : null}
+            {error ? <NoxaMotionPressable accessibilityRole="button" accessibilityLabel={t("Dismiss error")} onPress={() => setError(null)} style={styles.error}><Text style={styles.errorText}>{error}</Text></NoxaMotionPressable> : null}
 
             <View style={styles.quickList}>
-              <NoxaButton fullWidth title="Create Crew Event" onPress={() => router.push({ pathname: '/event-editor', params: { crewId } })} />
-              <NoxaButton fullWidth title="New Group Drive" variant="secondary" onPress={() => router.push({ pathname: '/group-drives/details', params: { crewId } })} />
+              <NoxaButton fullWidth title={t("Create Crew Event")} onPress={() => router.push({ pathname: '/event-editor', params: { crewId } })} />
+              <NoxaButton fullWidth title={t("New Group Drive")} variant="secondary" onPress={() => router.push({ pathname: '/group-drives/details', params: { crewId } })} />
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>JOIN REQUESTS · {requests.length}</Text>
+              <Text style={styles.sectionTitle}>{t("JOIN REQUESTS ·")}{requests.length}</Text>
               {requests.length ? requests.map((request) => (
                 <View key={request.id} style={styles.row}>
                   <CanonicalAvatar profile={request.profile} size={42} />
                   <View style={styles.copy}><Text numberOfLines={1} style={styles.name}>{nameOf(request.profile)}</Text><Text style={styles.meta}>{handleOf(request.profile) ?? 'Pending request'}</Text></View>
-                  <MiniAction title="NO" disabled={busy === request.id} onPress={() => void review(request, false)} />
-                  <MiniAction title="YES" disabled={busy === request.id} onPress={() => void review(request, true)} />
+                  <MiniAction title={t("NO")} disabled={busy === request.id} onPress={() => void review(request, false)} />
+                  <MiniAction title={t("YES")} disabled={busy === request.id} onPress={() => void review(request, true)} />
                 </View>
-              )) : <Text style={styles.muted}>No pending requests.</Text>}
+              )) : <Text style={styles.muted}>{t("No pending requests.")}</Text>}
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>INVITE FRIENDS · {friendCandidates.length}</Text>
+              <Text style={styles.sectionTitle}>{t("INVITE FRIENDS ·")}{friendCandidates.length}</Text>
               {friendCandidates.length ? friendCandidates.slice(0, 12).map((candidate) => {
                 const title = candidate.state === 'member' ? 'MEMBER' : candidate.state === 'pending' ? 'PENDING' : 'INVITE';
                 return (
                   <View key={candidate.profile.id} style={styles.row}>
                     <CanonicalAvatar profile={candidate.profile} size={42} />
-                    <View style={styles.copy}><Text numberOfLines={1} style={styles.name}>{nameOf(candidate.profile)}</Text><Text style={styles.meta}>{handleOf(candidate.profile) ?? 'Mutual friend'}</Text></View>
+                    <View style={styles.copy}><Text numberOfLines={1} style={styles.name}>{nameOf(candidate.profile)}</Text><Text style={styles.meta}>{handleOf(candidate.profile) ?? t("Mutual friend")}</Text></View>
                     <MiniAction title={title} disabled={candidate.state !== 'available' || Boolean(busy)} onPress={() => void inviteFriend(candidate)} />
                   </View>
                 );
-              }) : <Text style={styles.muted}>No mutual friends available to invite yet.</Text>}
+              }) : <Text style={styles.muted}>{t("No mutual friends available to invite yet.")}</Text>}
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>SEARCH BY USERNAME</Text>
+              <Text style={styles.sectionTitle}>{t("SEARCH BY USERNAME")}</Text>
               <View style={styles.inviteRow}>
                 <TextInput autoCapitalize="none" autoCorrect={false} onChangeText={setInviteUsername} onSubmitEditing={() => void invite()} placeholder="@username" placeholderTextColor={colors.textQuiet} returnKeyType="send" selectionColor={colors.primary} style={styles.input} value={inviteUsername} />
-                <MiniAction title="INVITE" disabled={busy === 'invite' || inviteUsername.trim().length < 2} onPress={() => void invite()} />
+                <MiniAction title={t("INVITE")} disabled={busy === 'invite' || inviteUsername.trim().length < 2} onPress={() => void invite()} />
               </View>
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>MEMBERS · {members.length}</Text>
+              <Text style={styles.sectionTitle}>{t("MEMBERS ·")}{members.length}</Text>
               {members.map((member) => {
                 const canRole = role === 'owner' && member.role !== 'owner' && member.user_id !== userId;
                 const canRemove = member.role !== 'owner' && member.user_id !== userId && (role === 'owner' || member.role === 'member');
@@ -325,7 +328,7 @@ export default function CrewManageScreen() {
                     </View>
                     {canRole || canRemove ? <View style={styles.memberActions}>
                       {canRole ? <MiniAction title={member.role === 'admin' ? 'MAKE MEMBER' : 'MAKE ADMIN'} disabled={busy === member.user_id} onPress={() => void changeRole(member)} /> : null}
-                      {canRemove ? <MiniAction danger title="REMOVE" disabled={busy === member.user_id} onPress={() => confirmRemove(member)} /> : null}
+                      {canRemove ? <MiniAction danger title={t("REMOVE")} disabled={busy === member.user_id} onPress={() => confirmRemove(member)} /> : null}
                     </View> : null}
                   </View>
                 );
@@ -334,9 +337,9 @@ export default function CrewManageScreen() {
 
             {role === 'owner' ? (
               <View style={styles.dangerZone}>
-                <Text style={styles.sectionTitle}>DANGER ZONE</Text>
-                <Text style={styles.dangerCopy}>Deleting this Crew removes membership and access permanently.</Text>
-                <NoxaButton fullWidth disabled={Boolean(busy)} loading={busy === 'delete'} onPress={confirmDeleteCrew} title="Delete Crew" variant="danger" />
+                <Text style={styles.sectionTitle}>{t("DANGER ZONE")}</Text>
+                <Text style={styles.dangerCopy}>{t("Deleting this Crew removes membership and access permanently.")}</Text>
+                <NoxaButton fullWidth disabled={Boolean(busy)} loading={busy === 'delete'} onPress={confirmDeleteCrew} title={t("Delete Crew")} variant="danger" />
               </View>
             ) : null}
           </>
