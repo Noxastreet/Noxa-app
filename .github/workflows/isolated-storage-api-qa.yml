@@ -29,7 +29,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/noxa-storage"
           npx --yes supabase@2.121.0 init --workdir "$RUNNER_TEMP/noxa-storage"
           mkdir -p "$RUNNER_TEMP/noxa-storage/supabase/migrations"
-          for migration in 20260711123954_create_profiles.sql 20260711133446_create_vehicles.sql 20260711213200_create_vehicle_images_bucket.sql 20261211001753_private_vehicle_image_storage.sql; do
+          for migration in 20260711123954_create_profiles.sql 20260711133446_create_vehicles.sql 20260711213200_create_vehicle_images_bucket.sql 20261213170051_private_vehicle_image_storage.sql; do
             cp "supabase/migrations/$migration" "$RUNNER_TEMP/noxa-storage/supabase/migrations/"
           done
           # Local only; never load production notification or cron migrations.
