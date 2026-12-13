@@ -897,19 +897,27 @@ export function DriveTogetherMapLayer({
 
   useEffect(() => {
     const now = Date.now();
+    // Keep membership and selection accurate while hidden, but skip all
+    // interpolation. Resume from the latest fix without replaying old motion.
+    if (!mapFocused || !foreground) {
+      peerMotionRef.current = { roomId: null, motions: new Map() };
+      onDriversChange(driveDrivers);
+      return;
+    }
     const previous = peerMotionRef.current;
     const motions = reconcilePeerMarkers(previous.roomId === roomId ? previous.motions : new Map(), driveDrivers, now, reduceMotion);
     peerMotionRef.current = { roomId, motions };
     onDriversChange(samplePeerMarkers(motions, now));
     if (!hasPeerMarkerMotion(motions, now)) return;
+    let disposed = false;
     const timer = setInterval(() => {
-      if (peerMotionRef.current.motions !== motions) { clearInterval(timer); return; }
+      if (disposed || peerMotionRef.current.motions !== motions) { clearInterval(timer); return; }
       const frameTime = Date.now();
       onDriversChange(samplePeerMarkers(motions, frameTime));
       if (!hasPeerMarkerMotion(motions, frameTime)) clearInterval(timer);
     }, PEER_MARKER_TICK_MS);
-    return () => clearInterval(timer);
-  }, [driveDrivers, roomId, reduceMotion, onDriversChange]);
+    return () => { disposed = true; clearInterval(timer); };
+  }, [driveDrivers, roomId, reduceMotion, onDriversChange, mapFocused, foreground]);
 
   // Navigation stays local even in Ghost mode. Never steer from delayed
   // published participant coordinates or use them as a substitute for GPS.

@@ -41,26 +41,39 @@ function isValidLatLng(point: LatLng) {
   );
 }
 
+// Weak keys let removed markers be collected. Never mutate a feature
+// already handed to a native source, even on a selection-only change.
+type DriverPoint = PointFeatureCollection["features"][number];
+const driverPoints = new WeakMap<MapboxDriver, DriverPoint>();
+
 export function createDriverFeatureCollection(
   drivers: MapboxDriver[],
   selectedDriverId: string | null = null,
 ): PointFeatureCollection {
   return {
     type: "FeatureCollection",
-    features: drivers.map((driver) => ({
-      type: "Feature",
-      id: driver.user_id,
-      properties: {
+    features: drivers.map((driver) => {
+      const previous = driverPoints.get(driver);
+      if (previous && previous.id === driver.user_id
+        && previous.properties.title === driver.label
+        && previous.properties.selected === (driver.user_id === selectedDriverId)
+        && previous.geometry.coordinates[0] === driver.longitude
+        && previous.geometry.coordinates[1] === driver.latitude) return previous;
+
+      const feature: DriverPoint = {
+        type: "Feature",
         id: driver.user_id,
-        type: "driver",
-        title: driver.label,
-        selected: driver.user_id === selectedDriverId,
-      },
-      geometry: {
-        type: "Point",
-        coordinates: toPosition(driver),
-      },
-    })),
+        properties: {
+          id: driver.user_id,
+          type: "driver",
+          title: driver.label,
+          selected: driver.user_id === selectedDriverId,
+        },
+        geometry: { type: "Point", coordinates: toPosition(driver) },
+      };
+      driverPoints.set(driver, feature);
+      return feature;
+    }),
   };
 }
 
