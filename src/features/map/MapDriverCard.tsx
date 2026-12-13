@@ -66,6 +66,7 @@ type Props = {
     avatarUrl?: string | null;
   } | null;
   bottomOffset: number;
+  onMeasure?: (height: number) => void;
   lastUpdatedAt?: string | null;
   distanceLabel?: string | null;
   isInDrive: boolean;
@@ -116,6 +117,7 @@ function initials(value: string) {
 export function MapDriverCard({
   driverId,
   bottomOffset,
+  onMeasure,
   lastUpdatedAt,
   distanceLabel,
   isInDrive,
@@ -394,6 +396,7 @@ export function MapDriverCard({
   return (
     <Animated.View
       entering={DRIVER_CARD_ENTER}
+      onLayout={({ nativeEvent }) => onMeasure?.(nativeEvent.layout.height)}
       exiting={DRIVER_CARD_EXIT}
       style={[styles.cardPosition, { bottom: bottomOffset }]}>
       <Animated.View style={dragStyle}>

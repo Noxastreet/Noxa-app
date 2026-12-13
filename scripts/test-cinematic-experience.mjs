@@ -49,19 +49,23 @@ const react = {
   },
 };
 const commands = [];
-let map;
+let map, layout;
+const layers = new Map();
 function jsx(type, props) {
   if (type === 'Camera') props.ref.current = { setCamera: command => commands.push(command) };
   if (type === 'MapView') map = props;
+  if (type === 'View' && props.onLayout) layout = props.onLayout;
+  if (props.id) layers.set(props.id, props);
   return { type, props };
 }
 const { MapboxLiveMap } = compile('src/features/mapbox/MapboxLiveMap.tsx', {
   react, 'react/jsx-runtime': { jsx, jsxs: jsx },
-  'react-native': { StyleSheet: { create: x => x } },
+  'react-native': { View: 'View', StyleSheet: { create: x => x } },
   'react-native-svg': {}, 'expo-image': {}, '@expo/vector-icons': {},
   '@rnmapbox/maps': { default: { setAccessToken() {} }, Camera: 'Camera', MapView: 'MapView', UserTrackingMode: {} },
   'react-native-reanimated': { useReducedMotion: () => reduced },
   '@/src/i18n/language': { useLanguage: () => ({ t: key => key }) },
+  '@/src/theme/animations': theme,
   '@/src/theme': { colors: mock, geometry: mock, radius: mock, spacing: mock },
   './config': config, './geojson': compile('src/features/mapbox/geojson.ts'), './selectionCamera': camera,
 });
@@ -74,6 +78,7 @@ const props = {
 function render(change) {
   cursor = 0;
   Object.assign(props, change);
+  layers.clear();
   MapboxLiveMap(props);
 }
 render({ selectedDriverId: 'friend' });
@@ -116,6 +121,77 @@ assert.equal(camera.selectionFrame('event', 1, false).animationDuration, 620);
 render({ selectedEventId: 'bad', selectedDriverId: null, events: [{ ...event, id: 'bad', latitude: NaN }] });
 flush();
 assert.equal(commands.length, 3, 'ignore invalid coordinates');
+
+// A closed card returns to the city view, including its bearing. Successive
+// tap targets share one origin, and a manual gesture takes precedence.
+const city = { center: [22.96, 40.62], zoom: 13.7, heading: 291, pitch: 32 };
+const move = (properties, isGestureActive = false) =>
+  map.onCameraChanged({ properties, gestures: { isGestureActive } });
+function closeCard() {
+  render({ selectedEventId: null, selectedDriverId: null, selectionFocusEnabled: false, selectionReturnEnabled: true });
+  flush();
+}
+function selectFriend() {
+  render({ selectedDriverId: 'friend', selectedEventId: null, selectionFocusEnabled: true,
+    selectionReturnEnabled: false, selectionBottomExcess: 146 });
+  flush();
+}
+closeCard();
+commands.length = 0;
+reduced = false;
+layout({ nativeEvent: { layout: { height: 640 } } });
+move(city);
+render({ selectedEventId: 'event', events: [event], selectionFocusEnabled: true,
+  selectionReturnEnabled: false, selectionBottomExcess: null });
+flush();
+assert.equal(commands.length, 0, 'wait for card layout');
+render({ selectionBottomExcess: 128 });
+flush();
+assert.equal(commands[0].padding.paddingBottom, 128);
+move({ ...city, center: [22, 41], zoom: 16 });
+selectFriend();
+assert.equal(commands[1].padding.paddingBottom, 146);
+render({ selectionBottomExcess: 178 });
+flush();
+assert.equal(commands.length, 2, 'profile load does not move the camera a second time');
+closeCard();
+assert.equal(commands.length, 3);
+assert.deepEqual(commands[2].centerCoordinate, city.center);
+assert.equal(commands[2].zoomLevel, city.zoom);
+assert.equal(commands[2].pitch, city.pitch);
+assert.equal(commands[2].heading, city.heading);
+assert.equal(commands[2].padding.paddingBottom, 0);
+move(city);
+selectFriend();
+move(city, true);
+closeCard();
+assert.equal(commands.length, 4, 'dismiss after gesture preserves manually chosen view');
+selectFriend();
+render({ isRouteMode: true, selectionFocusEnabled: false });
+closeCard();
+render({ isRouteMode: false });
+flush();
+assert.equal(commands.length, 5, 'route ownership discards saved view');
+reduced = true;
+selectFriend();
+closeCard();
+assert.equal(commands.at(-1).animationDuration, 0);
+assert.deepEqual(commands.at(-1).centerCoordinate, city.center);
+assert.equal(camera.previewPadding(900, 400).paddingBottom, 288);
+assert.equal(camera.previewPadding(-80, 400).paddingBottom, 0);
+assert.equal(camera.cityFrame({ ...city, heading: NaN }), null);
+
+const route = { coordinates: [driver, event] };
+render({ route, isRouteMode: true });
+assert.equal(layers.get('noxa-route-source').lineMetrics, true);
+assert.deepEqual(layers.get('noxa-route-line').style.lineGradient[2], ['line-progress']);
+render({ drivingMode: true });
+assert.equal(layers.get('noxa-route-line').style.lineWidth, 8.5);
+assert.equal(layers.get('noxa-route-line').style.lineGradient, undefined);
+assert.equal(layers.get('noxa-route-casing').style.lineWidth, 13);
+render({ route: null });
+assert.equal(layers.has('noxa-route-line'), false);
+console.log('PASS: measured framing, consecutive selections, gesture-safe return and route styling');
 
 const { completedDrives } = compile('src/features/group-drive/history.ts');
 const drive = { driveSessionId: 'old', sessionStatus: 'completed', myParticipantStatus: 'active', completedAt: '2026-01-02T00:00:00Z' };

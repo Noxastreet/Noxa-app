@@ -444,11 +444,13 @@ const VISIBILITY_MENU_EXIT = FadeOut
 function EventCard({
   event,
   bottomOffset,
+  onMeasure,
   onClose,
   onRoute,
 }: {
   event: EventMarkerRow;
   bottomOffset: number;
+  onMeasure: (height: number) => void;
   onClose: () => void;
   onRoute: () => void;
 }) {
@@ -457,6 +459,7 @@ function EventCard({
   return (
     <Animated.View
       entering={MAP_CONTEXT_ENTER}
+      onLayout={({ nativeEvent }) => onMeasure(nativeEvent.layout.height)}
       exiting={MAP_CONTEXT_EXIT}
       style={[styles.contextualSheetPosition, { bottom: bottomOffset }]}>
       <NoxaSurface
@@ -485,7 +488,7 @@ function EventCard({
             icon="close"
             iconSize={18}
             onPress={onClose}
-            size={40}
+            size={44}
             variant="ghost"
           />
         </View>
@@ -1040,6 +1043,7 @@ export default function LiveMapScreen() {
   const identityMotion = useAnimatedStyle(() => ({
     transform: [{ scale: reduceHeaderMotion ? 1 : identityScale.value }],
   }));
+  const [previewSize, setPreviewSize] = useState<{ key: string; height: number } | null>(null);
   const [mapHeaderHeight, setMapHeaderHeight] = useState(84);
   const [pendingVisibilityMode, setPendingVisibilityMode] =
     useState<LiveDriveVisibilityMode | null>(null);
@@ -2736,7 +2740,11 @@ export default function LiveMapScreen() {
     if (routeAbortControllerRef.current) return;
     if (!retry && routeRequestKeyRef.current === requestKey) return;
 
+    const interaction = homeInteraction.current;
     const requestId = routeRequestIdRef.current + 1;
+    const mayFrameRoute = () => routeRequestIdRef.current === requestId
+      && interaction === homeInteraction.current && isMountedRef.current
+      && mapFocusedRef.current && isAppForegroundRef.current;
     routeRequestIdRef.current = requestId;
     routeRequestKeyRef.current = requestKey;
     const controller = new AbortController();
@@ -2872,7 +2880,7 @@ export default function LiveMapScreen() {
       if (nextRoute && !rerouting) {
         const readyRoute = nextRoute;
         requestAnimationFrame(() => {
-          if (routeRequestIdRef.current !== requestId || !isMountedRef.current) return;
+          if (!mayFrameRoute()) return;
           fitRouteToMap(
             readyRoute.coordinates,
             {
@@ -3032,6 +3040,7 @@ export default function LiveMapScreen() {
       return;
     }
 
+    homeInteraction.current += 1;
     // The native follow camera performs the transition; do not race it with setCamera.
     setIsCameraAwayFromUser(false);
     setIsRouteFocusMode(true);
@@ -3421,6 +3430,17 @@ export default function LiveMapScreen() {
     navigation.setOptions({ tabBarStyle: undefined });
   }, [navigation]);
   const floatingCardBottom = insets.bottom + geometry.sheet.floatingBottomGap;
+  const previewKey = selectedDriverId ? "driver:" + selectedDriverId
+    : selectedEvent && !isRouteMode ? "event:" + selectedEvent.id : null;
+  const measurePreview = useCallback((height: number) => {
+    if (!previewKey || height <= 0) return;
+    setPreviewSize(previous => previous?.key === previewKey && previous.height === height
+      ? previous : { key: previewKey, height });
+  }, [previewKey]);
+  // The driver card initially contains a short loading state. Reserve space
+  // for its vehicle and actions so loading details never triggers a second move.
+  const previewHeight = previewSize && previewSize.key === previewKey
+    ? Math.max(previewSize.height, selectedDriverId ? 272 : 0) : null;
   const eventCardBottom = hideRootTabs
     ? floatingCardBottom
     : insets.bottom + geometry.sheet.floatingBottomGap + TAB_BAR_HEIGHT + FLOATING_GAP;
@@ -3467,6 +3487,9 @@ export default function LiveMapScreen() {
         drivingOrnamentBottom={Math.ceil(drivingBottomHeight + insets.bottom + spacing.md + spacing.sm)}
         followUserLocation={effectiveFollowing || cameraOwner === "recenter"}
         selectionFocusEnabled={cameraOwner === "selection" && isMapFocused && isAppForeground
+          && !driveTogetherOpen && !mapObjectSelectionLocked}
+        selectionBottomExcess={previewHeight === null ? null : floatingCardBottom + previewHeight - headerBottom}
+        selectionReturnEnabled={cameraOwner === "free" && isMapFocused && isAppForeground
           && !driveTogetherOpen && !mapObjectSelectionLocked}
         mapFilter="all"
         onFollowUserLocationChange={
@@ -3768,6 +3791,8 @@ export default function LiveMapScreen() {
           />
         ) : !selectedDriverId && !exclusiveDriveChrome && selectedEvent ? (
           <EventCard
+            key={selectedEvent.id}
+            onMeasure={measurePreview}
             event={selectedEvent}
             bottomOffset={floatingCardBottom}
             onClose={() => setSelectedEvent(null)}
@@ -3780,6 +3805,7 @@ export default function LiveMapScreen() {
             key={`${selectedDriverId}:${Boolean(selectedDriver.is_relevant)}`}
             bottomOffset={floatingCardBottom}
             driverId={selectedDriverId}
+            onMeasure={measurePreview}
             fallbackProfile={selectedDriverProfile}
             lastUpdatedAt={selectedPresence?.updated_at}
             distanceLabel={selectedDistance !== null && Number.isFinite(selectedDistance) ? formatDistance(selectedDistance) : null}

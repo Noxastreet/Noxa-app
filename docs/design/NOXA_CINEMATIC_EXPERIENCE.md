@@ -25,3 +25,11 @@ Before merge compare the same build configuration against the December base on a
 ## Later decisions
 
 Per-vehicle history needs an explicit vehicle choice at trip time and a retention decision. True 3D car presentation needs matching models and a fallback for unsupported trims. Do not save an ephemeral room or use a fictional vehicle model. Extend motion to other screens only after this pilot has native evidence.
+
+## Cinematic Map · second review
+
+Home/Map, D17–D24 and D30–D31. A tap should locate a person or event in the space between the header and the card. The next action stays in the existing card. Measure the actual preview before issuing one native command. Reserve room for a driver's loaded details and avoid moving the camera on each realtime refresh.
+
+Closing a preview returns to the original city view across consecutive selections. Manual camera input, navigation, a drive panel or leaving Home discards that return. A late route response may populate the route card but cannot override a more recent gesture. Show the planned path with a directional color transition only in preview. Keep the active guidance line solid and high contrast. No route means no line. Preserve existing loading, GPS, retry, offline and empty states.
+
+Check small and large devices with long translated labels, motion disabled and GPS denied. Rotate the map, open two different pins and close the second. Repeat with a pan before closing and while a route is loading. Check the preview and active guidance against the same street geometry. Test route changes with a lost network connection and a stale fix.
