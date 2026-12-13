@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import {
   Keyboard,
   Platform,
+  View,
   Pressable,
   StyleSheet,
   Text,
@@ -22,6 +23,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { NoxaSelectionTrack } from '@/src/components/ui/NoxaSelectionTrack';
 import { NoxaSurface } from '@/src/components/ui';
 import { animations, colors, geometry } from '@/src/theme';
 
@@ -71,7 +73,7 @@ function MotionTabItem({
     const focusScale = interpolate(focus.value, [0, 1], [1, 1.08]);
     const pressScale = interpolate(press.value, [0, 1], [1, animations.iconPressedScale]);
     return {
-      opacity: interpolate(focus.value, [0, 1], [0.68, 1]),
+      opacity: reduceMotion ? 1 - press.value * 0.22 : 1,
       transform: [
         { translateY: reduceMotion ? 0 : interpolate(focus.value, [0, 1], [0, -1.5]) },
         { scale: reduceMotion ? 1 : focusScale * pressScale },
@@ -108,12 +110,12 @@ function MotionTabItem({
       style={styles.item}>
       <Animated.View style={iconMotion}>
         <Ionicons
-          color={focused ? colors.text : colors.textMuted}
+          color={focused ? colors.text : colors.textQuiet}
           name={focused ? icons.active : icons.inactive}
           size={21}
         />
       </Animated.View>
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={[styles.label, focused && styles.labelActive]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.4} style={[styles.label, focused && styles.labelActive]}>{label}</Text>
       <Animated.View style={[styles.indicator, indicatorMotion]} />
     </Pressable>
   );
@@ -168,45 +170,47 @@ export function NoxaBottomTabBar({
         roundedRadius={geometry.sheet.floatingRadius}
         level="overlay"
         style={styles.bar}>
-        {state.routes.map((route, index) => {
-          const focused = state.index === index;
-          const options = descriptors[route.key]?.options ?? {};
-          const icons = TAB_ICONS[route.name] ?? {
-            active: 'ellipse',
-            inactive: 'ellipse-outline',
-          };
-          const label =
-            options.tabBarAccessibilityLabel ??
-            (typeof options.title === 'string' ? options.title : route.name);
+        <View style={styles.rail}>
+          <NoxaSelectionTrack index={state.index} count={state.routes.length} navigation />
+          {state.routes.map((route, index) => {
+            const focused = state.index === index;
+            const options = descriptors[route.key]?.options ?? {};
+            const icons = TAB_ICONS[route.name] ?? {
+              active: 'ellipse',
+              inactive: 'ellipse-outline',
+            };
+            const label =
+              options.tabBarAccessibilityLabel ??
+              (typeof options.title === 'string' ? options.title : route.name);
 
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
+            const onPress = () => {
+              if (hidden) return;
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
 
-            if (!focused && !event.defaultPrevented) {
-              if (Platform.OS === 'ios') {
+              if (!focused && !event.defaultPrevented) {
                 void Haptics.selectionAsync().catch(() => undefined);
+                navigation.navigate(route.name, route.params);
               }
-              navigation.navigate(route.name, route.params);
-            }
-          };
+            };
 
-          return (
-            <MotionTabItem
-              focused={focused}
-              icons={icons}
-              key={route.key}
-              label={label}
-              onLongPress={() =>
-                navigation.emit({ type: 'tabLongPress', target: route.key })
-              }
-              onPress={onPress}
-            />
-          );
-        })}
+            return (
+              <MotionTabItem
+                focused={focused}
+                icons={icons}
+                key={route.key}
+                label={label}
+                onLongPress={() =>
+                  navigation.emit({ type: 'tabLongPress', target: route.key })
+                }
+                onPress={onPress}
+              />
+            );
+          })}
+        </View>
       </NoxaSurface>
     </Animated.View>
   );
@@ -225,6 +229,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 6,
   },
+  rail: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   item: {
     flex: 1,
     height: 50,
@@ -238,6 +243,6 @@ const styles = StyleSheet.create({
     width: 18,
     height: 2,
     borderRadius: 1,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.routeActive,
   },
 });

@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { NoxaIconButton, NoxaScreen, NoxaTopBar } from '@/src/components/ui';
+import { NoxaDetailReveal, NoxaIconButton, NoxaScreen, NoxaTopBar } from '@/src/components/ui';
 import { languages, useLanguage } from '@/src/i18n/language';
 import { colors, spacing, typography } from '@/src/theme';
 
@@ -22,21 +24,28 @@ export default function LanguagesScreen() {
             {languages.map((option, index) => {
               const selected = language === option.code;
               return (
-                <Pressable
+                <NoxaMotionPressable
                   key={option.code}
                   accessibilityRole="radio"
                   accessibilityLabel={option.name}
                   accessibilityState={{ checked: selected }}
-                  onPress={() => setLanguage(option.code)}
-                  style={({ pressed }) => [styles.row, index < languages.length - 1 && styles.divider, pressed && styles.pressed]}>
+                  onPress={() => {
+                    setLanguage(option.code);
+                    if (!selected) void Haptics.selectionAsync().catch(() => undefined);
+                  }}
+                  style={[styles.row, index < languages.length - 1 && styles.divider]}>
                   <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.flag}>
                     <Text allowFontScaling={false} style={styles.flagText}>{option.flag}</Text>
                   </View>
-                  <Text style={styles.name}>{option.name}</Text>
+                  <Text style={[styles.name, selected && styles.selectedName]}>{option.name}</Text>
                   <View style={styles.checkSlot}>
-                    {selected ? <Ionicons name="checkmark-circle" size={23} color={colors.primary} /> : null}
+                    {selected ? (
+                      <NoxaDetailReveal>
+                        <Ionicons name="checkmark-circle" size={23} color={colors.textAccent} />
+                      </NoxaDetailReveal>
+                    ) : null}
                   </View>
-                </Pressable>
+                </NoxaMotionPressable>
               );
             })}
           </View>
@@ -56,5 +65,5 @@ const styles = StyleSheet.create({
   flagText: { fontSize: 28, lineHeight: 36 },
   name: { flex: 1, minWidth: 0, color: colors.text, fontSize: typography.v2.row.fontSize, lineHeight: typography.v2.row.lineHeight, fontWeight: '600' },
   checkSlot: { width: 26, alignItems: 'center' },
-  pressed: { opacity: 0.74, transform: [{ scale: 0.985 }] },
+  selectedName: { fontWeight: '800' },
 });
