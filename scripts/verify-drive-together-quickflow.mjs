@@ -21,7 +21,7 @@ const arrivalGuardMigration = fs.readFileSync(
   'supabase/migrations/20261001090038_guard_quick_drive_arrival.sql',
   'utf8',
 );
-const invitationRejoinMigration = fs.readFileSync('supabase/migrations/20261211001414_pre_release_audit_fixes.sql', 'utf8');
+const invitationRejoinMigration = fs.readFileSync('supabase/migrations/20261213170000_pre_release_audit_fixes.sql', 'utf8');
 const api = fs.readFileSync('src/features/group-drive/api.ts', 'utf8');
 const layer = fs.readFileSync(
   'src/features/group-drive/DriveTogetherMapLayer.tsx',

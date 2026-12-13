@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
-const migration = fs.readFileSync('supabase/migrations/20261211001753_private_vehicle_image_storage.sql', 'utf8');
+const migration = fs.readFileSync('supabase/migrations/20261213170051_private_vehicle_image_storage.sql', 'utf8');
 const db = new PGlite();
 const owner = '11111111-1111-4111-8111-111111111111';
 const other = '22222222-2222-4222-8222-222222222222';

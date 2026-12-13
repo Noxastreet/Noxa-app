@@ -614,7 +614,7 @@ try {
 
   // Candidate opt-in flow runs after the full legacy quick-drive regression.
   await db.exec(fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261210231412_quick_lobby_manual_start.sql'), 'utf8'));
-  await db.exec(fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261211001414_pre_release_audit_fixes.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(repoRoot, 'supabase/migrations/20261213170000_pre_release_audit_fixes.sql'), 'utf8'));
   const rpcPerms = await db.query(`select
     has_function_privilege('anon','public.noxa_start_quick_lobby(uuid)','EXECUTE') anon_start,
     has_function_privilege('authenticated','public.noxa_start_quick_lobby(uuid)','EXECUTE') authenticated_start`);
