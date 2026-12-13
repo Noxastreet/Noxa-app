@@ -1,3 +1,4 @@
+import { DriveLight, DriveStatusLine } from "@/src/features/group-drive/components/DriveMoments";
 import { useLanguage, getLanguage, translate, localeFor } from '@/src/i18n/language';
 import { NotificationBell } from '@/src/features/notifications/NotificationBell';
 import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
@@ -694,18 +695,20 @@ function DrivingGuidance({
 }
 
 function DrivingTripMetrics({
-  destination, meters, seconds, participantCount, progress, arrived,
+  destination, meters, seconds, participantCount, progress, arrived, departing,
 }: {
   destination: string;
   meters: number | null;
   seconds: number | null;
   participantCount?: number;
+  departing?: boolean;
   progress?: number | null;
   arrived?: boolean;
 }) {
   const { t, locale } = useLanguage();
   return (
     <NoxaSurface level="overlay" style={styles.routeFocusMetrics}>
+      {departing && !arrived ? <DriveLight /> : null}
       <Text numberOfLines={1} style={styles.routeFocusDestination}>{destination}</Text>
       <View style={styles.routeFocusMetricRow}>
         <View style={styles.drivingMetric}>
@@ -729,8 +732,7 @@ function DrivingTripMetrics({
                 arrived && styles.progressArrived]} />
             ) : null}
           </View>
-          <Ionicons name="people-outline" size={16} color={colors.textMuted} />
-          <Text style={styles.drivingGroupText}>{participantCount} {t("drivers · Drive Together")}</Text>
+          <DriveStatusLine arrived={arrived} departing={departing} count={participantCount} />
         </View>
       ) : null}
     </NoxaSurface>
@@ -935,6 +937,7 @@ function DriveTogetherNavigationChrome({
               meters={waiting ? null : navigation.remainingDistanceMeters}
               seconds={waiting ? null : navigation.remainingDurationSeconds}
               participantCount={navigation.participantCount}
+              departing={navigation.departing}
               arrived={arrived}
               progress={arrived ? 1 : waiting || !navigation.voiceAvailable ? null : navigation.progress} />
           </NoxaMotionPressable>
@@ -3855,6 +3858,7 @@ export default function LiveMapScreen() {
       </View>
 
       <DriveTogetherMapLayer
+        mapFocused={isMapFocused}
         bottomInset={insets.bottom}
         initialFriendId={driveTogetherQuickStartFriendId}
         initialDestination={driveTogetherInitialDestination}
@@ -4426,7 +4430,6 @@ const styles = StyleSheet.create({
   progressTrack: { position: "absolute", left: 0, right: 0, top: 0, height: 3, borderRadius: radius.pill, backgroundColor: colors.borderStrong },
   progressFill: { height: 3, borderRadius: radius.pill, backgroundColor: colors.routeActive },
   progressArrived: { backgroundColor: colors.success },
-  drivingGroupText: { flex: 1, color: colors.text, fontSize: 13, fontWeight: "600" },
   routeFocusMetricStrong: {
     color: colors.text,
     fontSize: 21,

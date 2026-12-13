@@ -10,7 +10,7 @@
     "test:drive-together-quickflow": "node ./scripts/test-drive-together-quickflow.mjs",
     "test:group-drive-lifecycle": "node ./scripts/test-group-drive-lifecycle.mjs",
     "test:private-vehicle-images": "node ./scripts/test-private-vehicle-images.mjs && node ./scripts/test-private-vehicle-image-storage.mjs",
-    "verify:drive-together-quickflow": "node ./scripts/verify-drive-together-quickflow.mjs",
+    "verify:drive-together-quickflow": "node ./scripts/verify-drive-together-quickflow.mjs && node ./scripts/test-drive-moments.mjs",
     "verify:group-drive-phase-2": "node ./scripts/verify-group-drive-phase-2.mjs",
     "verify:group-drive-phase-3a": "node ./scripts/verify-group-drive-phase-3a.mjs",
     "test:group-drive-phase-3a": "node ./scripts/test-group-drive-phase-3a.mjs",

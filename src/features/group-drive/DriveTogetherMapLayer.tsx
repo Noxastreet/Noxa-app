@@ -1,3 +1,5 @@
+import { DriveOutcomeNotice, LobbyLineup, lobbyDrivers } from './components/DriveMoments';
+import { useDriveMoments, type DriveOutcome } from './useDriveMoments';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -119,6 +121,7 @@ export type DriveTogetherNavigationOverlay = {
   remainingDurationSeconds: number | null;
   progress: number | null;
   participantCount: number;
+  departing: boolean;
   nextInstruction: string | null;
   nextManeuverModifier: string | null;
   distanceToNextManeuverMeters: number | null;
@@ -134,6 +137,7 @@ export type DriveTogetherDestinationSeed = {
 };
 
 type Props = {
+  mapFocused: boolean;
   open: boolean;
   initialFriendId?: string | null;
   initialDestination?: DriveTogetherDestinationSeed | null;
@@ -309,6 +313,7 @@ function FriendAvatar({ friend }: { friend: DriveProfile }) {
 }
 
 export function DriveTogetherMapLayer({
+  mapFocused,
   open,
   initialFriendId,
   initialDestination = null,
@@ -447,7 +452,14 @@ export function DriveTogetherMapLayer({
   const isHost = Boolean(
     roomId && details?.id === roomId && details.hostId === details.currentUserId,
   );
-  const joinedDrivers = details?.id === roomId ? details.participants.filter(p => p.status === 'accepted' || p.status === 'active').length : 0;
+  const lineup = useMemo(() => details?.id === roomId ? lobbyDrivers(details.participants) : [], [details, roomId]);
+  const joinedDrivers = lineup.length;
+  const waitingForStart = !roomActive && details?.id === roomId
+    && (details.status === 'draft' || details.status === 'scheduled')
+    && lineup.some(driver => driver.userId === details.currentUserId);
+  const { departing, outcome, finish, refineOutcome } = useDriveMoments(
+    roomId, mapFocused && foreground, waitingForStart, roomActive && verifiedActive,
+  );
   const lobbyReady = Boolean(!roomActive && isHost && destination && joinedDrivers >= 2);
 
   const transitionComposerMode = useCallback((
@@ -485,6 +497,11 @@ export function DriveTogetherMapLayer({
   }, [friendsLoading, t]);
 
   const clearRoom = useCallback(() => {
+    if (roomIdRef.current) finish(roomIdRef.current, 'closed');
+    setPendingDestructiveAction(null);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = null;
+    setToast(null);
     autoShareIntentRef.current = null;
     shareOperationRef.current += 1;
     setAutoShareChoice(null);
@@ -510,11 +527,22 @@ export function DriveTogetherMapLayer({
     onFollowingChange(false);
     void stopGroupDriveLocationSession().catch(() => undefined);
   }, [
+    finish,
     onDriversChange,
     onFollowingChange,
     onNavigationChange,
     setRoomIdWithGeneration,
   ]);
+
+  const confirmExit = useCallback((id: string, reason: Exclude<DriveOutcome, 'closed'>) => {
+    if (roomIdRef.current === id) {
+      clearRoom();
+      finish(id, reason);
+    } else if (roomIdRef.current === null) {
+      // Realtime can close the room just before the RPC resolves.
+      refineOutcome(id, reason);
+    }
+  }, [clearRoom, finish, refineOutcome]);
 
   const refreshDetails = useCallback(async (id: string) => {
     if (roomIdRef.current !== id) return null;
@@ -806,7 +834,7 @@ export function DriveTogetherMapLayer({
             if (!disposed) setConnection(next);
           },
           onAccessRevoked: () => {
-            if (!disposed) clearRoom();
+            if (!disposed && roomIdRef.current === roomId) clearRoom();
           },
           onError: (syncError) => {
             if (!disposed) setError(syncError.message);
@@ -822,7 +850,7 @@ export function DriveTogetherMapLayer({
         if (disposed) return;
         const message = loadError instanceof Error ? loadError.message : t("Drive Together realtime could not be opened.");
         if (/access is no longer available/i.test(message)) {
-          clearRoom();
+          if (roomIdRef.current === roomId) clearRoom();
           return;
         }
         setConnection('reconnecting');
@@ -895,13 +923,21 @@ export function DriveTogetherMapLayer({
       }
     : null, [currentLocation]);
 
+  const liveParticipantCount = verifiedActive
+    ? snapshot?.participants.filter(participant => participant.status === 'active').length
+    : undefined;
+
+  const confirmRouteEnd = useCallback(() => {
+    if (roomId) confirmExit(roomId, 'ended');
+  }, [confirmExit, roomId]);
+
   const navigation = useQuickDriveNavigation({
     driveSessionId: roomActive ? roomId : null,
     destination,
     active: Boolean(roomId && roomActive && destination),
     publishProgressEnabled: isSharingLocation,
     location: ownNavigationLocation,
-    onRoomEnded: clearRoom,
+    onRoomEnded: confirmRouteEnd,
   });
 
   useEffect(() => {
@@ -910,9 +946,8 @@ export function DriveTogetherMapLayer({
       return;
     }
 
-    const activeParticipantCount = Math.max(
-      1,
-      details?.participants.filter((participant) => participant.status === 'active').length ?? 1,
+    const activeParticipantCount = Math.max(1,
+      liveParticipantCount ?? details?.participants.filter(participant => participant.status === 'active').length ?? 1,
     );
     const remainingDurationSeconds = navigation.route && navigation.projection
       && navigation.projection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS
@@ -941,6 +976,7 @@ export function DriveTogetherMapLayer({
       remainingDurationSeconds,
       progress: navigation.projection?.progressFraction ?? null,
       participantCount: activeParticipantCount,
+      departing,
       nextInstruction:
         navigation.projection?.nextManeuver?.instruction ?? null,
       nextManeuverModifier: navigation.projection?.nextManeuver?.modifier ?? null,
@@ -950,6 +986,8 @@ export function DriveTogetherMapLayer({
     });
   }, [
     destination,
+    departing,
+    liveParticipantCount,
     details?.participants,
     navigation.projection,
     navigation.route,
@@ -1423,7 +1461,7 @@ export function DriveTogetherMapLayer({
       await refreshDetails(roomId);
     } catch (startError) {
       const latest = await refreshDetails(roomId);
-      if (latest?.status !== 'active') setError(startError instanceof Error ? startError.message : t("Drive Together lobby could not be started."));
+      if (roomIdRef.current === roomId && latest?.status !== 'active') setError(startError instanceof Error ? startError.message : t("Drive Together lobby could not be started."));
     } finally {
       inviteBusyRef.current = false;
       setWorking(false);
@@ -1697,10 +1735,10 @@ export function DriveTogetherMapLayer({
           if (!cancelled) {
             throw new Error(t("The room is no longer cancellable. Refreshing its state."));
           }
-          setPendingDestructiveAction(null);
-          clearRoom();
+          confirmExit(roomId, 'cancelled');
         })
         .catch((cancelError) => {
+          if (roomIdRef.current !== roomId) return;
           setPendingDestructiveAction(null);
           setError(
             cancelError instanceof Error
@@ -1721,10 +1759,10 @@ export function DriveTogetherMapLayer({
       : leaveGroupDriveAndStopLocation(roomId)
     )
       .then(() => {
-        setPendingDestructiveAction(null);
-        clearRoom();
+        confirmExit(roomId, host ? 'ended' : 'left');
       })
       .catch((finishError) => {
+        if (roomIdRef.current !== roomId) return;
         setPendingDestructiveAction(null);
         setError(
           finishError instanceof Error
@@ -1734,7 +1772,7 @@ export function DriveTogetherMapLayer({
       })
       .finally(() => setWorking(false));
   }, [
-    clearRoom,
+    confirmExit,
     details,
     pendingDestructiveAction,
     refreshDetails,
@@ -2201,7 +2239,7 @@ export function DriveTogetherMapLayer({
               <Text style={styles.eyebrow}>
                 {roomActive
                   ? `${t('DRIVE TOGETHER')} · ${t(connectionLabel(connection))}`
-                  : t("DRIVE TOGETHER · WAITING")}
+                  : t("Drive Together lobby")}
               </Text>
               {roomActive && isSharingLocation ? (
                 <Ionicons name="location" size={14} color={colors.success} accessibilityLabel={t('Group participants can see your GPS location')} />
@@ -2230,7 +2268,9 @@ export function DriveTogetherMapLayer({
                     : navigation.status === 'rerouting' ? t("Recalculating route…")
                     : navigation.status === 'error' ? t("Route unavailable")
                     : `${t("Drivers")}: ${activeParticipants.length}/8`
-                  : (joinedDrivers >= 2 ? t("Waiting for host to start") : t("Waiting for drivers to join")) + ` · ${joinedDrivers}/8`}
+                  : (lobbyReady ? t("Ready to start") : !destination ? t("Choose a destination")
+                    : joinedDrivers >= 2 ? t("Waiting for host to start") : t("Waiting for drivers to join"))
+                    + (collapsed ? ` · ${joinedDrivers}/8` : '')}
               </Text>
             )}
           </View>
@@ -2255,26 +2295,14 @@ export function DriveTogetherMapLayer({
       return <View style={styles.roomShell}>{header}</View>;
     }
 
-    return (
-      <View style={styles.roomShell}>
-        {header}
-
+    const body = (
+      <>
         {!roomActive && details?.id === roomId ? (
           <View style={styles.section}>
-            <View style={styles.noticeCard}>
-              <Ionicons name="people-outline" size={18} color={colors.primaryHover} />
-              <View style={styles.flexCopy}>
-                <Text style={styles.noticeTitle}>{t("Drive Together lobby")} · {joinedDrivers}/8</Text>
-                <View style={styles.lobbyCapacity} accessible={false}>
-                  {Array.from({ length: 8 }, (_, slot) => (
-                    <View key={slot} style={[styles.lobbySlot, slot < joinedDrivers && styles.lobbyJoined]} />
-                  ))}
-                </View>
-                <Text style={styles.noticeBody}>{isHost
-                  ? (lobbyReady ? t("Your group is ready. Start when you want to leave.") : t("Wait for at least one driver to join."))
-                  : t("Waiting for host to start")}</Text>
-              </View>
-            </View>
+            <LobbyLineup drivers={lineup} message={!destination ? t("Choose a destination")
+              : isHost ? (lobbyReady ? t("Your group is ready. Start when you want to leave.")
+                : t("Wait for at least one driver to join."))
+              : t("Waiting for host to start")} />
             {isHost ? <PrimaryAction title={t("Start Drive Together")} icon="navigate" disabled={!lobbyReady} working={working} onPress={() => void startLobby()} /> : null}
           </View>
         ) : null}
@@ -2452,106 +2480,81 @@ export function DriveTogetherMapLayer({
 
         {expanded ? (
           <>
-            <ScrollView
-              contentContainerStyle={styles.roomScrollContent}
-              showsVerticalScrollIndicator={false}
-              style={styles.roomScroll}>
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>{t("Drivers")}</Text>
-                  <Text style={styles.sectionMeta}>
-                    {roomActive
-                      ? `${activeParticipants.length}/8`
-                      : `${occupiedSlots}/8`}
-                  </Text>
-                </View>
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>{t("Drivers")}</Text>
+                <Text style={styles.sectionMeta}>
+                  {roomActive
+                    ? `${activeParticipants.length}/8`
+                    : `${joinedDrivers}/8`}
+                </Text>
+              </View>
 
-                {(details?.participants ?? []).filter(p => p.status === 'accepted' || p.status === 'active').map((participant) => {
-                  const metric = participantMetrics.find(
-                    (entry) => entry.userId === participant.userId,
-                  );
-                  return (
-                    <View key={participant.userId} style={styles.participantRow}>
-                      <View style={styles.participantAvatar}>
-                        {participant.profile?.avatarUrl ? (
-                          <Image
-                            cachePolicy="memory-disk"
-                            contentFit="cover"
-                            source={{ uri: participant.profile.avatarUrl }}
-                            style={styles.participantAvatarImage}
-                          />
-                        ) : (
-                          <Text style={styles.participantInitial}>
-                            {initials(profileName(participant.profile))}
-                          </Text>
-                        )}
-                      </View>
-                      <View style={styles.flexCopy}>
-                        <Text numberOfLines={1} style={styles.participantName}>
-                          {profileName(participant.profile)}
-                          {participant.role === 'host' ? ` · ${t('Host')}` : ''}
+              {lineup.map((participant) => {
+                const metric = participantMetrics.find(
+                  (entry) => entry.userId === participant.userId,
+                );
+                return (
+                  <View key={participant.userId} style={styles.participantRow}>
+                    <View style={styles.participantAvatar}>
+                      {participant.profile?.avatarUrl ? (
+                        <Image
+                          cachePolicy="memory-disk"
+                          contentFit="cover"
+                          source={{ uri: participant.profile.avatarUrl }}
+                          style={styles.participantAvatarImage}
+                        />
+                      ) : (
+                        <Text style={styles.participantInitial}>
+                          {initials(profileName(participant.profile))}
                         </Text>
-                        <Text style={styles.participantMeta}>
-                          {participant.status === 'active'
-                            ? t("In drive")
-                            : t("Joined lobby")}
-                        </Text>
-                      </View>
-                      {metric ? (
-                        <Text style={styles.participantDistance}>
-                          {metric.distanceLabel}
-                        </Text>
-                      ) : null}
-                    </View>
-                  );
-                })}
-
-                {details?.invitations.filter(i => i.status === 'declined').map(declined => (
-                  <View key={declined.id} style={styles.participantRow}>
-                    <View style={[styles.participantAvatar, styles.pendingAvatar]}><Ionicons name="close-outline" size={16} color={colors.textMuted} /></View>
-                    <View style={styles.flexCopy}><Text numberOfLines={1} style={styles.participantName}>{profileName(declined.profile)}</Text><Text style={styles.participantMeta}>{t('Declined')}</Text></View>
-                  </View>
-                ))}
-                {pendingInvitations.map((pending) => (
-                  <View key={pending.id} style={styles.participantRow}>
-                    <View style={[styles.participantAvatar, styles.pendingAvatar]}>
-                      <Ionicons name="time-outline" size={16} color={colors.textMuted} />
+                      )}
                     </View>
                     <View style={styles.flexCopy}>
                       <Text numberOfLines={1} style={styles.participantName}>
-                        {profileName(pending.profile)}
+                        {profileName(participant.profile)}
+                        {participant.role === 'host' ? ` · ${t('Host')}` : ''}
                       </Text>
-                      <Text style={styles.participantMeta}>{t("Invited")}</Text>
+                      <Text style={styles.participantMeta}>
+                        {participant.status === 'active'
+                          ? t("In drive")
+                          : t("Joined lobby")}
+                      </Text>
                     </View>
+                    {metric ? (
+                      <Text style={styles.participantDistance}>
+                        {metric.distanceLabel}
+                      </Text>
+                    ) : null}
                   </View>
-                ))}
-              </View>
-            </ScrollView>
+                );
+              })}
 
+              {details?.invitations.filter(i => i.status === 'declined').map(declined => (
+                <View key={declined.id} style={styles.participantRow}>
+                  <View style={[styles.participantAvatar, styles.pendingAvatar]}><Ionicons name="close-outline" size={16} color={colors.textMuted} /></View>
+                  <View style={styles.flexCopy}><Text numberOfLines={1} style={styles.participantName}>{profileName(declined.profile)}</Text><Text style={styles.participantMeta}>{t('Declined')}</Text></View>
+                </View>
+              ))}
+              {pendingInvitations.map((pending) => (
+                <View key={pending.id} style={styles.participantRow}>
+                  <View style={[styles.participantAvatar, styles.pendingAvatar]}>
+                    <Ionicons name="time-outline" size={16} color={colors.textMuted} />
+                  </View>
+                  <View style={styles.flexCopy}>
+                    <Text numberOfLines={1} style={styles.participantName}>
+                      {profileName(pending.profile)}
+                    </Text>
+                    <Text style={styles.participantMeta}>{t("Invited")}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
             {error ? (
               <Text accessibilityRole="alert" style={styles.error}>
                 {t(error)}
               </Text>
             ) : null}
-
-            <View style={styles.roomFooter}>
-              <SecondaryAction
-                destructive
-                disabled={working}
-                icon={roomActive ? 'exit-outline' : 'trash-outline'}
-                onPress={() => {
-                  if (roomActive || !isHost) finishActive();
-                  else cancelWaitingRoom();
-                }}
-                title={
-                  roomActive
-                    ? isHost
-                      ? t("End Drive Together")
-                      : t("Leave Drive Together")
-                    : isHost ? t("Cancel room") : t("Leave Drive Together")
-                }
-              />
-            </View>
           </>
         ) : (
           <>
@@ -2559,11 +2562,11 @@ export function DriveTogetherMapLayer({
               accessibilityRole="button"
               onPress={() => setSheetSnap('expanded')}
               style={styles.driversSummary}>
-              <View>
+              <View style={styles.flexCopy}>
                 <Text style={styles.sectionTitle}>{t("Drivers")}</Text>
                 <Text style={styles.driversSummaryMeta}>
                   {roomActive
-                    ? `${activeParticipants.length} active · up to 8`
+                    ? `${activeParticipants.length}/8 · ${t('In drive')}`
                     : `${joinedDrivers}/8 ${t("Drivers")} · ${pendingInvitations.length} ${t("Invited")}`}
                 </Text>
               </View>
@@ -2576,6 +2579,37 @@ export function DriveTogetherMapLayer({
             ) : null}
           </>
         )}
+      </>
+    );
+    return (
+      <View style={styles.roomShell}>
+        {header}
+        <ScrollView
+          contentContainerStyle={styles.roomScrollContent}
+          showsVerticalScrollIndicator={false}
+          style={styles.roomScroll}>
+          {body}
+        </ScrollView>
+        {expanded ? (
+          <View style={styles.roomFooter}>
+            <SecondaryAction
+              destructive
+              disabled={working}
+              icon={roomActive ? 'exit-outline' : 'trash-outline'}
+              onPress={() => {
+                if (roomActive || !isHost) finishActive();
+                else cancelWaitingRoom();
+              }}
+              title={
+                roomActive
+                  ? isHost
+                    ? t("End Drive Together")
+                    : t("Leave Drive Together")
+                  : isHost ? t("Cancel room") : t("Leave Drive Together")
+              }
+            />
+          </View>
+        ) : null}
       </View>
     );
   };
@@ -2617,6 +2651,7 @@ export function DriveTogetherMapLayer({
         />
       ) : null}
 
+      {outcome && !sheetPresented && !invite ? <DriveOutcomeNotice outcome={outcome} top={topOffset} /> : null}
       {toast ? (
         <View pointerEvents="none" style={[styles.toast, { top: topOffset }]}>
           <Ionicons name="git-compare-outline" size={15} color={colors.text} />
@@ -2786,6 +2821,7 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   roomScrollContent: {
+    gap: spacing.sm,
     paddingBottom: spacing.sm,
   },
   roomFooter: {
@@ -3178,9 +3214,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     fontVariant: ['tabular-nums'],
   },
-  lobbyCapacity: { flexDirection: 'row', gap: spacing.xxs, marginVertical: spacing.xs },
-  lobbySlot: { flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: colors.borderStrong },
-  lobbyJoined: { backgroundColor: colors.text },
   noticeCard: {
     flexDirection: 'row',
     alignItems: 'center',
