@@ -1,3 +1,4 @@
+import { VehicleLighting } from '@/src/features/garage/VehicleLighting';
 import { useLanguage } from '@/src/i18n/language';
 import { createLatestReadGate } from '@/src/lib/latestReadGate';
 import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
@@ -97,14 +98,14 @@ function VehicleArtwork({ vehicle }: { vehicle: GarageVehicle }) {
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const content = (
     <>
-      <View style={styles.heroShade} />
+      <VehicleLighting paint={vehicle.color} featured={vehicle.is_primary} />
       <View style={styles.vehicleBadges}>
         {vehicle.is_primary ? <NoxaBadge label={t("PRIMARY")} variant="primary" /> : null}
         <NoxaBadge label={vehicle.is_public ? t("PUBLIC") : t("PRIVATE")} variant="default" />
       </View>
       <View style={styles.heroContent}>
-        <Text numberOfLines={1} style={styles.brand}>{vehicle.brand}</Text>
-        <Text numberOfLines={1} style={styles.model}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62} style={styles.brand}>{vehicle.brand}</Text>
+        <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.model}>
           {[vehicle.model, vehicle.year].filter(Boolean).join(' · ') || t("Vehicle")}
         </Text>
       </View>
@@ -120,7 +121,7 @@ function VehicleArtwork({ vehicle }: { vehicle: GarageVehicle }) {
         recyclingKey={vehicle.cover_image_url}
         allowDownscaling
         contentFit="cover"
-        style={styles.heroImage}
+        style={[styles.heroImage, vehicle.is_primary && styles.primaryImage]}
         imageStyle={styles.heroImageRadius as ImageStyle}>
         {content}
       </ImageBackground>
@@ -128,7 +129,7 @@ function VehicleArtwork({ vehicle }: { vehicle: GarageVehicle }) {
   }
 
   return (
-    <View style={[styles.heroImage, styles.vehiclePlaceholder]}>
+    <View style={[styles.heroImage, vehicle.is_primary && styles.primaryImage, styles.vehiclePlaceholder]}>
       <VehicleFallbackIcon vehicleType={vehicle.vehicle_type} />
       {content}
     </View>
@@ -159,7 +160,7 @@ function VehicleCard({
         outsideFill={colors.background}
         style={styles.vehicleCard}>
         <NoxaMotionPressable
-          accessibilityLabel={`Open ${modelName} details`}
+          accessibilityLabel={`${t("Open vehicle")} · ${modelName}`}
           accessibilityRole="button"
           onPress={() => router.push({ pathname: '/vehicle-details', params: { id: vehicle.id } })}
           feedback="subtle">
@@ -176,7 +177,7 @@ function VehicleCard({
         </NoxaMotionPressable>
         {!vehicle.is_primary ? (
           <NoxaButton
-            accessibilityLabel={`Make ${modelName || 'vehicle'} primary`}
+            accessibilityLabel={`${t("Make primary")} · ${modelName}`}
             leadingIcon={<Ionicons name="star-outline" size={16} color={colors.text} />}
             loading={busy}
             disabled={primaryPending && !busy}
@@ -369,6 +370,14 @@ export default function GarageScreen() {
           </View>
         )}
 
+        <NoxaButton
+          fullWidth
+          leadingIcon={<Ionicons name="time-outline" size={18} color={colors.text} />}
+          onPress={() => router.push({ pathname: '/group-drives', params: { view: 'history' } })}
+          title={t("Group drive history")}
+          variant="secondary"
+        />
+
         {!isLoadingVehicles && !hasVehicleError && vehicles.length > 0 ? (
           <NoxaButton
             accessibilityLabel={t("Add another vehicle")}
@@ -435,8 +444,8 @@ const styles = StyleSheet.create({
   heroImage: { height: 228, justifyContent: 'flex-end', backgroundColor: colors.surfaceSoft },
   heroImageRadius: {},
   vehiclePlaceholder: { alignItems: 'center', justifyContent: 'center' },
-  heroShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(6,6,10,0.30)' },
-  vehicleBadges: { position: 'absolute', top: spacing.sm, left: spacing.sm, flexDirection: 'row', gap: spacing.xs },
+  primaryImage: { height: 308 },
+  vehicleBadges: { position: 'absolute', flexWrap: 'wrap', right: spacing.sm, top: spacing.sm, left: spacing.sm, flexDirection: 'row', gap: spacing.xs },
   heroContent: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md },
   brand: {
     color: colors.text,
@@ -449,7 +458,7 @@ const styles = StyleSheet.create({
   },
   model: {
     marginTop: spacing.xxs,
-    color: 'rgba(240,240,244,0.72)',
+    color: colors.text,
     fontFamily: typography.fontFamily.display,
     fontSize: typography.subtitle,
     fontWeight: '700',

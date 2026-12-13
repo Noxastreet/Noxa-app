@@ -43,6 +43,7 @@ export type MapboxLiveMapProps = {
   onMapPress?: (point: LatLng) => void;
   selectedEventId: string | null;
   selectedDriverId?: string | null;
+  selectionFocusEnabled?: boolean;
   mapFilter: MapboxMapFilter;
   isRouteMode: boolean;
   drivingMode?: boolean;

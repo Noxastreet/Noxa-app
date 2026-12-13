@@ -32,6 +32,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
+import { selectionFrame } from "./selectionCamera";
 import Svg, { Path as SvgPath } from "react-native-svg";
 
 import { geometry, colors, radius, spacing } from "@/src/theme";
@@ -44,6 +46,7 @@ import {
 } from "./geojson";
 import {
   MAPBOX_ACCESS_TOKEN,
+  isValidCoordinate,
   NOXA_MAPBOX_DEFAULT_ZOOM,
   NOXA_MAPBOX_LIVE_STYLE_URL,
 } from "./config";
@@ -185,6 +188,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
       onMapPress,
       selectedEventId,
       selectedDriverId = null,
+      selectionFocusEnabled = false,
       mapFilter,
       isRouteMode,
       drivingMode = false,
@@ -199,6 +203,10 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
     ref,
   ) => {
     const { t } = useLanguage();
+    const reduced = useReducedMotion();
+    const zoom = useRef<number>(DEFAULT_ZOOM);
+    const framedSelection = useRef<string | null>(null);
+    const selectionKey = selectedDriverId ? 'driver:' + selectedDriverId : selectedEventId ? 'event:' + selectedEventId : null;
     const cameraRef = useRef<ElementRef<typeof Camera> | null>(null);
     const [isLoaded, setIsLoaded] = useState(false);
     const [hasError, setHasError] = useState(false);
@@ -253,6 +261,29 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
       const frame = requestAnimationFrame(command);
       return () => cancelAnimationFrame(frame);
     }, [followUserLocation]);
+
+    // React has committed the selected card and released native follow.
+    // Realtime coordinates may change while the card stays open. Never chase them.
+    useEffect(() => {
+      if (!selectionKey || !selectionFocusEnabled || isRouteMode || drivingMode || isDestinationPicking || followUserLocation) {
+        framedSelection.current = selectionKey;
+        return;
+      }
+      if (!isLoaded || framedSelection.current === selectionKey) return;
+      const driver = selectedDriverId ? activeDrivers.find(row => row.user_id === selectedDriverId) : null;
+      const target = selectedDriverId ? driver : events.find(row => row.id === selectedEventId);
+      if (!target || !isValidCoordinate(target)) return;
+      const frame = requestAnimationFrame(() => {
+        if (framedSelection.current === selectionKey || !cameraRef.current) return;
+        framedSelection.current = selectionKey;
+        cameraRef.current.setCamera({
+          centerCoordinate: toPosition(target),
+          ...selectionFrame(driver ? (driver.is_relevant ? 'friend' : 'driver') : 'event', zoom.current, reduced),
+        });
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [activeDrivers, drivingMode, events, followUserLocation, isDestinationPicking, isLoaded, isRouteMode,
+      reduced, selectedDriverId, selectedEventId, selectionFocusEnabled, selectionKey]);
 
     const driverFeatures = useMemo(
       () => createDriverFeatureCollection(activeDrivers, selectedDriverId),
@@ -398,8 +429,8 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
           centerCoordinate: toPosition(region),
           zoomLevel: DEFAULT_ZOOM,
           pitch: isRouteMode ? ROUTE_MODE_PITCH : 28,
-          animationDuration: duration,
-          animationMode: "easeTo",
+          animationDuration: reduced ? 0 : duration,
+          animationMode: reduced ? "none" : "easeTo",
         });
         if (followUserLocation) {
           pendingCameraCommand.current = command;
@@ -409,7 +440,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
         pendingCameraCommand.current = null;
         command();
       },
-      [followUserLocation, isRouteMode, onFollowUserLocationChange],
+      [followUserLocation, isRouteMode, onFollowUserLocationChange, reduced],
     );
 
     const fitToCoordinates: LiveMapHandle["fitToCoordinates"] = useCallback(
@@ -438,8 +469,8 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             paddingLeft: options?.edgePadding?.left ?? spacing.xl,
           },
           pitch: isRouteMode ? 50 : 26,
-          animationDuration: options?.animated === false ? 0 : 650,
-          animationMode: options?.animated === false ? "none" : "easeTo",
+          animationDuration: reduced || options?.animated === false ? 0 : 650,
+          animationMode: reduced || options?.animated === false ? "none" : "easeTo",
         });
         if (followUserLocation) {
           pendingCameraCommand.current = command;
@@ -449,7 +480,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
         pendingCameraCommand.current = null;
         command();
       },
-      [followUserLocation, isRouteMode, onFollowUserLocationChange],
+      [followUserLocation, isRouteMode, onFollowUserLocationChange, reduced],
     );
 
     useImperativeHandle(
@@ -562,7 +593,9 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             onUserLocationChange({ latitude, longitude, timestamp, accuracy });
           }}
           onCameraChanged={(state) => {
+            zoom.current = state.properties.zoom;
             if (state.gestures.isGestureActive) {
+              framedSelection.current = selectionKey;
               userGestureActive.current = true;
               followIntent.current = false;
               cancelFollowRecovery();
@@ -606,8 +639,8 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
 
           <Camera
             ref={cameraRef}
-            animationDuration={650}
-            animationMode="easeTo"
+            animationDuration={reduced ? 0 : 650}
+            animationMode={reduced ? "none" : "easeTo"}
             defaultSettings={{
               centerCoordinate: toPosition(initialRegion),
               zoomLevel: DEFAULT_ZOOM,
@@ -636,7 +669,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             bearingImage={NOXA_LOCATION_ARROW_IMAGE}
             puckBearing={isRouteMode && useCourseBearing ? "course" : "heading"}
             puckBearingEnabled
-            pulsing={{ color: colors.primary, isEnabled: true, radius: 34 }}
+            pulsing={{ color: colors.primary, isEnabled: !reduced && !drivingMode, radius: 34 }}
             scale={drivingMode ? 1 : isRouteMode ? 0.84 : 0.74}
             shadowImage={NOXA_LOCATION_TRANSPARENT_IMAGE}
             topImage={NOXA_LOCATION_TRANSPARENT_IMAGE}
@@ -775,7 +808,9 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
                   lineCap: "round",
                   lineColor: "rgba(6,6,10,0.94)",
                   lineJoin: "round",
-                  lineWidth: 13,
+                  ...(drivingMode ? { lineWidth: 13 } : {
+                    lineWidth: ["interpolate", ["linear"], ["zoom"], 10, 7, 14, 10, 16.5, 13],
+                  }),
                 }}
               />
               <LineLayer
@@ -787,7 +822,9 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
                   lineColor: colors.routeActive,
                   lineJoin: "round",
                   lineOpacity: 1,
-                  lineWidth: 8.5,
+                  ...(drivingMode ? { lineWidth: 8.5 } : {
+                    lineWidth: ["interpolate", ["linear"], ["zoom"], 10, 4, 14, 6, 16.5, 8.5],
+                  }),
                 }}
               />
             </ShapeSource>

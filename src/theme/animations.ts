@@ -44,6 +44,8 @@ export const animations = {
   // current values and every existing call site is untouched. `sheetRise` is
   // distinct from `sheet` (280) rather than a replacement for it.
   step: 240,
+  cameraFocusMax: 620,
+  lightReveal: 540,
   sheetRise: 320,
   minimise: 260,
   participantInterpolation: 1200,

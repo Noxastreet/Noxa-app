@@ -9,6 +9,13 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Completed": {"ru":"Завершена","el":"Ολοκληρώθηκε"},
+  "Completed by host": {"ru":"Организатор завершил поездку","el":"Ο διοργανωτής ολοκλήρωσε τη διαδρομή"},
+  "Planned route": {"ru":"План маршрута","el":"Σχεδιασμένη διαδρομή"},
+  "Route pending": {"ru":"Маршрут пока недоступен","el":"Αναμονή διαδρομής"},
+  "Group drive history": {"ru":"История поездок","el":"Ιστορικό διαδρομών"},
+  "Completed group drives only. Quick drives are not saved.": {"ru":"Здесь только завершённые групповые поездки. Быстрые поездки не сохраняются.","el":"Μόνο ολοκληρωμένες ομαδικές διαδρομές. Οι γρήγορες διαδρομές δεν αποθηκεύονται."},
+  "No completed group drives yet": {"ru":"Завершённых групповых поездок пока нет","el":"Δεν υπάρχουν ακόμη ολοκληρωμένες ομαδικές διαδρομές"},
   "Add vehicle manually": {"ru":"Добавить транспорт вручную","el":"Χειροκίνητη προσθήκη οχήματος"},
   "Enter your actual make, model and year if the catalog does not match.": {"ru":"Укажите свою марку, модель и год, если их нет в каталоге.","el":"Εισαγάγετε τη μάρκα, το μοντέλο και το έτος του οχήματός σας αν δεν υπάρχουν στον κατάλογο."},
   "Use a four-digit year. Manual details do not change the shared catalog.": {"ru":"Введите год четырьмя цифрами. Ваши данные не изменяют общий каталог.","el":"Χρησιμοποιήστε τετραψήφιο έτος. Τα στοιχεία σας δεν αλλάζουν τον κοινό κατάλογο."},
