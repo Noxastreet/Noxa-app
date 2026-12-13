@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - release/noxa-unified-december-20261211
+      - release/cinematic-20261213
     paths:
       - .github/workflows/noxa-unified-december-binaries.yml
 permissions:
@@ -121,7 +122,7 @@ jobs:
           const x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
           const b=Array.isArray(x)?x[0]:x;
           const platform=process.env.PLATFORM;
-          if(b.platform!==platform.toUpperCase()||b.gitCommitHash!==process.env.SOURCE_SHA||b.status!=='FINISHED'||b.buildProfile!=='production'||Number(b.appBuildVersion)<=(platform==='ios'?110:9)||!/^https:\/\//.test(b.artifacts?.buildUrl??'')) throw Error('Invalid build identity, version, status or artifact');
+          if(!/^\d+$/.test(String(b.appBuildVersion))||b.platform!==platform.toUpperCase()||b.gitCommitHash!==process.env.SOURCE_SHA||b.status!=='FINISHED'||b.buildProfile!=='production'||Number(b.appBuildVersion)<=(platform==='ios'?110:9)||!/^https:\/\//.test(b.artifacts?.buildUrl??'')) throw Error('Invalid build identity, version, status or artifact');
           fs.appendFileSync(process.env.GITHUB_ENV,'BUILD_ID='+b.id+'\nBUILD_VERSION='+b.appBuildVersion+'\n');
           fs.writeFileSync(process.env.RUNNER_TEMP+'/artifact-url.txt',b.artifacts.buildUrl);
           NODE
@@ -149,6 +150,7 @@ jobs:
           print('Signed IPA structure and Info.plist: PASS (not cryptographic signature verification)')
           PY
           fi
+          echo "Verified $PLATFORM EAS build $BUILD_ID version $BUILD_VERSION source $SOURCE_SHA; no store submission."
           sha256sum "$RUNNER_TEMP/candidate" | awk '{print "Binary SHA256: "$1}' >> "$GITHUB_STEP_SUMMARY"
           printf '%s\n' "Verified $PLATFORM EAS build $BUILD_ID version $BUILD_VERSION source $SOURCE_SHA; no store submission." >> "$GITHUB_STEP_SUMMARY"
           rm -f "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/artifact-url.txt" "$RUNNER_TEMP/build.json"
