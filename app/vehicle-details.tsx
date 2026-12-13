@@ -1,3 +1,4 @@
+import { vehicleSpecifications } from '@/src/features/garage/specifications';
 import { VehicleLighting } from '@/src/features/garage/VehicleLighting';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
@@ -236,7 +237,7 @@ function StateCard({ title, message, onRetry, loading }: { title: string; messag
 }
 
 export default function VehicleDetailsScreen() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const vehicleId = getParamId(id);
   const [vehicle, setVehicle] = useState<VehicleDetails | null>(null);
@@ -302,15 +303,10 @@ export default function VehicleDetailsScreen() {
     return [
       { label: 'Type', value: vehicle.vehicle_type === 'motorcycle' ? t('Motorcycle') : t('Car') },
       { label: 'Year', value: vehicle.year },
-      { label: 'Power', value: vehicle.horsepower === null ? null : `${vehicle.horsepower} HP` },
-      { label: '0–100 km/h', value: vehicle.zero_to_hundred === null ? null : `${vehicle.zero_to_hundred} s` },
-      { label: 'Color', value: vehicle.color ? t(vehicle.color) : null },
-      { label: 'Transmission', value: vehicle.transmission ? t(vehicle.transmission) : null },
-      { label: 'Drivetrain', value: vehicle.drivetrain ? t(vehicle.drivetrain) : null },
-      { label: 'Tuning', value: vehicle.tuning_stage ? t(vehicle.tuning_stage) : null },
+      ...vehicleSpecifications(vehicle, t, locale),
       { label: 'Visibility', value: typeof vehicle.is_public === 'boolean' ? (vehicle.is_public ? t('Public') : t('Private')) : null },
     ].filter((row) => isPresent(row.value));
-  }, [vehicle, t]);
+  }, [vehicle, t, locale]);
 
   const loadVehicle = useCallback(async () => {
     if (!vehicleId || !isUuid(vehicleId)) {

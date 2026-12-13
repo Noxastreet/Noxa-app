@@ -9,6 +9,15 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Lighting": {"ru":"Освещение","el":"Φωτισμός"},
+  "Natural": {"ru":"День","el":"Φυσικό"},
+  "Studio": {"ru":"Студия","el":"Στούντιο"},
+  "Night": {"ru":"Ночь","el":"Νύχτα"},
+  "Specifications": {"ru":"Характеристики","el":"Χαρακτηριστικά"},
+  "0–100 km/h": {"ru":"0–100 км/ч","el":"0–100 χλμ./ώρα"},
+  "{value} s": {"ru":"{value} с","el":"{value} δευτ."},
+  "No specifications added yet": {"ru":"Характеристики пока не добавлены","el":"Δεν έχουν προστεθεί χαρακτηριστικά ακόμη"},
+  "Choose a vehicle": {"ru":"Выбрать транспорт","el":"Επιλογή οχήματος"},
   "Completed": {"ru":"Завершена","el":"Ολοκληρώθηκε"},
   "Completed by host": {"ru":"Организатор завершил поездку","el":"Ο διοργανωτής ολοκλήρωσε τη διαδρομή"},
   "Planned route": {"ru":"План маршрута","el":"Σχεδιασμένη διαδρομή"},
