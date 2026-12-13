@@ -1,38 +1,53 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { NoxaButton } from './NoxaButton';
+import { NoxaIconButton } from './NoxaIconButton';
 import { colors, spacing, typography } from '@/src/theme';
 
 type Props = {
   title: string;
   subtitle?: string;
-  actions?: ReactNode;
-};
+} & (
+  | { actions?: ReactNode; addAction?: never }
+  | { actions?: never; addAction: { title: string; accessibilityLabel: string; onPress: () => void } }
+);
 
-export function NoxaRootHeader({ title, subtitle, actions }: Props) {
+export function NoxaRootHeader({ title, subtitle, actions, addAction }: Props) {
+  const { width, fontScale } = useWindowDimensions();
+  const available = width / Math.max(1, fontScale);
+  const compact = available < 380 || title.length > 8;
+  const iconOnly = available < 360 || (title.length > 8 && available < 400);
+  const controls = addAction ? (
+    iconOnly ? (
+      <NoxaIconButton icon="add" accessibilityLabel={addAction.accessibilityLabel} onPress={addAction.onPress} />
+    ) : (
+      <NoxaButton {...addAction} size="sm" variant="secondary"
+        leadingIcon={<Ionicons name="add" size={16} color={colors.text} />} />
+    )
+  ) : actions;
   return (
     <View style={styles.header}>
-      <View style={styles.copy}>
-        <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>{title}</Text>
-        {subtitle ? <Text numberOfLines={2} style={styles.subtitle}>{subtitle}</Text> : null}
+      <View style={styles.heading}>
+        <Text accessibilityRole="header" style={[styles.title, compact && styles.compact]}>{title}</Text>
+        {controls ? <View style={styles.actions}>{controls}</View> : null}
       </View>
-      {actions ? <View style={styles.actions}>{actions}</View> : null}
+      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    minHeight: 82,
+  header: { minHeight: 82, gap: spacing.xxs },
+  heading: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.md,
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
-  copy: {
-    flex: 1,
-    minWidth: 0,
-  },
+  compact: { ...typography.v2.value },
   title: {
     color: colors.text,
     fontFamily: typography.fontFamily.body,
@@ -42,14 +57,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   subtitle: {
-    marginTop: spacing.xxs,
-    maxWidth: 300,
-    color: colors.textMuted,
+    color: colors.textQuiet,
     fontSize: typography.caption,
     lineHeight: 17,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   actions: {
+    maxWidth: '100%',
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',

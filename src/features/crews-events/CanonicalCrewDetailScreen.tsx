@@ -303,10 +303,10 @@ function TabBar({ value, onChange }: { value: CrewTab; onChange: (tab: CrewTab) 
         value={value}
         onChange={onChange}
         options={[
-          { value: 'activity', label: 'Activity' },
-          { value: 'events', label: 'Events' },
-          { value: 'members', label: 'Members' },
-          { value: 'about', label: 'About' },
+          { value: 'activity', label: t('Activity') },
+          { value: 'events', label: t('Events') },
+          { value: 'members', label: t('Members') },
+          { value: 'about', label: t('About') },
         ]}
       />
     </View>

@@ -19,7 +19,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
-  NoxaButton,
   NoxaDetailReveal,
   NoxaPressableSurface,
   NoxaRootHeader,
@@ -153,6 +152,7 @@ function CrewFilterControl({
     <NoxaSegmentedControl
       accessibilityLabel={t("Crew view")}
       onChange={onChange}
+      onReselect={onChange}
       options={[
         { value: "mine", label: t("YOUR CREWS"), count: myCount },
         { value: "discover", label: t("DISCOVER"), count: discoverCount },
@@ -565,6 +565,7 @@ export default function CanonicalCrewsScreen() {
   const loadVersionRef = useRef(0);
   const filterDecisionRef = useRef(false);
 
+  // Tapping Discover while membership loads is also an explicit choice.
   const chooseFilter = useCallback((value: CrewFilter) => {
     filterDecisionRef.current = true;
     setFilter(value);
@@ -932,16 +933,11 @@ export default function CanonicalCrewsScreen() {
         }
       >
         <NoxaRootHeader
-          actions={
-            <NoxaButton
-              accessibilityLabel={t("Create crew")}
-              leadingIcon={<Ionicons name="add" size={16} color={colors.text} />}
-              onPress={() => setCreateVisible(true)}
-              size="sm"
-              title={t("CREATE")}
-              variant="secondary"
-            />
-          }
+          addAction={{
+            accessibilityLabel: t("Create crew"),
+            title: t("CREATE"),
+            onPress: () => setCreateVisible(true),
+          }}
           subtitle={t("Find your people. Drive together.")}
           title={t("CREWS")}
         />

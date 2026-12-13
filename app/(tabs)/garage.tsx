@@ -427,16 +427,11 @@ export default function GarageScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingHorizontal: gutter }]}>
         <NoxaRootHeader
-          actions={
-            <NoxaButton
-              accessibilityLabel={t("Add Vehicle")}
-              leadingIcon={<Ionicons name="add" size={16} color={colors.text} />}
-              onPress={() => router.push('/vehicle-picker')}
-              size="sm"
-              title={t("ADD")}
-              variant="secondary"
-            />
-          }
+          addAction={{
+            accessibilityLabel: t("Add Vehicle"),
+            title: t("ADD"),
+            onPress: () => router.push('/vehicle-picker'),
+          }}
           subtitle={
             isLoadingVehicles
               ? t("Loading vehicles…")

@@ -12,7 +12,6 @@ import {
 } from "react-native";
 
 import {
-  NoxaButton,
   NoxaDetailReveal,
   NoxaPressableSurface,
   NoxaRootHeader,
@@ -595,16 +594,11 @@ export default function CanonicalEventsScreen() {
         }
       >
         <NoxaRootHeader
-          actions={
-            <NoxaButton
-              accessibilityLabel={t("Create event")}
-              leadingIcon={<Ionicons name="add" size={16} color={colors.text} />}
-              onPress={() => router.push("/event-editor")}
-              size="sm"
-              title={t("CREATE")}
-              variant="secondary"
-            />
-          }
+          addAction={{
+            accessibilityLabel: t("Create event"),
+            title: t("CREATE"),
+            onPress: () => router.push("/event-editor"),
+          }}
           subtitle={t("What is happening around you.")}
           title={t("EVENTS")}
         />

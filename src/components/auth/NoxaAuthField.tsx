@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 
+import { useLanguage } from '@/src/i18n/language';
 import { NoxaInput } from '@/src/components/ui';
 import { colors } from '@/src/theme';
 
@@ -23,6 +24,7 @@ export function NoxaAuthField({
   style,
   ...props
 }: NoxaAuthFieldProps) {
+  const { t } = useLanguage();
   return (
     <NoxaInput
       {...props}
@@ -39,7 +41,7 @@ export function NoxaAuthField({
       trailing={
         onTogglePassword ? (
           <NoxaMotionPressable
-            accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
+            accessibilityLabel={passwordVisible ? t('Hide password') : t('Show password')}
             accessibilityRole="button"
             hitSlop={10}
             onPress={onTogglePassword}

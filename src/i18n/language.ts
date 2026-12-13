@@ -9,6 +9,10 @@ export const languages = [
 export type Language = (typeof languages)[number]['code'];
 const storageKey = 'noxa.language.v1';
 export const translations = {
+  "Hide password": {"ru":"Скрыть пароль","el":"Απόκρυψη κωδικού"},
+  "Show password": {"ru":"Показать пароль","el":"Εμφάνιση κωδικού"},
+  "Activity": {"ru":"Лента","el":"Ροή"},
+  "Members": {"ru":"Участники","el":"Μέλη"},
   "Cancelled": {"ru": "Отменена", "el": "Ακυρώθηκε"},
   "Cancelled by host": {"ru": "Организатор отменил поездку", "el": "Ακυρώθηκε από τον διοργανωτή"},
   "Ended after the active window expired": {"ru": "Время поездки истекло", "el": "Έληξε το χρονικό όριο της διαδρομής"},
