@@ -4,13 +4,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { DriveLight } from '@/src/features/group-drive/components/DriveMoments';
 import { Screen } from '@/src/components/layout/Screen';
-import { NoxaButton, NoxaEmptyState, NoxaLoadingState } from '@/src/components/ui';
+import { NoxaButton, NoxaDetailReveal, NoxaEmptyState, NoxaLoadingState } from '@/src/components/ui';
 import {
   DriveStatus,
   GroupDriveHeader,
-  formatDriveDistance,
-  formatDriveDuration,
   loadGroupDriveSummary,
   type GroupDriveSummary,
 } from '@/src/features/group-drive';
@@ -23,11 +22,11 @@ function completionLabel(summary: GroupDriveSummary) {
   return summary.sessionStatus === 'completed' ? 'Completed' : 'Cancelled';
 }
 
-function completionTime(value: string | null) {
+function completionTime(value: string | null, locale: string) {
   if (!value) return '—';
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return '—';
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(locale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -37,9 +36,13 @@ function completionTime(value: string | null) {
 }
 
 export default function GroupDriveSummaryScreen() {
-  const { t } = useLanguage();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
+  return <DriveSummary key={driveSessionId} driveSessionId={driveSessionId} />;
+}
+
+function DriveSummary({ driveSessionId }: { driveSessionId: string }) {
+  const { t, locale } = useLanguage();
   const [summary, setSummary] = useState<GroupDriveSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +82,7 @@ export default function GroupDriveSummaryScreen() {
         <NoxaEmptyState
           icon="alert-circle-outline"
           title={t("Summary unavailable")}
-          body={error ?? 'This completed Group Drive is unavailable.'}
+          body={t(error ?? 'This completed Group Drive is unavailable.')}
         />
         <NoxaButton fullWidth onPress={() => void load()} title={t("Retry")} variant="secondary" />
         <NoxaButton fullWidth onPress={() => router.replace('/group-drives')} title={t("Back to Group Drives")} variant="ghost" />
@@ -87,31 +90,48 @@ export default function GroupDriveSummaryScreen() {
     );
   }
 
+  const meters = summary.routeDistanceMeters;
+  const seconds = summary.routeDurationSeconds;
+  const distance = meters === null || !Number.isFinite(meters) || meters < 0 ? '—'
+    : meters < 1000 ? t('{value} m', { value: Math.round(meters).toLocaleString(locale) })
+      : t('{value} km', { value: (meters / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }) });
+  const minutes = seconds !== null && Number.isFinite(seconds) && seconds > 0
+    ? Math.max(1, Math.round(seconds / 60)) : null;
+  const duration = minutes === null ? '—' : [
+    minutes >= 60 && t('{value} h', { value: String(Math.floor(minutes / 60)) }),
+    minutes % 60 !== 0 && t('{value} min', { value: String(minutes % 60) }),
+  ].filter(Boolean).join(' ');
+  const completed = summary.sessionStatus === 'completed' && summary.endReason !== 'expired';
+  const labels = {
+    accepted: t('Invitation accepted'), active: t('In drive'), left: t('Left the drive'), removed: t('Removed from drive'),
+  };
+
   return (
     <Screen scroll constrained={false} contentStyle={styles.content}>
       <GroupDriveHeader title={t("DRIVE SUMMARY")} subtitle={t("Recorded Group Drive outcome")} />
 
-      <View style={styles.hero}>
+      <NoxaDetailReveal style={styles.hero}>
+        {completed ? <DriveLight finish /> : null}
         <DriveStatus status={summary.sessionStatus} />
         <Text style={styles.title}>{summary.title}</Text>
         <View style={styles.outcomeRow}>
           <Ionicons
-            name={summary.sessionStatus === 'completed' ? 'checkmark-circle' : 'close-circle-outline'}
+            name={completed ? 'flag' : 'close-circle-outline'}
             size={18}
-            color={summary.sessionStatus === 'completed' ? colors.success : colors.textMuted}
+            color={completed ? colors.success : colors.textMuted}
           />
-          <Text style={styles.outcome}>{completionLabel(summary)}</Text>
+          <Text style={styles.outcome}>{t(completionLabel(summary))}</Text>
         </View>
-        <Text style={styles.completedAt}>{completionTime(summary.completedAt)}</Text>
-      </View>
+        <Text style={styles.completedAt}>{completionTime(summary.completedAt, locale)}</Text>
+      </NoxaDetailReveal>
 
       <View style={styles.metrics}>
         <View style={styles.metricBlock}>
-          <Text style={styles.metric}>{formatDriveDistance(summary.routeDistanceMeters)}</Text>
+          <Text style={styles.metric}>{distance}</Text>
           <Text style={styles.metricLabel}>{t("PLANNED ROUTE")}</Text>
         </View>
         <View style={styles.metricBlock}>
-          <Text style={styles.metric}>{formatDriveDuration(summary.routeDurationSeconds)}</Text>
+          <Text style={styles.metric}>{duration}</Text>
           <Text style={styles.metricLabel}>{t("PLANNED TIME")}</Text>
         </View>
       </View>
@@ -135,7 +155,7 @@ export default function GroupDriveSummaryScreen() {
             <View style={styles.participantCopy}>
               <Text numberOfLines={1} style={styles.participantName}>{participant.displayName}</Text>
               <Text style={styles.participantMeta}>
-                {participant.role === 'host' ? 'Host' : 'Participant'} · {participant.status}
+                {participant.role === 'host' ? t('Host') : t('Participant')} · {labels[participant.status]}
               </Text>
             </View>
           </View>
@@ -151,7 +171,7 @@ export default function GroupDriveSummaryScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
-  hero: { gap: spacing.sm, paddingTop: spacing.lg },
+  hero: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface },
   title: {
     color: colors.text,
     fontFamily: typography.fontFamily.display,
@@ -159,7 +179,7 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   outcomeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
-  outcome: { color: colors.textMuted, fontSize: 13, fontWeight: '800' },
+  outcome: { flex: 1, color: colors.textMuted, fontSize: 13, fontWeight: '800' },
   completedAt: { color: colors.textQuiet, fontSize: 12, fontWeight: '600' },
   metrics: {
     flexDirection: 'row',

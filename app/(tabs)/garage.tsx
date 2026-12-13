@@ -1,15 +1,19 @@
+import * as Haptics from 'expo-haptics';
+import { vehicleSpecifications } from '@/src/features/garage/specifications';
+import { VehicleLighting, type VehicleLight } from '@/src/features/garage/VehicleLighting';
 import { useLanguage } from '@/src/i18n/language';
 import { createLatestReadGate } from '@/src/lib/latestReadGate';
 import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
-import { ImageBackground, type ImageStyle } from 'expo-image';
+import { ImageBackground } from 'expo-image';
 import { remoteImageCachePolicy } from '@/src/components/ui/remoteImageCachePolicy';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import Animated, { LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Animated, { LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import {
   ActivityIndicator,
+  PanResponder,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,6 +26,7 @@ import {
   NoxaDetailReveal,
   NoxaRootHeader,
   NoxaScreen,
+  NoxaSegmentedControl,
   NoxaSurface,
 } from '@/src/components/ui';
 import { useResponsive } from '@/src/hooks/useResponsive';
@@ -73,45 +78,49 @@ const vehicleSelect = `
   updated_at
 `;
 
-function vehicleMeta(vehicle: GarageVehicle, t: (key: string) => string) {
-  const items = [
-    vehicle.color?.trim() ? t(vehicle.color.trim()) : null,
-    vehicle.horsepower === null ? null : `${vehicle.horsepower} HP`,
-    vehicle.tuning_stage?.trim() ? t(vehicle.tuning_stage.trim()) : null,
-    vehicle.zero_to_hundred === null ? null : `${vehicle.zero_to_hundred}s 0–100`,
-  ].filter((value): value is string => Boolean(value));
-
-  return items.slice(0, 3);
-}
-
 function VehicleFallbackIcon({ vehicleType }: { vehicleType: GarageVehicle['vehicle_type'] }) {
   if (vehicleType === 'motorcycle') {
-    return <FontAwesome5 name="motorcycle" size={72} color={colors.primaryMuted} />;
+    return <FontAwesome5 name="motorcycle" size={72} color={colors.textQuiet} />;
   }
 
-  return <Ionicons name="car-sport" size={86} color={colors.primaryMuted} />;
+  return <Ionicons name="car-sport" size={86} color={colors.textQuiet} />;
 }
 
-function VehicleArtwork({ vehicle }: { vehicle: GarageVehicle }) {
+function VehicleArtwork({ vehicle, mode, height = 308 }: {
+  vehicle: GarageVehicle;
+  mode: VehicleLight;
+  height: number;
+}) {
   const { t } = useLanguage();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
+  const title = [vehicle.model, vehicle.year].filter(Boolean).join(' · ');
+  const hasCover = Boolean(vehicle.cover_image_url && vehicle.cover_image_url !== failedCoverUrl);
+  const longBrand = vehicle.brand.length > 10;
   const content = (
     <>
-      <View style={styles.heroShade} />
+      <VehicleLighting paint={vehicle.color} featured mode={mode} />
       <View style={styles.vehicleBadges}>
-        {vehicle.is_primary ? <NoxaBadge label={t("PRIMARY")} variant="primary" /> : null}
+        {vehicle.is_primary ? <NoxaBadge label={t("PRIMARY")} /> : null}
         <NoxaBadge label={vehicle.is_public ? t("PUBLIC") : t("PRIVATE")} variant="default" />
       </View>
-      <View style={styles.heroContent}>
-        <Text numberOfLines={1} style={styles.brand}>{vehicle.brand}</Text>
-        <Text numberOfLines={1} style={styles.model}>
-          {[vehicle.model, vehicle.year].filter(Boolean).join(' · ') || t("Vehicle")}
-        </Text>
+      {!hasCover ? (
+        <View pointerEvents="none" style={styles.vehiclePlaceholder}>
+          <VehicleFallbackIcon vehicleType={vehicle.vehicle_type} />
+        </View>
+      ) : null}
+      <View style={[styles.heroContent, hasCover && styles.photoCaption]}>
+        <View style={styles.identityCopy}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} style={[styles.brand, longBrand && styles.longBrand]}>{vehicle.brand}</Text>
+          <Text numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.model}>
+            {title || t(vehicle.vehicle_type === 'motorcycle' ? 'Motorcycle' : 'Car')}
+          </Text>
+        </View>
+        <Ionicons name="arrow-forward" size={22} color={colors.text} />
       </View>
     </>
   );
-
-  if (vehicle.cover_image_url && vehicle.cover_image_url !== failedCoverUrl) {
+  const frame = [styles.heroImage, { minHeight: height }];
+  if (hasCover && vehicle.cover_image_url) {
     return (
       <ImageBackground
         onError={() => setFailedCoverUrl(vehicle.cover_image_url)}
@@ -120,80 +129,167 @@ function VehicleArtwork({ vehicle }: { vehicle: GarageVehicle }) {
         recyclingKey={vehicle.cover_image_url}
         allowDownscaling
         contentFit="cover"
-        style={styles.heroImage}
-        imageStyle={styles.heroImageRadius as ImageStyle}>
+        style={frame}>
         {content}
       </ImageBackground>
     );
   }
+  return <View style={frame}>{content}</View>;
+}
 
+function VehicleSpecifications({ vehicle }: { vehicle: GarageVehicle }) {
+  const { t, locale } = useLanguage();
+  const [expanded, setExpanded] = useState(false);
+  const rows = expanded ? vehicleSpecifications(vehicle, t, locale) : [];
   return (
-    <View style={[styles.heroImage, styles.vehiclePlaceholder]}>
-      <VehicleFallbackIcon vehicleType={vehicle.vehicle_type} />
-      {content}
+    <View>
+      <NoxaMotionPressable
+        accessibilityRole="button"
+        accessibilityLabel={t("Specifications")}
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(value => !value)}
+        style={styles.disclosure}>
+        <Ionicons name="options-outline" size={18} color={colors.textQuiet} />
+        <Text style={styles.disclosureLabel}>{t("Specifications")}</Text>
+        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text} />
+      </NoxaMotionPressable>
+      {expanded ? (
+        <NoxaDetailReveal style={styles.specs}>
+          {rows.length ? rows.map(row => (
+            <View key={row.label} style={styles.specRow}>
+              <Text style={styles.specLabel}>{t(row.label)}</Text>
+              <Text selectable style={styles.specValue}>{row.value}</Text>
+            </View>
+          )) : <Text style={styles.stateText}>{t("No specifications added yet")}</Text>}
+          <NoxaButton
+            title={t("Edit vehicle")}
+            leadingIcon={<Ionicons name="create-outline" size={17} color={colors.text} />}
+            onPress={() => router.push({ pathname: '/vehicle-editor', params: { id: vehicle.id } })}
+            variant="secondary"
+            size="sm"
+          />
+        </NoxaDetailReveal>
+      ) : null}
     </View>
   );
 }
 
-function VehicleCard({
-  vehicle,
-  busy,
-  primaryPending,
-  onMakePrimary,
-}: {
-  vehicle: GarageVehicle;
-  busy: boolean;
-  primaryPending: boolean;
+function GarageShowroom({ vehicles, busyId, onMakePrimary }: {
+  vehicles: GarageVehicle[];
+  busyId: string | null;
   onMakePrimary: (vehicle: GarageVehicle) => void;
 }) {
   const { t } = useLanguage();
-  const meta = vehicleMeta(vehicle, t);
-  const modelName = [vehicle.brand, vehicle.model].filter(Boolean).join(' ');
+  const { height, width, fontScale, isTablet } = useResponsive();
+  const reduced = useReducedMotion();
+  const rail = useRef<ScrollView>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [light, setLight] = useState<VehicleLight>('studio');
+  const index = Math.max(0, vehicles.findIndex(item => item.id === selectedId));
+  const current = vehicles[index];
+  const itemWidth = Math.round(Math.min(214, Math.max(164, width * 0.42, fontScale * 104)));
+  const heroHeight = Math.round(Math.min(isTablet ? 440 : 388, Math.max(250, height * 0.41)));
+  const lightOptions = [
+    { label: t("Natural"), value: 'natural' },
+    { label: t("Studio"), value: 'studio' },
+    { label: t("Night"), value: 'night' },
+  ] as const;
+  const choose = useCallback((next: number) => {
+    const target = vehicles[next];
+    if (!target || target.id === current?.id) return;
+    setSelectedId(target.id);
+    void Haptics.selectionAsync().catch(() => undefined);
+  }, [vehicles, current?.id]);
 
+  useEffect(() => {
+    if (selectedId && current?.id !== selectedId) setSelectedId(null);
+    rail.current?.scrollTo({ x: Math.max(0, index * (itemWidth + spacing.xs) - spacing.md), animated: !reduced });
+  }, [current?.id, index, itemWidth, reduced, selectedId]);
 
+  // Claim only deliberate horizontal drags, leaving vertical reading and taps alone.
+  const swipe = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, gesture) =>
+      vehicles.length > 1 && gesture.numberActiveTouches === 1
+      && Math.abs(gesture.dx) > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.6,
+    onPanResponderRelease: (_, gesture) => {
+      if (Math.abs(gesture.dx) >= 44 && Math.abs(gesture.dx) > Math.abs(gesture.dy)) {
+        choose(index + (gesture.dx < 0 ? 1 : -1));
+      }
+    },
+  }), [choose, index, vehicles.length]);
+
+  if (!current) return null;
+  const name = [current.brand, current.model, current.year].filter(Boolean).join(' ');
   return (
-    <NoxaDetailReveal>
-      <NoxaSurface
-        level="content"
-        maskChildren
-        outsideFill={colors.background}
-        style={styles.vehicleCard}>
-        <NoxaMotionPressable
-          accessibilityLabel={`Open ${modelName} details`}
-          accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/vehicle-details', params: { id: vehicle.id } })}
-          feedback="subtle">
-          <VehicleArtwork vehicle={vehicle} />
-          <View style={styles.identityFooter}>
-            <View style={styles.identityCopy}>
-              <Text style={styles.vehicleType}>{vehicle.vehicle_type === 'motorcycle' ? t("MOTORCYCLE") : t("CAR")}</Text>
-              <Text numberOfLines={1} style={styles.metaText}>
-                {meta.length > 0 ? meta.join('  ·  ') : t("Add build details anytime")}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textQuiet} />
-          </View>
-        </NoxaMotionPressable>
-        {!vehicle.is_primary ? (
-          <NoxaButton
-            accessibilityLabel={`Make ${modelName || 'vehicle'} primary`}
-            leadingIcon={<Ionicons name="star-outline" size={16} color={colors.text} />}
-            loading={busy}
-            disabled={primaryPending && !busy}
-            onPress={() => onMakePrimary(vehicle)}
-            size="sm"
-            style={styles.primaryAction}
-            title={t("Make primary")}
-            variant="secondary"
+    <View style={styles.showroom}>
+      <NoxaSurface level="content" maskChildren outsideFill={colors.background} style={styles.vehicleCard}>
+        <View {...swipe.panHandlers}>
+          <NoxaDetailReveal key={current.id}>
+            <NoxaMotionPressable
+              accessibilityRole="button"
+              accessibilityLabel={[t("Open vehicle"), name, current.is_primary && t("PRIMARY"),
+                current.is_public ? t("PUBLIC") : t("PRIVATE")].filter(Boolean).join(' · ')}
+              onPress={() => router.push({ pathname: '/vehicle-details', params: { id: current.id } })}
+              feedback="opacity">
+              <VehicleArtwork vehicle={current} mode={light} height={heroHeight} />
+            </NoxaMotionPressable>
+          </NoxaDetailReveal>
+        </View>
+        {vehicles.length > 1 ? (
+          <ScrollView
+            ref={rail}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            accessibilityLabel={t("Choose a vehicle")}
+            contentContainerStyle={styles.rail}>
+            {vehicles.map((vehicle, position) => {
+              const selected = current.id === vehicle.id;
+              const subtitle = [vehicle.model, vehicle.year].filter(Boolean).join(' · ');
+              return (
+                <Animated.View key={vehicle.id} layout={GARAGE_REORDER}>
+                  <NoxaMotionPressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={[vehicle.brand, subtitle, vehicle.is_primary && t("PRIMARY")].filter(Boolean).join(' · ')}
+                    onPress={() => choose(position)}
+                    style={[styles.choice, { width: itemWidth }, selected && styles.selectedChoice]}>
+                    <View style={styles.choiceTitle}>
+                      <Ionicons name={vehicle.is_primary ? 'star' : selected ? 'checkmark-circle' : 'ellipse-outline'} size={13}
+                        color={vehicle.is_primary ? colors.textAccent : colors.textQuiet} />
+                      <Text numberOfLines={1} style={[styles.choiceBrand, selected && styles.activeText]}>{vehicle.brand}</Text>
+                    </View>
+                    <Text numberOfLines={1} style={styles.choiceModel}>
+                      {subtitle || t(vehicle.vehicle_type === 'motorcycle' ? 'Motorcycle' : 'Car')}
+                    </Text>
+                  </NoxaMotionPressable>
+                </Animated.View>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+        <View style={styles.lighting}>
+          <Text style={styles.eyebrow}>{t("Lighting")}</Text>
+          <NoxaSegmentedControl<VehicleLight>
+            accessibilityLabel={t("Lighting")}
+            options={lightOptions}
+            value={light}
+            onChange={setLight}
           />
-        ) : (
-          <View style={styles.primaryLockedRow}>
-            <Ionicons name="star" size={15} color={colors.primaryHover} />
-            <Text style={styles.primaryLockedText}>{t("PRIMARY VEHICLE")}</Text>
-          </View>
-        )}
+        </View>
+        <VehicleSpecifications key={current.id} vehicle={current} />
       </NoxaSurface>
-    </NoxaDetailReveal>
+      {!current.is_primary ? (
+        <NoxaButton
+          accessibilityLabel={t("Make primary") + ' · ' + name}
+          leadingIcon={<Ionicons name="star-outline" size={16} color={colors.text} />}
+          loading={busyId === current.id}
+          disabled={busyId !== null && busyId !== current.id}
+          onPress={() => onMakePrimary(current)}
+          title={t("Make primary")}
+          variant="secondary"
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -331,16 +427,11 @@ export default function GarageScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingHorizontal: gutter }]}>
         <NoxaRootHeader
-          actions={
-            <NoxaButton
-              accessibilityLabel={t("Add Vehicle")}
-              leadingIcon={<Ionicons name="add" size={16} color={colors.text} />}
-              onPress={() => router.push('/vehicle-picker')}
-              size="sm"
-              title={t("ADD")}
-              variant="secondary"
-            />
-          }
+          addAction={{
+            accessibilityLabel: t("Add Vehicle"),
+            title: t("ADD"),
+            onPress: () => router.push('/vehicle-picker'),
+          }}
           subtitle={
             isLoadingVehicles
               ? t("Loading vehicles…")
@@ -354,32 +445,25 @@ export default function GarageScreen() {
             <GarageState error={hasVehicleError} isLoading={isLoadingVehicles} onRetry={loadVehicles} />
           </NoxaDetailReveal>
         ) : (
-          <View style={styles.vehicleList}>
+          <View style={styles.showroom}>
             {hasVehicleError ? <NoxaButton variant="secondary" size="sm" title={t("Retry")} onPress={loadVehicles} /> : null}
-            {vehicles.map((vehicle) => (
-              <Animated.View key={vehicle.id} layout={GARAGE_REORDER}>
-                <VehicleCard
-                  vehicle={vehicle}
-                  busy={primaryBusyId === vehicle.id}
-                  primaryPending={primaryBusyId !== null}
-                  onMakePrimary={makePrimary}
-                />
-              </Animated.View>
-            ))}
+            <GarageShowroom
+              key={vehicles[0].owner_id}
+              vehicles={vehicles}
+              busyId={primaryBusyId}
+              onMakePrimary={makePrimary}
+            />
           </View>
         )}
 
-        {!isLoadingVehicles && !hasVehicleError && vehicles.length > 0 ? (
-          <NoxaButton
-            accessibilityLabel={t("Add another vehicle")}
-            fullWidth
-            leadingIcon={<Ionicons name="add" size={16} color={colors.textMuted} />}
-            onPress={() => router.push('/vehicle-picker')}
-            size="md"
-            title={t("Add another vehicle")}
-            variant="secondary"
-          />
-        ) : null}
+        <NoxaButton
+          fullWidth
+          leadingIcon={<Ionicons name="time-outline" size={18} color={colors.text} />}
+          onPress={() => router.push({ pathname: '/group-drives', params: { view: 'history' } })}
+          title={t("Group drive history")}
+          variant="secondary"
+        />
+
       </ScrollView>
     </NoxaScreen>
   );
@@ -392,112 +476,53 @@ const styles = StyleSheet.create({
     paddingBottom: 144,
     gap: spacing.lg,
   },
-  topBar: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.md,
+  showroom: { gap: spacing.sm },
+  vehicleCard: { overflow: 'hidden', backgroundColor: 'transparent' },
+  heroImage: { justifyContent: 'space-between', backgroundColor: colors.surfaceSoft },
+  vehiclePlaceholder: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: spacing.sm },
+  vehicleBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, padding: spacing.md },
+  heroContent: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
   },
-  headingBlock: { flex: 1 },
-  pageTitle: {
-    color: colors.text,
-    fontFamily: typography.fontFamily.display,
-    fontSize: typography.hero,
-    fontWeight: '900',
-    letterSpacing: 0.6,
-    lineHeight: typography.lineHeight.hero,
-  },
-  pageSubtitle: {
-    marginTop: -spacing.xs,
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    fontWeight: '700',
-  },
-  addButton: {
-    minHeight: 38,
-    marginTop: spacing.xs,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xxs,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.button,
-    backgroundColor: colors.primary,
-  },
-  addText: { color: colors.text, fontSize: 11, fontWeight: '900', letterSpacing: 0.8 },
-  disabled: { opacity: 0.52 },
-  vehicleList: { gap: spacing.md },
-  vehicleCard: {
-    overflow: 'hidden',
-    backgroundColor: 'transparent',
-  },
-  heroImage: { height: 228, justifyContent: 'flex-end', backgroundColor: colors.surfaceSoft },
-  heroImageRadius: {},
-  vehiclePlaceholder: { alignItems: 'center', justifyContent: 'center' },
-  heroShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(6,6,10,0.30)' },
-  vehicleBadges: { position: 'absolute', top: spacing.sm, left: spacing.sm, flexDirection: 'row', gap: spacing.xs },
-  heroContent: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md },
-  brand: {
-    color: colors.text,
-    fontFamily: typography.fontFamily.display,
-    fontSize: 36,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-    lineHeight: 38,
-    textTransform: 'uppercase',
-  },
-  model: {
-    marginTop: spacing.xxs,
-    color: 'rgba(240,240,244,0.72)',
-    fontFamily: typography.fontFamily.display,
-    fontSize: typography.subtitle,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-  identityFooter: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-  },
+  photoCaption: { paddingTop: spacing.xxxl },
   identityCopy: { flex: 1, minWidth: 0 },
-  vehicleType: {
-    color: colors.textQuiet,
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 1,
+  brand: {
+    ...typography.v2.hero, fontFamily: typography.fontFamily.display, color: colors.text,
+    fontWeight: '900', textTransform: 'uppercase',
+    textShadowColor: colors.black, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 },
   },
-  metaText: {
-    marginTop: 3,
-    color: colors.textMuted,
-    fontSize: typography.caption,
-    fontWeight: '700',
+  longBrand: { ...typography.v2.section, fontFamily: typography.fontFamily.body, letterSpacing: typography.letterSpacing.tight },
+  model: {
+    ...typography.v2.row, marginTop: spacing.xxs, fontWeight: '600', color: colors.text,
+    textShadowColor: colors.black, textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 },
   },
-  primaryAction: {
-    minHeight: 46,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-    backgroundColor: colors.surfaceSoft,
+  rail: { gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  choice: {
+    minHeight: 60, justifyContent: 'center', gap: spacing.xxs,
+    paddingVertical: spacing.xs, paddingHorizontal: spacing.sm,
+    borderBottomWidth: 2, borderBottomColor: colors.borderStrong,
   },
-  primaryActionText: { color: colors.textAccent, fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
-  primaryLockedRow: {
-    minHeight: 42,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
+  selectedChoice: { borderBottomColor: colors.routeActive, backgroundColor: colors.surfaceRaised, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },
+  choiceTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  choiceBrand: { flex: 1, color: colors.textQuiet, fontSize: typography.body, fontWeight: '700' },
+  activeText: { color: colors.text, fontWeight: '900' },
+  choiceModel: { color: colors.textQuiet, fontSize: typography.caption },
+  lighting: { padding: spacing.md, gap: spacing.xs },
+  eyebrow: { ...typography.v2.label, color: colors.textQuiet, fontWeight: '700' },
+  disclosure: {
+    minHeight: 56, flexDirection: 'row', gap: spacing.sm, alignItems: 'center',
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong,
   },
-  primaryLockedText: { color: colors.textMuted, fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
+  disclosureLabel: { flex: 1, ...typography.v2.row, fontWeight: '600', color: colors.text },
+  specs: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.xs },
+  specRow: {
+    minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.xs, gap: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderStrong,
+  },
+  specLabel: { flex: 1, color: colors.textQuiet, fontSize: typography.body },
+  specValue: { flex: 1, color: colors.text, fontSize: typography.body, fontWeight: '700', textAlign: 'right', fontVariant: ['tabular-nums'] },
   collectionState: {
     minHeight: 280,
     alignItems: 'center',
@@ -523,23 +548,4 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   stateText: { maxWidth: 260, color: colors.textMuted, fontSize: typography.caption, fontWeight: '700', lineHeight: 18, textAlign: 'center' },
-  retryButton: {
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.button,
-    backgroundColor: colors.primary,
-  },
-  retryText: { color: colors.text, fontSize: 11, fontWeight: '900', letterSpacing: 0.8 },
-  addSlot: {
-    minHeight: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-  },
-  addSlotText: { color: colors.textMuted, fontSize: typography.caption, fontWeight: '700' },
 });

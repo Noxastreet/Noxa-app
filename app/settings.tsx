@@ -15,6 +15,7 @@ import {
 
 import {
   NoxaAvatar,
+  NoxaDetailReveal,
   NoxaButton,
   NoxaIconButton,
   NoxaListRow as SettingsRow,
@@ -237,7 +238,7 @@ export default function SettingsScreen() {
           {isLoading ? (
             <NoxaLoadingState label={t('Loading account…')} />
           ) : (
-            <>
+            <NoxaDetailReveal style={styles.sections}>
               <SettingsGroup label={t('ACCOUNT')} description={t('Your public identity and Garage')}>
                 <SettingsRow
                   caption={t('Name, username, bio, city and photo')}
@@ -359,7 +360,7 @@ export default function SettingsScreen() {
                 <Text style={styles.signatureBrand}>NOXA</Text>
                 <Text style={styles.signatureCredit}>CRAFTED BY KARAKETIDIS</Text>
               </View>
-            </>
+            </NoxaDetailReveal>
           )}
         </ScrollView>
       </View>
@@ -375,6 +376,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.xl },
+  sections: { gap: spacing.xl },
   profileRow: {
     minHeight: 82,
     flexDirection: 'row',

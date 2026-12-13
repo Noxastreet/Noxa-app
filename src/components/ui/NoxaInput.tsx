@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
 
+import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { NoxaCutBackground } from './NoxaSurface';
-import { colors, geometry, radius, spacing, typography } from '@/src/theme';
+import { animations, colors, geometry, radius, spacing, typography } from '@/src/theme';
+
+const focusIn = FadeIn.duration(animations.fast).reduceMotion(ReduceMotion.System);
+const focusOut = FadeOut.duration(animations.press).reduceMotion(ReduceMotion.System);
 
 type NoxaInputProps = TextInputProps & {
   compact?: boolean;
@@ -25,14 +29,17 @@ export function NoxaInput({
   trailing,
   ...props
 }: NoxaInputProps) {
-  const [focused, setFocused] = useState(false);
+  const [hasFocus, setFocused] = useState(false);
+  const writable = props.editable !== false && !props.readOnly;
+  const focused = hasFocus && writable;
+  useEffect(() => { if (!writable) setFocused(false); }, [writable]);
 
   return (
     <View style={styles.wrap}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      {label ? <Text style={[styles.label, focused && styles.labelFocused]}>{label}</Text> : null}
       <View style={[styles.shell, compact && styles.shellCompact]}>
         <NoxaCutBackground
-          borderColor={error ? colors.borderAccent : focused ? colors.borderStrong : colors.border}
+          borderColor={error ? colors.textCritical : focused ? colors.textQuiet : colors.border}
           cut={geometry.cut.sm}
           roundedRadius={radius.lg}
           fill={focused ? colors.surfaceRaised : colors.surfaceSoft}
@@ -53,6 +60,10 @@ export function NoxaInput({
           selectionColor={colors.primary}
           style={[styles.input, compact && styles.inputCompact, style]}
         />
+        {focused ? (
+          <Animated.View pointerEvents="none" accessible={false} entering={focusIn} exiting={focusOut}
+            style={[styles.focusBar, error && styles.focusError]} />
+        ) : null}
         {trailing}
       </View>
       {error ? (
@@ -72,6 +83,12 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeight.caption,
     fontWeight: '600',
   },
+  labelFocused: { color: colors.text },
+  focusBar: {
+    position: 'absolute', start: spacing.xs, height: 18, width: 2,
+    borderRadius: radius.pill, backgroundColor: colors.text,
+  },
+  focusError: { backgroundColor: colors.textCritical },
   shell: {
     position: 'relative',
     minHeight: geometry.controlHeight.primary,
@@ -83,7 +100,9 @@ const styles = StyleSheet.create({
     minHeight: geometry.controlHeight.compact,
   },
   input: {
+    position: 'relative',
     flex: 1,
+    minWidth: 0,
     minHeight: geometry.controlHeight.primary,
     paddingHorizontal: spacing.md,
     color: colors.text,

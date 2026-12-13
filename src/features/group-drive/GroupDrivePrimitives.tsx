@@ -49,10 +49,11 @@ export function GroupDriveStep({ current, label }: { current: number; label: str
 }
 
 export function DriveStatus({ status }: { status: DriveSessionStatus }) {
+  const { t } = useLanguage();
   return (
     <View style={[styles.status, status === 'active' && styles.statusActive]}>
       <View style={[styles.statusDot, status === 'active' && styles.statusDotActive]} />
-      <Text style={styles.statusText}>{driveStatusLabel(status)}</Text>
+      <Text style={styles.statusText}>{t(driveStatusLabel(status))}</Text>
     </View>
   );
 }

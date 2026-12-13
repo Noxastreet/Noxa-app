@@ -1,3 +1,4 @@
+import { DriveLight, DriveStatusLine } from "@/src/features/group-drive/components/DriveMoments";
 import { useLanguage, getLanguage, translate, localeFor } from '@/src/i18n/language';
 import { NotificationBell } from '@/src/features/notifications/NotificationBell';
 import { equalScalarRows, retainEqualSnapshot } from '@/src/features/mapbox/stableSnapshot';
@@ -413,6 +414,11 @@ function prepareEventRoute(route: RouteResult | null): PreparedDriveRoute | null
 const MAP_HEADER_ENTER = FadeIn.duration(animations.step).reduceMotion(ReduceMotion.System);
 const MAP_HEADER_EXIT = FadeOut.duration(animations.fast).reduceMotion(ReduceMotion.System);
 
+const DRIVE_REVEAL = FadeInDown
+  .withInitialValues({ opacity: 0.7, transform: [{ translateY: 10 }] })
+  .duration(animations.sheetRise)
+  .reduceMotion(ReduceMotion.System);
+
 const MAP_CONTEXT_ENTER = FadeInDown
   .withInitialValues({ opacity: 0, transform: [{ translateY: 72 }] })
   .delay(animations.fast)
@@ -439,11 +445,13 @@ const VISIBILITY_MENU_EXIT = FadeOut
 function EventCard({
   event,
   bottomOffset,
+  onMeasure,
   onClose,
   onRoute,
 }: {
   event: EventMarkerRow;
   bottomOffset: number;
+  onMeasure: (height: number) => void;
   onClose: () => void;
   onRoute: () => void;
 }) {
@@ -452,6 +460,7 @@ function EventCard({
   return (
     <Animated.View
       entering={MAP_CONTEXT_ENTER}
+      onLayout={({ nativeEvent }) => onMeasure(nativeEvent.layout.height)}
       exiting={MAP_CONTEXT_EXIT}
       style={[styles.contextualSheetPosition, { bottom: bottomOffset }]}>
       <NoxaSurface
@@ -480,7 +489,7 @@ function EventCard({
             icon="close"
             iconSize={18}
             onPress={onClose}
-            size={40}
+            size={44}
             variant="ghost"
           />
         </View>
@@ -671,10 +680,12 @@ function DrivingGuidance({
 }) {
   return (
     <NoxaSurface level="overlay" style={styles.routeFocusInstruction}>
-      <View style={styles.routeFocusTurnIcon}>
+      <Animated.View key={arrived ? "arrived" : "guidance"}
+        entering={arrived ? ROUTE_STATE_ENTER : undefined}
+        style={[styles.routeFocusTurnIcon, arrived && styles.arrivalIcon]}>
         <Ionicons name={arrived ? "checkmark" : routeManeuverIcon(modifier)}
           size={36} color={arrived ? colors.success : colors.text} />
-      </View>
+      </Animated.View>
       <View style={styles.routeFocusInstructionCopy}>
         {distance ? <Text style={styles.routeFocusDistance}>{distance}</Text> : null}
         <Text numberOfLines={2} style={styles.routeFocusInstructionText}>{instruction}</Text>
@@ -684,16 +695,20 @@ function DrivingGuidance({
 }
 
 function DrivingTripMetrics({
-  destination, meters, seconds, participantCount,
+  destination, meters, seconds, participantCount, progress, arrived, departing,
 }: {
   destination: string;
   meters: number | null;
   seconds: number | null;
   participantCount?: number;
+  departing?: boolean;
+  progress?: number | null;
+  arrived?: boolean;
 }) {
   const { t, locale } = useLanguage();
   return (
     <NoxaSurface level="overlay" style={styles.routeFocusMetrics}>
+      {departing && !arrived ? <DriveLight /> : null}
       <Text numberOfLines={1} style={styles.routeFocusDestination}>{destination}</Text>
       <View style={styles.routeFocusMetricRow}>
         <View style={styles.drivingMetric}>
@@ -711,8 +726,13 @@ function DrivingTripMetrics({
       </View>
       {participantCount !== undefined ? (
         <View style={styles.drivingGroupStatus}>
-          <Ionicons name="people-outline" size={16} color={colors.textMuted} />
-          <Text style={styles.drivingGroupText}>{participantCount} {t("drivers · Drive Together")}</Text>
+          <View pointerEvents="none" style={styles.progressTrack}>
+            {progress != null && Number.isFinite(progress) ? (
+              <View style={[styles.progressFill, { width: `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%` },
+                arrived && styles.progressArrived]} />
+            ) : null}
+          </View>
+          <DriveStatusLine arrived={arrived} departing={departing} count={participantCount} />
         </View>
       ) : null}
     </NoxaSurface>
@@ -892,7 +912,7 @@ function DriveTogetherNavigationChrome({
       </View>
 
       {!panelVisible ? (
-        <View pointerEvents="box-none"
+        <Animated.View pointerEvents="box-none" entering={DRIVE_REVEAL}
           onLayout={({ nativeEvent }) => onBottomHeightChange(nativeEvent.layout.height)}
           style={[styles.driveNavigationBottom, { bottom: bottomInset + geometry.sheet.floatingBottomGap }]}>
           {!following ? (
@@ -916,9 +936,12 @@ function DriveTogetherNavigationChrome({
             <DrivingTripMetrics destination={navigation.destinationTitle}
               meters={waiting ? null : navigation.remainingDistanceMeters}
               seconds={waiting ? null : navigation.remainingDurationSeconds}
-              participantCount={navigation.participantCount} />
+              participantCount={navigation.participantCount}
+              departing={navigation.departing}
+              arrived={arrived}
+              progress={arrived ? 1 : waiting || !navigation.voiceAvailable ? null : navigation.progress} />
           </NoxaMotionPressable>
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -939,6 +962,9 @@ export default function LiveMapScreen() {
   const [driveTogetherOpen, setDriveTogetherOpen] = useState(false);
   const [driveTogetherPanelVisible, setDriveTogetherPanelVisible] = useState(false);
   const [driveTogetherDrivers, setDriveTogetherDrivers] = useState<MapboxDriver[]>([]);
+  const updateDriveTogetherDrivers = useCallback((next: MapboxDriver[]) => {
+    setDriveTogetherDrivers(previous => retainEqualSnapshot(previous, next, equalScalarRows));
+  }, []);
   const [driveTogetherQuickStartFriendId, setDriveTogetherQuickStartFriendId] =
     useState<string | null>(null);
   const [driveTogetherInitialDestination, setDriveTogetherInitialDestination] =
@@ -1010,6 +1036,7 @@ export default function LiveMapScreen() {
   const lastDriverBroadcastSentRef = useRef(0);
   const livePeerChannelsRef = useRef(new Map<string, RealtimeChannel>());
   const [liveDriverBroadcastSignature, setLiveDriverBroadcastSignature] = useState('');
+  const wakeDriverAnimationRef = useRef<(() => void) | null>(null);
   const driverBroadcastTargetsRef = useRef<
     Map<string, DriverBroadcastAnimationTarget>
   >(new Map());
@@ -1018,11 +1045,12 @@ export default function LiveMapScreen() {
     useState<LocationVisibilityMode>("ghost");
   const [showGhostToast, setShowGhostToast] = useState(false);
   const [visibilityMenuOpen, setVisibilityMenuOpen] = useState(false);
-  const reduceHeaderMotion = useReducedMotion();
+  const reduceMapMotion = useReducedMotion();
   const identityScale = useSharedValue(1);
   const identityMotion = useAnimatedStyle(() => ({
-    transform: [{ scale: reduceHeaderMotion ? 1 : identityScale.value }],
+    transform: [{ scale: reduceMapMotion ? 1 : identityScale.value }],
   }));
+  const [previewSize, setPreviewSize] = useState<{ key: string; height: number } | null>(null);
   const [mapHeaderHeight, setMapHeaderHeight] = useState(84);
   const [pendingVisibilityMode, setPendingVisibilityMode] =
     useState<LiveDriveVisibilityMode | null>(null);
@@ -2510,6 +2538,7 @@ export default function LiveMapScreen() {
             startedAt: Date.now(),
             updatedAt: payload.updated_at,
           });
+          wakeDriverAnimationRef.current?.();
         },
       );
 
@@ -2555,19 +2584,34 @@ export default function LiveMapScreen() {
       return;
     }
 
-    const interval = setInterval(() => {
-      if (driverBroadcastTargetsRef.current.size === 0) return;
+    // Only accepted peer updates need a visual clock. Publishing and GPS
+    // have independent lifecycles and must never wait for this timer.
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const stop = () => {
+      if (interval !== null) clearInterval(interval);
+      interval = null;
+    };
+    const tick = () => {
+      if (interval === null || !mapFocusedRef.current || !isAppForegroundRef.current
+        || !driverBroadcastTargetsRef.current.size) {
+        stop();
+        return;
+      }
 
       const now = Date.now();
       const currentDrivers = activeDriversRef.current;
-      const activeIds = new Set(currentDrivers.map((driver) => driver.user_id));
+      // Track just the bounded broadcast targets, not the entire viewport.
+      const missing = new Set(driverBroadcastTargetsRef.current.keys());
       let changed = false;
 
       const nextDrivers = currentDrivers.map((driver) => {
         const target = driverBroadcastTargetsRef.current.get(driver.user_id);
         if (!target) return driver;
+        missing.delete(driver.user_id);
 
-        const progress = Math.min(
+        const stationary = target.from.latitude === target.to.latitude
+          && target.from.longitude === target.to.longitude;
+        const progress = reduceMapMotion || stationary ? 1 : Math.min(
           1,
           Math.max(0, (now - target.startedAt) / DRIVER_BROADCAST_ANIMATION_MS),
         );
@@ -2595,20 +2639,26 @@ export default function LiveMapScreen() {
         };
       });
 
-      for (const userId of driverBroadcastTargetsRef.current.keys()) {
-        if (!activeIds.has(userId)) {
-          driverBroadcastTargetsRef.current.delete(userId);
-        }
-      }
+      for (const userId of missing) driverBroadcastTargetsRef.current.delete(userId);
+      if (!driverBroadcastTargetsRef.current.size) stop();
 
       if (changed) {
         activeDriversRef.current = nextDrivers;
         setActiveDrivers(nextDrivers);
       }
-    }, DRIVER_BROADCAST_ANIMATION_TICK_MS);
-
-    return () => clearInterval(interval);
-  }, [isAppForeground, isMapFocused]);
+    };
+    const wake = () => {
+      if (interval === null && driverBroadcastTargetsRef.current.size) {
+        interval = setInterval(tick, DRIVER_BROADCAST_ANIMATION_TICK_MS);
+      }
+    };
+    wakeDriverAnimationRef.current = wake;
+    wake();
+    return () => {
+      wakeDriverAnimationRef.current = null;
+      stop();
+    };
+  }, [isAppForeground, isMapFocused, reduceMapMotion]);
 
   useEffect(() => {
     if (isVisibleOnMap || sharingError || locationError || permissionDenied) {
@@ -2641,41 +2691,37 @@ export default function LiveMapScreen() {
     return () => clearInterval(interval);
   }, [liveDriveExpiresAt, stopSharing]);
 
+  // Slow location/event reads may finish after a gesture or marker selection.
+  const homeInteraction = useRef(0);
+  const allowInitialFrame = useRef(false);
+  allowInitialFrame.current = !mapObjectSelectionLocked && !driveTogetherOpen
+    && !selectedDriverId && !selectedEvent && !isCameraAwayFromUser && isAppForeground;
   useFocusEffect(
     useCallback(() => {
       let isActive = true;
+      const interaction = homeInteraction.current;
       void (async () => {
         const [point, rows] = await Promise.all([
           loadDriverLocation({ requestPermission: false }),
           loadEvents(),
         ]);
-        if (!isActive) return;
-        const focused = focusEventId
-          ? (rows.find((event) => event.id === focusEventId) ?? null)
-          : null;
-        if (focused) {
-          setSelectedEvent(focused);
-          if (!isRouteMode) animateTo(eventRegion(focused));
-          return;
-        }
-        // Native user-follow owns the initial user frame. Do not issue a competing one-shot camera move.
-        if (!point && rows[0]) animateTo(eventRegion(rows[0]));
-        else if (!point) animateTo(pointRegion(THESSALONIKI));
+        if (!isActive || !allowInitialFrame.current || point || focusEventId || interaction !== homeInteraction.current) return;
+        if (rows[0]) animateTo(eventRegion(rows[0]));
+        else animateTo(pointRegion(THESSALONIKI));
       })();
-      return () => {
-        isActive = false;
-      };
-    }, [animateTo, focusEventId, isRouteMode, loadDriverLocation, loadEvents]),
+      return () => { isActive = false; };
+    }, [animateTo, focusEventId, loadDriverLocation, loadEvents]),
   );
 
   useEffect(() => {
-    if (!focusEventId || events.length === 0) return;
+    if (!focusEventId || !isMapFocused || driveTogetherNavigation) return;
+    if (!isRouteMode && mapObjectSelectionLocked) return;
     const focused = events.find((event) => event.id === focusEventId);
     if (focused) {
+      setSelectedDriverId(null);
       setSelectedEvent(focused);
-      if (!isRouteMode) animateTo(eventRegion(focused));
     }
-  }, [animateTo, events, focusEventId, isRouteMode]);
+  }, [events, focusEventId, isRouteMode, isMapFocused, mapObjectSelectionLocked, driveTogetherNavigation]);
 
   useEffect(() => {
     setIsRouteFollowing(false);
@@ -2723,7 +2769,11 @@ export default function LiveMapScreen() {
     if (routeAbortControllerRef.current) return;
     if (!retry && routeRequestKeyRef.current === requestKey) return;
 
+    const interaction = homeInteraction.current;
     const requestId = routeRequestIdRef.current + 1;
+    const mayFrameRoute = () => routeRequestIdRef.current === requestId
+      && interaction === homeInteraction.current && isMountedRef.current
+      && mapFocusedRef.current && isAppForegroundRef.current;
     routeRequestIdRef.current = requestId;
     routeRequestKeyRef.current = requestKey;
     const controller = new AbortController();
@@ -2859,7 +2909,7 @@ export default function LiveMapScreen() {
       if (nextRoute && !rerouting) {
         const readyRoute = nextRoute;
         requestAnimationFrame(() => {
-          if (routeRequestIdRef.current !== requestId || !isMountedRef.current) return;
+          if (!mayFrameRoute()) return;
           fitRouteToMap(
             readyRoute.coordinates,
             {
@@ -2967,11 +3017,10 @@ export default function LiveMapScreen() {
       setSelectedDriverId(null);
       setSelectedEvent(event);
       setIsCameraAwayFromUser(true);
-      requestAnimationFrame(() =>
-        animateTo(eventRegion(event), animations.step),
-      );
+      homeInteraction.current += 1;
+      void Haptics.selectionAsync().catch(() => undefined);
     },
-    [animateTo],
+    [],
   );
 
   const recenterMap = useCallback(async () => {
@@ -3020,6 +3069,7 @@ export default function LiveMapScreen() {
       return;
     }
 
+    homeInteraction.current += 1;
     // The native follow camera performs the transition; do not race it with setCamera.
     setIsCameraAwayFromUser(false);
     setIsRouteFocusMode(true);
@@ -3165,34 +3215,49 @@ export default function LiveMapScreen() {
         : activeDrivers,
     [activeDrivers, driverLocation],
   );
-  const mapboxDrivers = useMemo<MapboxDriver[]>(() => {
-    const merged = new Map<string, MapboxDriver>();
-    for (const driver of activeDrivers) {
-      merged.set(driver.user_id, {
+  // Snapshot and animation updates replace changed rows. Discard the
+  // projection cache whenever trust, vehicle visibility or the lens changes.
+  const publicDriverMarker = useMemo(() => {
+    const cache = new WeakMap<ActiveDriver, MapboxDriver>();
+    return (driver: ActiveDriver) => {
+      const existing = cache.get(driver);
+      if (existing) return existing;
+      const relevant = myDriverIds.has(driver.user_id);
+      const marker: MapboxDriver = {
         user_id: driver.user_id,
         latitude: driver.latitude,
         longitude: driver.longitude,
         label: driverLabel(driver),
         avatar_url: driver.profile?.avatar_url ?? null,
-        vehicle_label: myDriverIds.has(driver.user_id)
-          ? (primaryVehicleByUserId.get(driver.user_id) ?? null)
-          : null,
-        is_relevant: myDriverIds.has(driver.user_id),
-        is_dimmed: mapLens === "mine" && !myDriverIds.has(driver.user_id),
-      });
+        vehicle_label: relevant ? (primaryVehicleByUserId.get(driver.user_id) ?? null) : null,
+        is_relevant: relevant,
+        is_dimmed: mapLens === "mine" && !relevant,
+      };
+      cache.set(driver, marker);
+      return marker;
+    };
+  }, [mapLens, myDriverIds, primaryVehicleByUserId]);
+  const publicDrivers = useMemo(() => {
+    const markers: MapboxDriver[] = [];
+    const index = new Map<string, number>();
+    for (const driver of activeDrivers) {
+      const slot = index.get(driver.user_id) ?? markers.length;
+      index.set(driver.user_id, slot);
+      markers[slot] = publicDriverMarker(driver);
     }
-    // Drive Together uses the existing Home/Map MapView. Its private
-    // participant locations override a public Live Drive marker for the same
-    // user so we never render duplicate people or create a second map.
+    return { markers, index };
+  }, [activeDrivers, publicDriverMarker]);
+  const mapboxDrivers = useMemo<MapboxDriver[]>(() => {
+    // A private marker replaces the public one without changing its order.
+    if (!driveTogetherDrivers.length) return publicDrivers.markers;
+    const merged = new Map<string, MapboxDriver>();
     for (const driver of driveTogetherDrivers) merged.set(driver.user_id, driver);
-    return Array.from(merged.values());
-  }, [
-    activeDrivers,
-    driveTogetherDrivers,
-    mapLens,
-    myDriverIds,
-    primaryVehicleByUserId,
-  ]);
+    const markers = publicDrivers.markers.slice();
+    for (const [id, driver] of merged) {
+      markers[publicDrivers.index.get(id) ?? markers.length] = driver;
+    }
+    return markers;
+  }, [publicDrivers, driveTogetherDrivers]);
   const selectedDriver = useMemo(
     () => (selectedDriverId
       ? mapboxDrivers.find((driver) => driver.user_id === selectedDriverId) ?? null
@@ -3285,21 +3350,9 @@ export default function LiveMapScreen() {
     setSelectedDriverId(driverId);
     setIsCameraAwayFromUser(true);
 
-    const driver = mapboxDrivers.find((candidate) => candidate.user_id === driverId);
-    if (driver) {
-      const focusRegion = {
-        ...pointRegion({
-          latitude: driver.latitude,
-          longitude: driver.longitude,
-        }),
-        latitudeDelta: 0.035,
-        longitudeDelta: 0.035,
-      };
-      requestAnimationFrame(() =>
-        animateTo(focusRegion, animations.step),
-      );
-    }
-  }, [animateTo, mapObjectSelectionLocked, mapboxDrivers]);
+    homeInteraction.current += 1;
+    void Haptics.selectionAsync().catch(() => undefined);
+  }, [mapObjectSelectionLocked]);
 
   const inviteDriverToDriveTogether = useCallback((driverId: string) => {
     setSelectedDriverId(null);
@@ -3343,6 +3396,7 @@ export default function LiveMapScreen() {
   }, []);
 
   const handleUserPan = useCallback(() => {
+    homeInteraction.current += 1;
     setIsCameraAwayFromUser(true);
     setIsRouteFollowing(false);
     setIsDriveTogetherFollowing(false);
@@ -3398,20 +3452,19 @@ export default function LiveMapScreen() {
   // own retained sheet and takes precedence over all contextual cards.
   const exclusiveDriveChrome = driveTogetherPanelVisible || driveTogetherOpen || Boolean(driveTogetherNavigation) || isRouteFocusMode;
   const contextualPanelVisible = !exclusiveDriveChrome && Boolean(selectedDriverId ? selectedDriver : selectedEvent);
-  const reduceBottomMotion = useReducedMotion();
   const [contextualPanelRetained, setContextualPanelRetained] = useState(false);
   useLayoutEffect(() => {
     if (contextualPanelVisible) {
       setContextualPanelRetained(true);
       return;
     }
-    if (reduceBottomMotion) {
+    if (reduceMapMotion) {
       setContextualPanelRetained(false);
       return;
     }
     const timer = setTimeout(() => setContextualPanelRetained(false), animations.step);
     return () => clearTimeout(timer);
-  }, [contextualPanelVisible, reduceBottomMotion]);
+  }, [contextualPanelVisible, reduceMapMotion]);
   const hideRootTabs = exclusiveDriveChrome || contextualPanelVisible || contextualPanelRetained;
   useLayoutEffect(() => {
     navigation.setOptions({ tabBarStyle: hideRootTabs ? { display: "none" } : undefined });
@@ -3420,6 +3473,17 @@ export default function LiveMapScreen() {
     navigation.setOptions({ tabBarStyle: undefined });
   }, [navigation]);
   const floatingCardBottom = insets.bottom + geometry.sheet.floatingBottomGap;
+  const previewKey = selectedDriverId ? "driver:" + selectedDriverId
+    : selectedEvent && !isRouteMode ? "event:" + selectedEvent.id : null;
+  const measurePreview = useCallback((height: number) => {
+    if (!previewKey || height <= 0) return;
+    setPreviewSize(previous => previous?.key === previewKey && previous.height === height
+      ? previous : { key: previewKey, height });
+  }, [previewKey]);
+  // The driver card initially contains a short loading state. Reserve space
+  // for its vehicle and actions so loading details never triggers a second move.
+  const previewHeight = previewSize && previewSize.key === previewKey
+    ? Math.max(previewSize.height, selectedDriverId ? 272 : 0) : null;
   const eventCardBottom = hideRootTabs
     ? floatingCardBottom
     : insets.bottom + geometry.sheet.floatingBottomGap + TAB_BAR_HEIGHT + FLOATING_GAP;
@@ -3465,6 +3529,11 @@ export default function LiveMapScreen() {
         drivingMode={isRouteFocusMode || driveTogetherOwnsNavigation}
         drivingOrnamentBottom={Math.ceil(drivingBottomHeight + insets.bottom + spacing.md + spacing.sm)}
         followUserLocation={effectiveFollowing || cameraOwner === "recenter"}
+        selectionFocusEnabled={cameraOwner === "selection" && isMapFocused && isAppForeground
+          && !driveTogetherOpen && !mapObjectSelectionLocked}
+        selectionBottomExcess={previewHeight === null ? null : floatingCardBottom + previewHeight - headerBottom}
+        selectionReturnEnabled={cameraOwner === "free" && isMapFocused && isAppForeground
+          && !driveTogetherOpen && !mapObjectSelectionLocked}
         mapFilter="all"
         onFollowUserLocationChange={
           driveTogetherOwnsNavigation
@@ -3505,7 +3574,7 @@ export default function LiveMapScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: visibilityMenuOpen }}
                 onPressIn={() => {
-                  if (!reduceHeaderMotion) identityScale.value = withSpring(0.96, animations.spring.press);
+                  if (!reduceMapMotion) identityScale.value = withSpring(0.96, animations.spring.press);
                 }}
                 onPressOut={() => { identityScale.value = withSpring(1, animations.spring.press); }}
                 onPress={() => {
@@ -3765,6 +3834,8 @@ export default function LiveMapScreen() {
           />
         ) : !selectedDriverId && !exclusiveDriveChrome && selectedEvent ? (
           <EventCard
+            key={selectedEvent.id}
+            onMeasure={measurePreview}
             event={selectedEvent}
             bottomOffset={floatingCardBottom}
             onClose={() => setSelectedEvent(null)}
@@ -3777,6 +3848,7 @@ export default function LiveMapScreen() {
             key={`${selectedDriverId}:${Boolean(selectedDriver.is_relevant)}`}
             bottomOffset={floatingCardBottom}
             driverId={selectedDriverId}
+            onMeasure={measurePreview}
             fallbackProfile={selectedDriverProfile}
             lastUpdatedAt={selectedPresence?.updated_at}
             distanceLabel={selectedDistance !== null && Number.isFinite(selectedDistance) ? formatDistance(selectedDistance) : null}
@@ -3826,6 +3898,7 @@ export default function LiveMapScreen() {
       </View>
 
       <DriveTogetherMapLayer
+        mapFocused={isMapFocused}
         bottomInset={insets.bottom}
         initialFriendId={driveTogetherQuickStartFriendId}
         initialDestination={driveTogetherInitialDestination}
@@ -3835,7 +3908,7 @@ export default function LiveMapScreen() {
         following={isDriveTogetherFollowing}
         invitationId={normalizedDriveInvitationId ?? null}
         onBeginMapPick={beginDriveTogetherMapPick}
-        onDriversChange={setDriveTogetherDrivers}
+        onDriversChange={updateDriveTogetherDrivers}
         onEndMapPick={endDriveTogetherMapPick}
         onFollowingChange={setIsDriveTogetherFollowing}
         onNavigationChange={handleDriveTogetherNavigationChange}
@@ -4327,6 +4400,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     backgroundColor: "transparent",
   },
+  arrivalIcon: { backgroundColor: colors.successMuted },
   routeFocusTurnIcon: {
     width: 54,
     height: 54,
@@ -4392,8 +4466,10 @@ const styles = StyleSheet.create({
   },
   drivingMetric: { flex: 1, minWidth: 0 },
   drivingMetricLabel: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  drivingGroupStatus: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong },
-  drivingGroupText: { flex: 1, color: colors.text, fontSize: 13, fontWeight: "600" },
+  drivingGroupStatus: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.sm, paddingTop: spacing.sm },
+  progressTrack: { position: "absolute", left: 0, right: 0, top: 0, height: 3, borderRadius: radius.pill, backgroundColor: colors.borderStrong },
+  progressFill: { height: 3, borderRadius: radius.pill, backgroundColor: colors.routeActive },
+  progressArrived: { backgroundColor: colors.success },
   routeFocusMetricStrong: {
     color: colors.text,
     fontSize: 21,

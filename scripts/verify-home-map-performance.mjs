@@ -185,3 +185,4 @@ assert.match(source, /DRIVER_LIST_REFRESH_MS \+ driverSnapshotJitterMs\(activeDr
 console.log('Map, image rendering and cancelable account reads: PASS');
 
 await import('./test-map-load-200.mjs');
+await import('./test-map-render-budget.mjs');
