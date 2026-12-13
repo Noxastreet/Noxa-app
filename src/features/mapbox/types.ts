@@ -44,6 +44,9 @@ export type MapboxLiveMapProps = {
   selectedEventId: string | null;
   selectedDriverId?: string | null;
   selectionFocusEnabled?: boolean;
+  selectionReturnEnabled?: boolean;
+  /** Null until the selected preview has measured its layout. */
+  selectionBottomExcess?: number | null;
   mapFilter: MapboxMapFilter;
   isRouteMode: boolean;
   drivingMode?: boolean;
