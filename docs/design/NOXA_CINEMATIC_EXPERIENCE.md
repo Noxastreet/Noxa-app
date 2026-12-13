@@ -33,3 +33,11 @@ Home/Map, D17–D24 and D30–D31. A tap should locate a person or event in the 
 Closing a preview returns to the original city view across consecutive selections. Manual camera input, navigation, a drive panel or leaving Home discards that return. A late route response may populate the route card but cannot override a more recent gesture. Show the planned path with a directional color transition only in preview. Keep the active guidance line solid and high contrast. No route means no line. Preserve existing loading, GPS, retry, offline and empty states.
 
 Check small and large devices with long translated labels, motion disabled and GPS denied. Rotate the map, open two different pins and close the second. Repeat with a pan before closing and while a route is loading. Check the preview and active guidance against the same street geometry. Test route changes with a lost network connection and a stale fix.
+
+## Garage showroom · third review
+
+Wave 5, Garage and Vehicle. Open the owner's primary vehicle first. Tap its artwork to see the existing detail page. Swipe horizontally or choose a named vehicle to change the preview. Only the dedicated Make primary action writes a selection. The selected ID stays stable when the collection reorders. If it disappears, return to the current primary or first available vehicle. Keep selection scoped to the signed-in owner.
+
+Use one large photo with a readable caption and explicit visibility. The three light settings affect only the current showroom, never stored photos, permissions or primary status. A missing or expired photo gets a type-specific fallback. Keep each transition finite and respect reduced motion. Show only saved specifications on expansion, with an owner edit route. Keep the existing loading, error, retry, add-first and history paths.
+
+Verify English, Russian and Greek on compact Android and iPhone with long model names and large type. Exercise one and many vehicles, vertical scrolling during horizontal selection, primary reorder, deletion, user change, failed private cover, interrupted image loads, editing a blank vehicle, back navigation and motion disabled. Compare frame time and memory after twenty changes. Check signed photos do not enter persistent cache.

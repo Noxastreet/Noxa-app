@@ -6,43 +6,52 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-nat
 import { animations, colors } from '@/src/theme';
 import { vehicleColorOptions } from './vehicle-picker/vehicleColors';
 
+export type VehicleLight = 'natural' | 'studio' | 'night';
+
 const reveal = FadeIn.duration(animations.lightReveal)
   .easing(Easing.out(Easing.cubic)).reduceMotion(ReduceMotion.System);
 
-// The fixed scrim protects the name before the optional paint reflection fades in.
-// Only the featured vehicle gets the second layer. Never animate the photo itself.
+// Keep the caption legible independently of the light. Only the reflection
+// remounts on a mode change, leaving the image and its signed URL untouched.
 export const VehicleLighting = memo(function VehicleLighting({
-  paint, featured = false,
-}: { paint: string | null; featured?: boolean }) {
+  paint, featured = false, mode = 'studio',
+}: { paint: string | null; featured?: boolean; mode?: VehicleLight }) {
   const name = paint?.trim().toLowerCase();
   const tint = vehicleColorOptions.find(option => option.id === name)?.hex ?? colors.white;
+  const night = mode === 'night';
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} accessible={false}>
+      {featured && mode !== 'natural' ? (
+        <Animated.View key={mode} entering={reveal} style={StyleSheet.absoluteFill}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <RadialGradient id="paint" cx={night ? '0%' : '95%'} cy={night ? '56%' : '8%'} rx="82%" ry="62%">
+                <Stop offset="0%" stopColor={night ? colors.primary : tint} stopOpacity={night ? 0.46 : 0.34} />
+                <Stop offset="100%" stopColor={night ? colors.primary : tint} stopOpacity={0} />
+              </RadialGradient>
+              <RadialGradient id="rim" cx={night ? '96%' : '28%'} cy="0%" rx="62%" ry="58%">
+                <Stop offset="0%" stopColor={colors.white} stopOpacity={night ? 0.14 : 0.34} />
+                <Stop offset="100%" stopColor={colors.white} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            {night ? <Rect width="100%" height="100%" fill={colors.background} opacity={0.28} /> : null}
+            <Rect width="100%" height="100%" fill="url(#paint)" />
+            <Rect width="100%" height="100%" fill="url(#rim)" />
+          </Svg>
+        </Animated.View>
+      ) : null}
       <Svg width="100%" height="100%">
         <Defs>
           <LinearGradient id="shade" x1="0%" y1="0%" x2="0%" y2="100%">
-            <Stop offset="0%" stopColor={colors.background} stopOpacity={0.64} />
-            <Stop offset="36%" stopColor={colors.background} stopOpacity={0.02} />
-            <Stop offset="54%" stopColor={colors.background} stopOpacity={0.08} />
-            <Stop offset="82%" stopColor={colors.background} stopOpacity={0.81} />
+            <Stop offset="0%" stopColor={colors.background} stopOpacity={0.65} />
+            <Stop offset="28%" stopColor={colors.background} stopOpacity={0} />
+            <Stop offset="52%" stopColor={colors.background} stopOpacity={0} />
+            <Stop offset="80%" stopColor={colors.background} stopOpacity={0.82} />
             <Stop offset="100%" stopColor={colors.surface} />
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#shade)" />
       </Svg>
-      {featured ? (
-        <Animated.View entering={reveal} style={StyleSheet.absoluteFill}>
-          <Svg width="100%" height="100%">
-            <Defs>
-              <RadialGradient id="paint" cx="84%" cy="5%" rx="75%" ry="62%">
-                <Stop offset="0%" stopColor={tint} stopOpacity={0.34} />
-                <Stop offset="100%" stopColor={tint} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#paint)" />
-          </Svg>
-        </Animated.View>
-      ) : null}
     </View>
   );
 });
