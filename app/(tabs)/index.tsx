@@ -962,6 +962,9 @@ export default function LiveMapScreen() {
   const [driveTogetherOpen, setDriveTogetherOpen] = useState(false);
   const [driveTogetherPanelVisible, setDriveTogetherPanelVisible] = useState(false);
   const [driveTogetherDrivers, setDriveTogetherDrivers] = useState<MapboxDriver[]>([]);
+  const updateDriveTogetherDrivers = useCallback((next: MapboxDriver[]) => {
+    setDriveTogetherDrivers(previous => retainEqualSnapshot(previous, next, equalScalarRows));
+  }, []);
   const [driveTogetherQuickStartFriendId, setDriveTogetherQuickStartFriendId] =
     useState<string | null>(null);
   const [driveTogetherInitialDestination, setDriveTogetherInitialDestination] =
@@ -1033,6 +1036,7 @@ export default function LiveMapScreen() {
   const lastDriverBroadcastSentRef = useRef(0);
   const livePeerChannelsRef = useRef(new Map<string, RealtimeChannel>());
   const [liveDriverBroadcastSignature, setLiveDriverBroadcastSignature] = useState('');
+  const wakeDriverAnimationRef = useRef<(() => void) | null>(null);
   const driverBroadcastTargetsRef = useRef<
     Map<string, DriverBroadcastAnimationTarget>
   >(new Map());
@@ -1041,10 +1045,10 @@ export default function LiveMapScreen() {
     useState<LocationVisibilityMode>("ghost");
   const [showGhostToast, setShowGhostToast] = useState(false);
   const [visibilityMenuOpen, setVisibilityMenuOpen] = useState(false);
-  const reduceHeaderMotion = useReducedMotion();
+  const reduceMapMotion = useReducedMotion();
   const identityScale = useSharedValue(1);
   const identityMotion = useAnimatedStyle(() => ({
-    transform: [{ scale: reduceHeaderMotion ? 1 : identityScale.value }],
+    transform: [{ scale: reduceMapMotion ? 1 : identityScale.value }],
   }));
   const [previewSize, setPreviewSize] = useState<{ key: string; height: number } | null>(null);
   const [mapHeaderHeight, setMapHeaderHeight] = useState(84);
@@ -2534,6 +2538,7 @@ export default function LiveMapScreen() {
             startedAt: Date.now(),
             updatedAt: payload.updated_at,
           });
+          wakeDriverAnimationRef.current?.();
         },
       );
 
@@ -2579,19 +2584,34 @@ export default function LiveMapScreen() {
       return;
     }
 
-    const interval = setInterval(() => {
-      if (driverBroadcastTargetsRef.current.size === 0) return;
+    // Only accepted peer updates need a visual clock. Publishing and GPS
+    // have independent lifecycles and must never wait for this timer.
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const stop = () => {
+      if (interval !== null) clearInterval(interval);
+      interval = null;
+    };
+    const tick = () => {
+      if (interval === null || !mapFocusedRef.current || !isAppForegroundRef.current
+        || !driverBroadcastTargetsRef.current.size) {
+        stop();
+        return;
+      }
 
       const now = Date.now();
       const currentDrivers = activeDriversRef.current;
-      const activeIds = new Set(currentDrivers.map((driver) => driver.user_id));
+      // Track just the bounded broadcast targets, not the entire viewport.
+      const missing = new Set(driverBroadcastTargetsRef.current.keys());
       let changed = false;
 
       const nextDrivers = currentDrivers.map((driver) => {
         const target = driverBroadcastTargetsRef.current.get(driver.user_id);
         if (!target) return driver;
+        missing.delete(driver.user_id);
 
-        const progress = Math.min(
+        const stationary = target.from.latitude === target.to.latitude
+          && target.from.longitude === target.to.longitude;
+        const progress = reduceMapMotion || stationary ? 1 : Math.min(
           1,
           Math.max(0, (now - target.startedAt) / DRIVER_BROADCAST_ANIMATION_MS),
         );
@@ -2619,20 +2639,26 @@ export default function LiveMapScreen() {
         };
       });
 
-      for (const userId of driverBroadcastTargetsRef.current.keys()) {
-        if (!activeIds.has(userId)) {
-          driverBroadcastTargetsRef.current.delete(userId);
-        }
-      }
+      for (const userId of missing) driverBroadcastTargetsRef.current.delete(userId);
+      if (!driverBroadcastTargetsRef.current.size) stop();
 
       if (changed) {
         activeDriversRef.current = nextDrivers;
         setActiveDrivers(nextDrivers);
       }
-    }, DRIVER_BROADCAST_ANIMATION_TICK_MS);
-
-    return () => clearInterval(interval);
-  }, [isAppForeground, isMapFocused]);
+    };
+    const wake = () => {
+      if (interval === null && driverBroadcastTargetsRef.current.size) {
+        interval = setInterval(tick, DRIVER_BROADCAST_ANIMATION_TICK_MS);
+      }
+    };
+    wakeDriverAnimationRef.current = wake;
+    wake();
+    return () => {
+      wakeDriverAnimationRef.current = null;
+      stop();
+    };
+  }, [isAppForeground, isMapFocused, reduceMapMotion]);
 
   useEffect(() => {
     if (isVisibleOnMap || sharingError || locationError || permissionDenied) {
@@ -3189,34 +3215,49 @@ export default function LiveMapScreen() {
         : activeDrivers,
     [activeDrivers, driverLocation],
   );
-  const mapboxDrivers = useMemo<MapboxDriver[]>(() => {
-    const merged = new Map<string, MapboxDriver>();
-    for (const driver of activeDrivers) {
-      merged.set(driver.user_id, {
+  // Snapshot and animation updates replace changed rows. Discard the
+  // projection cache whenever trust, vehicle visibility or the lens changes.
+  const publicDriverMarker = useMemo(() => {
+    const cache = new WeakMap<ActiveDriver, MapboxDriver>();
+    return (driver: ActiveDriver) => {
+      const existing = cache.get(driver);
+      if (existing) return existing;
+      const relevant = myDriverIds.has(driver.user_id);
+      const marker: MapboxDriver = {
         user_id: driver.user_id,
         latitude: driver.latitude,
         longitude: driver.longitude,
         label: driverLabel(driver),
         avatar_url: driver.profile?.avatar_url ?? null,
-        vehicle_label: myDriverIds.has(driver.user_id)
-          ? (primaryVehicleByUserId.get(driver.user_id) ?? null)
-          : null,
-        is_relevant: myDriverIds.has(driver.user_id),
-        is_dimmed: mapLens === "mine" && !myDriverIds.has(driver.user_id),
-      });
+        vehicle_label: relevant ? (primaryVehicleByUserId.get(driver.user_id) ?? null) : null,
+        is_relevant: relevant,
+        is_dimmed: mapLens === "mine" && !relevant,
+      };
+      cache.set(driver, marker);
+      return marker;
+    };
+  }, [mapLens, myDriverIds, primaryVehicleByUserId]);
+  const publicDrivers = useMemo(() => {
+    const markers: MapboxDriver[] = [];
+    const index = new Map<string, number>();
+    for (const driver of activeDrivers) {
+      const slot = index.get(driver.user_id) ?? markers.length;
+      index.set(driver.user_id, slot);
+      markers[slot] = publicDriverMarker(driver);
     }
-    // Drive Together uses the existing Home/Map MapView. Its private
-    // participant locations override a public Live Drive marker for the same
-    // user so we never render duplicate people or create a second map.
+    return { markers, index };
+  }, [activeDrivers, publicDriverMarker]);
+  const mapboxDrivers = useMemo<MapboxDriver[]>(() => {
+    // A private marker replaces the public one without changing its order.
+    if (!driveTogetherDrivers.length) return publicDrivers.markers;
+    const merged = new Map<string, MapboxDriver>();
     for (const driver of driveTogetherDrivers) merged.set(driver.user_id, driver);
-    return Array.from(merged.values());
-  }, [
-    activeDrivers,
-    driveTogetherDrivers,
-    mapLens,
-    myDriverIds,
-    primaryVehicleByUserId,
-  ]);
+    const markers = publicDrivers.markers.slice();
+    for (const [id, driver] of merged) {
+      markers[publicDrivers.index.get(id) ?? markers.length] = driver;
+    }
+    return markers;
+  }, [publicDrivers, driveTogetherDrivers]);
   const selectedDriver = useMemo(
     () => (selectedDriverId
       ? mapboxDrivers.find((driver) => driver.user_id === selectedDriverId) ?? null
@@ -3411,20 +3452,19 @@ export default function LiveMapScreen() {
   // own retained sheet and takes precedence over all contextual cards.
   const exclusiveDriveChrome = driveTogetherPanelVisible || driveTogetherOpen || Boolean(driveTogetherNavigation) || isRouteFocusMode;
   const contextualPanelVisible = !exclusiveDriveChrome && Boolean(selectedDriverId ? selectedDriver : selectedEvent);
-  const reduceBottomMotion = useReducedMotion();
   const [contextualPanelRetained, setContextualPanelRetained] = useState(false);
   useLayoutEffect(() => {
     if (contextualPanelVisible) {
       setContextualPanelRetained(true);
       return;
     }
-    if (reduceBottomMotion) {
+    if (reduceMapMotion) {
       setContextualPanelRetained(false);
       return;
     }
     const timer = setTimeout(() => setContextualPanelRetained(false), animations.step);
     return () => clearTimeout(timer);
-  }, [contextualPanelVisible, reduceBottomMotion]);
+  }, [contextualPanelVisible, reduceMapMotion]);
   const hideRootTabs = exclusiveDriveChrome || contextualPanelVisible || contextualPanelRetained;
   useLayoutEffect(() => {
     navigation.setOptions({ tabBarStyle: hideRootTabs ? { display: "none" } : undefined });
@@ -3534,7 +3574,7 @@ export default function LiveMapScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: visibilityMenuOpen }}
                 onPressIn={() => {
-                  if (!reduceHeaderMotion) identityScale.value = withSpring(0.96, animations.spring.press);
+                  if (!reduceMapMotion) identityScale.value = withSpring(0.96, animations.spring.press);
                 }}
                 onPressOut={() => { identityScale.value = withSpring(1, animations.spring.press); }}
                 onPress={() => {
@@ -3868,7 +3908,7 @@ export default function LiveMapScreen() {
         following={isDriveTogetherFollowing}
         invitationId={normalizedDriveInvitationId ?? null}
         onBeginMapPick={beginDriveTogetherMapPick}
-        onDriversChange={setDriveTogetherDrivers}
+        onDriversChange={updateDriveTogetherDrivers}
         onEndMapPick={endDriveTogetherMapPick}
         onFollowingChange={setIsDriveTogetherFollowing}
         onNavigationChange={handleDriveTogetherNavigationChange}
