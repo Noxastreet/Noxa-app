@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/src/components/layout/Screen';
-import { NoxaButton, NoxaEmptyState, NoxaLoadingState } from '@/src/components/ui';
+import { NoxaButton, NoxaDetailReveal, NoxaEmptyState, NoxaLoadingState } from '@/src/components/ui';
 import {
   DriveStatus,
   GroupDriveHeader,
@@ -91,7 +91,7 @@ export default function GroupDriveSummaryScreen() {
     <Screen scroll constrained={false} contentStyle={styles.content}>
       <GroupDriveHeader title={t("DRIVE SUMMARY")} subtitle={t("Recorded Group Drive outcome")} />
 
-      <View style={styles.hero}>
+      <NoxaDetailReveal style={styles.hero}>
         <DriveStatus status={summary.sessionStatus} />
         <Text style={styles.title}>{summary.title}</Text>
         <View style={styles.outcomeRow}>
@@ -100,10 +100,10 @@ export default function GroupDriveSummaryScreen() {
             size={18}
             color={summary.sessionStatus === 'completed' ? colors.success : colors.textMuted}
           />
-          <Text style={styles.outcome}>{completionLabel(summary)}</Text>
+          <Text style={styles.outcome}>{t(completionLabel(summary))}</Text>
         </View>
         <Text style={styles.completedAt}>{completionTime(summary.completedAt)}</Text>
-      </View>
+      </NoxaDetailReveal>
 
       <View style={styles.metrics}>
         <View style={styles.metricBlock}>

@@ -413,6 +413,11 @@ function prepareEventRoute(route: RouteResult | null): PreparedDriveRoute | null
 const MAP_HEADER_ENTER = FadeIn.duration(animations.step).reduceMotion(ReduceMotion.System);
 const MAP_HEADER_EXIT = FadeOut.duration(animations.fast).reduceMotion(ReduceMotion.System);
 
+const DRIVE_REVEAL = FadeInDown
+  .withInitialValues({ opacity: 0.7, transform: [{ translateY: 10 }] })
+  .duration(animations.sheetRise)
+  .reduceMotion(ReduceMotion.System);
+
 const MAP_CONTEXT_ENTER = FadeInDown
   .withInitialValues({ opacity: 0, transform: [{ translateY: 72 }] })
   .delay(animations.fast)
@@ -671,10 +676,12 @@ function DrivingGuidance({
 }) {
   return (
     <NoxaSurface level="overlay" style={styles.routeFocusInstruction}>
-      <View style={styles.routeFocusTurnIcon}>
+      <Animated.View key={arrived ? "arrived" : "guidance"}
+        entering={arrived ? ROUTE_STATE_ENTER : undefined}
+        style={[styles.routeFocusTurnIcon, arrived && styles.arrivalIcon]}>
         <Ionicons name={arrived ? "checkmark" : routeManeuverIcon(modifier)}
           size={36} color={arrived ? colors.success : colors.text} />
-      </View>
+      </Animated.View>
       <View style={styles.routeFocusInstructionCopy}>
         {distance ? <Text style={styles.routeFocusDistance}>{distance}</Text> : null}
         <Text numberOfLines={2} style={styles.routeFocusInstructionText}>{instruction}</Text>
@@ -684,12 +691,14 @@ function DrivingGuidance({
 }
 
 function DrivingTripMetrics({
-  destination, meters, seconds, participantCount,
+  destination, meters, seconds, participantCount, progress, arrived,
 }: {
   destination: string;
   meters: number | null;
   seconds: number | null;
   participantCount?: number;
+  progress?: number | null;
+  arrived?: boolean;
 }) {
   const { t, locale } = useLanguage();
   return (
@@ -711,6 +720,12 @@ function DrivingTripMetrics({
       </View>
       {participantCount !== undefined ? (
         <View style={styles.drivingGroupStatus}>
+          <View pointerEvents="none" style={styles.progressTrack}>
+            {progress != null && Number.isFinite(progress) ? (
+              <View style={[styles.progressFill, { width: `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%` },
+                arrived && styles.progressArrived]} />
+            ) : null}
+          </View>
           <Ionicons name="people-outline" size={16} color={colors.textMuted} />
           <Text style={styles.drivingGroupText}>{participantCount} {t("drivers · Drive Together")}</Text>
         </View>
@@ -892,7 +907,7 @@ function DriveTogetherNavigationChrome({
       </View>
 
       {!panelVisible ? (
-        <View pointerEvents="box-none"
+        <Animated.View pointerEvents="box-none" entering={DRIVE_REVEAL}
           onLayout={({ nativeEvent }) => onBottomHeightChange(nativeEvent.layout.height)}
           style={[styles.driveNavigationBottom, { bottom: bottomInset + geometry.sheet.floatingBottomGap }]}>
           {!following ? (
@@ -916,9 +931,11 @@ function DriveTogetherNavigationChrome({
             <DrivingTripMetrics destination={navigation.destinationTitle}
               meters={waiting ? null : navigation.remainingDistanceMeters}
               seconds={waiting ? null : navigation.remainingDurationSeconds}
-              participantCount={navigation.participantCount} />
+              participantCount={navigation.participantCount}
+              arrived={arrived}
+              progress={arrived ? 1 : waiting || !navigation.voiceAvailable ? null : navigation.progress} />
           </NoxaMotionPressable>
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -2641,41 +2658,37 @@ export default function LiveMapScreen() {
     return () => clearInterval(interval);
   }, [liveDriveExpiresAt, stopSharing]);
 
+  // Slow location/event reads may finish after a gesture or marker selection.
+  const homeInteraction = useRef(0);
+  const allowInitialFrame = useRef(false);
+  allowInitialFrame.current = !mapObjectSelectionLocked && !driveTogetherOpen
+    && !selectedDriverId && !selectedEvent && !isCameraAwayFromUser && isAppForeground;
   useFocusEffect(
     useCallback(() => {
       let isActive = true;
+      const interaction = homeInteraction.current;
       void (async () => {
         const [point, rows] = await Promise.all([
           loadDriverLocation({ requestPermission: false }),
           loadEvents(),
         ]);
-        if (!isActive) return;
-        const focused = focusEventId
-          ? (rows.find((event) => event.id === focusEventId) ?? null)
-          : null;
-        if (focused) {
-          setSelectedEvent(focused);
-          if (!isRouteMode) animateTo(eventRegion(focused));
-          return;
-        }
-        // Native user-follow owns the initial user frame. Do not issue a competing one-shot camera move.
-        if (!point && rows[0]) animateTo(eventRegion(rows[0]));
-        else if (!point) animateTo(pointRegion(THESSALONIKI));
+        if (!isActive || !allowInitialFrame.current || point || focusEventId || interaction !== homeInteraction.current) return;
+        if (rows[0]) animateTo(eventRegion(rows[0]));
+        else animateTo(pointRegion(THESSALONIKI));
       })();
-      return () => {
-        isActive = false;
-      };
-    }, [animateTo, focusEventId, isRouteMode, loadDriverLocation, loadEvents]),
+      return () => { isActive = false; };
+    }, [animateTo, focusEventId, loadDriverLocation, loadEvents]),
   );
 
   useEffect(() => {
-    if (!focusEventId || events.length === 0) return;
+    if (!focusEventId || !isMapFocused || driveTogetherNavigation) return;
+    if (!isRouteMode && mapObjectSelectionLocked) return;
     const focused = events.find((event) => event.id === focusEventId);
     if (focused) {
+      setSelectedDriverId(null);
       setSelectedEvent(focused);
-      if (!isRouteMode) animateTo(eventRegion(focused));
     }
-  }, [animateTo, events, focusEventId, isRouteMode]);
+  }, [events, focusEventId, isRouteMode, isMapFocused, mapObjectSelectionLocked, driveTogetherNavigation]);
 
   useEffect(() => {
     setIsRouteFollowing(false);
@@ -2967,11 +2980,10 @@ export default function LiveMapScreen() {
       setSelectedDriverId(null);
       setSelectedEvent(event);
       setIsCameraAwayFromUser(true);
-      requestAnimationFrame(() =>
-        animateTo(eventRegion(event), animations.step),
-      );
+      homeInteraction.current += 1;
+      void Haptics.selectionAsync().catch(() => undefined);
     },
-    [animateTo],
+    [],
   );
 
   const recenterMap = useCallback(async () => {
@@ -3285,21 +3297,9 @@ export default function LiveMapScreen() {
     setSelectedDriverId(driverId);
     setIsCameraAwayFromUser(true);
 
-    const driver = mapboxDrivers.find((candidate) => candidate.user_id === driverId);
-    if (driver) {
-      const focusRegion = {
-        ...pointRegion({
-          latitude: driver.latitude,
-          longitude: driver.longitude,
-        }),
-        latitudeDelta: 0.035,
-        longitudeDelta: 0.035,
-      };
-      requestAnimationFrame(() =>
-        animateTo(focusRegion, animations.step),
-      );
-    }
-  }, [animateTo, mapObjectSelectionLocked, mapboxDrivers]);
+    homeInteraction.current += 1;
+    void Haptics.selectionAsync().catch(() => undefined);
+  }, [mapObjectSelectionLocked]);
 
   const inviteDriverToDriveTogether = useCallback((driverId: string) => {
     setSelectedDriverId(null);
@@ -3343,6 +3343,7 @@ export default function LiveMapScreen() {
   }, []);
 
   const handleUserPan = useCallback(() => {
+    homeInteraction.current += 1;
     setIsCameraAwayFromUser(true);
     setIsRouteFollowing(false);
     setIsDriveTogetherFollowing(false);
@@ -3465,6 +3466,8 @@ export default function LiveMapScreen() {
         drivingMode={isRouteFocusMode || driveTogetherOwnsNavigation}
         drivingOrnamentBottom={Math.ceil(drivingBottomHeight + insets.bottom + spacing.md + spacing.sm)}
         followUserLocation={effectiveFollowing || cameraOwner === "recenter"}
+        selectionFocusEnabled={cameraOwner === "selection" && isMapFocused && isAppForeground
+          && !driveTogetherOpen && !mapObjectSelectionLocked}
         mapFilter="all"
         onFollowUserLocationChange={
           driveTogetherOwnsNavigation
@@ -4327,6 +4330,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     backgroundColor: "transparent",
   },
+  arrivalIcon: { backgroundColor: colors.successMuted },
   routeFocusTurnIcon: {
     width: 54,
     height: 54,
@@ -4392,7 +4396,10 @@ const styles = StyleSheet.create({
   },
   drivingMetric: { flex: 1, minWidth: 0 },
   drivingMetricLabel: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  drivingGroupStatus: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong },
+  drivingGroupStatus: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.sm, paddingTop: spacing.sm },
+  progressTrack: { position: "absolute", left: 0, right: 0, top: 0, height: 3, borderRadius: radius.pill, backgroundColor: colors.borderStrong },
+  progressFill: { height: 3, borderRadius: radius.pill, backgroundColor: colors.routeActive },
+  progressArrived: { backgroundColor: colors.success },
   drivingGroupText: { flex: 1, color: colors.text, fontSize: 13, fontWeight: "600" },
   routeFocusMetricStrong: {
     color: colors.text,

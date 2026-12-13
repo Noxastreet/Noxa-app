@@ -19,13 +19,12 @@ assert(
 );
 
 assert(
-  /const selectEvent[\s\S]{0,220}setSelectedEvent\(event\);[\s\S]{0,120}requestAnimationFrame\(\(\) =>[\s\S]{0,120}animateTo\(eventRegion\(event\), animations\.step\)/.test(home),
-  'Event selection must commit selected state before short camera focus.',
-);
-
-assert(
-  /const openDriverCard[\s\S]{0,320}setSelectedDriverId\(driverId\);[\s\S]{0,280}const focusRegion =[\s\S]{0,260}requestAnimationFrame\(\(\) =>[\s\S]{0,100}animateTo\(focusRegion, animations\.step\)/.test(home),
-  'Driver selection must commit contextual state before the same short camera focus.',
+  /const selectEvent[\s\S]{0,220}setSelectedEvent\(event\);/.test(home)
+    && /const openDriverCard[\s\S]{0,320}setSelectedDriverId\(driverId\);/.test(home)
+    && /selectionFocusEnabled=\{cameraOwner === "selection"[\s\S]{0,160}!mapObjectSelectionLocked/.test(home)
+    && !/animateTo\(/.test(home.slice(home.indexOf('const selectEvent ='), home.indexOf('const recenterMap')))
+    && !/animateTo\(/.test(home.slice(home.indexOf('const openDriverCard'), home.indexOf('const inviteDriverToDriveTogether'))),
+  'Commit event or driver selection before letting the native map own the single focus command.',
 );
 
 assert(

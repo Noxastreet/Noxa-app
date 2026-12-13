@@ -2,6 +2,7 @@ import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -1414,6 +1415,9 @@ export function DriveTogetherMapLayer({
     try {
       const started = await startQuickDriveLobby(roomId);
       if (!started) throw new Error(t("Drive Together lobby could not be started."));
+      if (roomIdRef.current === roomId && AppState.currentState === 'active') {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+      }
       // No optimistic navigation or GPS activation: the server transition and
       // verified active snapshot remain authoritative for both devices.
       await refreshDetails(roomId);
@@ -2261,6 +2265,11 @@ export function DriveTogetherMapLayer({
               <Ionicons name="people-outline" size={18} color={colors.primaryHover} />
               <View style={styles.flexCopy}>
                 <Text style={styles.noticeTitle}>{t("Drive Together lobby")} · {joinedDrivers}/8</Text>
+                <View style={styles.lobbyCapacity} accessible={false}>
+                  {Array.from({ length: 8 }, (_, slot) => (
+                    <View key={slot} style={[styles.lobbySlot, slot < joinedDrivers && styles.lobbyJoined]} />
+                  ))}
+                </View>
                 <Text style={styles.noticeBody}>{isHost
                   ? (lobbyReady ? t("Your group is ready. Start when you want to leave.") : t("Wait for at least one driver to join."))
                   : t("Waiting for host to start")}</Text>
@@ -3169,6 +3178,9 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     fontVariant: ['tabular-nums'],
   },
+  lobbyCapacity: { flexDirection: 'row', gap: spacing.xxs, marginVertical: spacing.xs },
+  lobbySlot: { flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: colors.borderStrong },
+  lobbyJoined: { backgroundColor: colors.text },
   noticeCard: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,3 +1,4 @@
+import { VehicleLighting } from '@/src/features/garage/VehicleLighting';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { NoxaPhotoViewer, type ViewerPhoto } from '@/src/components/ui/NoxaPhotoViewer';
@@ -124,11 +125,12 @@ function VehicleHero({ vehicle, onOpenPhoto }: { vehicle: VehicleDetails; onOpen
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const content = (
     <>
+      <VehicleLighting paint={vehicle.color} featured />
       <View style={styles.heroContent}>
         {typeof vehicle.is_public === 'boolean' ? <NoxaBadge label={vehicle.is_public ? t("PUBLIC") : t("PRIVATE")} variant="primary" /> : <View />}
         <View>
-          <Text numberOfLines={1} style={styles.heroTitle}>{vehicle.brand || t("VEHICLE")}</Text>
-          <Text numberOfLines={1} style={styles.heroSubtitle}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55} style={styles.heroTitle}>{vehicle.brand || t("VEHICLE")}</Text>
+          <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.heroSubtitle}>
             {[vehicle.model, vehicle.year].filter(isPresent).join(' · ') || t("NOXA garage")}
           </Text>
         </View>
@@ -522,7 +524,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.82, transform: [{ translateY: 1 }, { scale: 0.98 }] },
   heroCard: { height: 330, overflow: 'hidden', backgroundColor: 'transparent' },
   heroImage: { flex: 1 },
-  photoExpand: { position: 'absolute', right: spacing.lg, bottom: spacing.lg, width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.64)' },
+  photoExpand: { position: 'absolute', right: spacing.lg, top: 68, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: 'rgba(0,0,0,0.64)' },
   gallerySection: { paddingHorizontal: spacing.lg, gap: spacing.sm },
   galleryTitle: { color: colors.text, fontSize: typography.body, fontWeight: '800' },
   galleryList: { gap: spacing.sm },
