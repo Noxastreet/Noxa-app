@@ -2,7 +2,7 @@
   "expo": {
     "name": "Noxa",
     "slug": "Noxa",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "noxa",
@@ -42,6 +42,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/withNoxaScene",
       "expo-router",
       "expo-apple-authentication",
       [
