@@ -1,3 +1,4 @@
+import { useVerifiedMeets } from "@/src/features/mapbox/useVerifiedMeets";
 import { DriveLight, DriveStatusLine } from "@/src/features/group-drive/components/DriveMoments";
 import { useLanguage, getLanguage, translate, localeFor } from '@/src/i18n/language';
 import { NotificationBell } from '@/src/features/notifications/NotificationBell';
@@ -3307,6 +3308,9 @@ export default function LiveMapScreen() {
     ? distanceBetweenMeters(ownFreshLocation, selectedPresence)
     : null;
 
+  const { pins: meetPins, open: openMeet } = useVerifiedMeets(
+    isMapFocused && isAppForeground && !isRouteMode && !mapObjectSelectionLocked, locale,
+  );
   const mapboxEvents = useMemo<MapboxEvent[]>(
     () =>
       events.map((event) => ({
@@ -3315,8 +3319,8 @@ export default function LiveMapScreen() {
         category: event.category,
         latitude: event.latitude,
         longitude: event.longitude,
-      })),
-    [events],
+      })).concat(meetPins),
+    [events, meetPins],
   );
   const driveTogetherEventDestinations = useMemo<DriveTogetherDestinationSeed[]>(
     () =>
@@ -3385,10 +3389,11 @@ export default function LiveMapScreen() {
   const selectMapboxEvent = useCallback(
     (event: MapboxEvent) => {
       if (mapObjectSelectionLocked) return;
+      if (openMeet(event)) return;
       const fullEvent = events.find((candidate) => candidate.id === event.id);
       if (fullEvent) selectEvent(fullEvent);
     },
-    [events, mapObjectSelectionLocked, selectEvent],
+    [events, mapObjectSelectionLocked, openMeet, selectEvent],
   );
 
   const handleHomeFollowChange = useCallback((following: boolean) => {
