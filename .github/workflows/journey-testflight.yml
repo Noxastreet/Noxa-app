@@ -1,0 +1,81 @@
+name: Journey 1.0.1 internal TestFlight
+on:
+  pull_request:
+    types: [synchronize]
+    branches: ['feat/journey-drive-preview-20261226']
+    paths: ['.github/workflows/journey-testflight.yml']
+permissions:
+  contents: read
+concurrency: journey-testflight-121
+jobs:
+  ios:
+    if: github.event.pull_request.number == 469 && github.head_ref == 'release/journey-testflight-20261226' && github.event.pull_request.head.repo.full_name == github.repository && github.event.before == 'c2222a482887834bbe356e59d44498c802cb9679' && github.run_attempt == 1 && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c2222a482887834bbe356e59d44498c802cb9679
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate source and prepare local build number
+        run: |
+          set -eu
+          npm ci
+          node scripts/test-journey-road-geometry.mjs
+          npm run verify:apple-review-privacy
+          npx tsc --noEmit
+          node <<'NODE'
+          const fs=require('fs'), a=require('./app.json'), e=require('./eas.json');
+          if (a.expo.version!=='1.0.1'||a.expo.ios.bundleIdentifier!=='com.karaketidis.noxa'||e.submit.production.ios.ascAppId!=='6811355257') throw Error('Incorrect app');
+          e.cli.appVersionSource='local';
+          e.build.production.autoIncrement=false;
+          a.expo.ios.buildNumber='121';
+          for (const [file,obj] of [['app.json',a],['eas.json',e]]) fs.writeFileSync(file,JSON.stringify(obj,null,2));
+          NODE
+          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          test "$(xcodebuild -version | awk 'NR==1 {print int($2)}')" -ge 26
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: 25.3.0
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+      - name: Build on this Mac with existing credentials only
+        run: |
+          set -euo pipefail
+          eas env:pull --environment production --path "$RUNNER_TEMP/production.env" --non-interactive >/dev/null
+          node <<'NODE'
+          const env=require('node:util').parseEnv(require('fs').readFileSync(process.env.RUNNER_TEMP+'/production.env','utf8'));
+          for (const key of ['EXPO_PUBLIC_SUPABASE_URL','EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY','EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN']) {
+            if(!env[key]||/[\r\n]/.test(env[key])||env[key].includes('*****')) throw Error('Missing production value: '+key);
+            require('fs').appendFileSync(process.env.GITHUB_ENV,key+'='+env[key]+'\n');
+          }
+          NODE
+          rm -f "$RUNNER_TEMP/production.env"
+      - name: Sign IPA locally
+        run: |
+          set -eu
+          eas build --platform ios --profile production --local --non-interactive --output "$RUNNER_TEMP/journey.ipa" > "$RUNNER_TEMP/local.log" 2>&1 || {
+            grep -Ei 'error:|failed|credentials|provisioning profile|non-interactive|certificate|cannot|missing' "$RUNNER_TEMP/local.log" | grep -Eiv 'token|password|https:|secret|keychain|base64' | tail -10 | cut -c1-170 || true
+            exit 1
+          }
+      - name: Verify signed app and upload to TestFlight only
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          unzip -q journey.ipa
+          codesign --verify --deep --strict Payload/*.app
+          python3 - <<'PY'
+          import glob,plistlib,json,os
+          p,=glob.glob('Payload/*.app/Info.plist')
+          a=plistlib.load(open(p,'rb'))
+          assert a['CFBundleIdentifier']=='com.karaketidis.noxa' and a['CFBundleShortVersionString']=='1.0.1' and a['CFBundleVersion']=='121'
+          assert a['NSPhotoLibraryUsageDescription']==json.load(open(os.environ['GITHUB_WORKSPACE']+'/app.json'))['expo']['ios']['infoPlist']['NSPhotoLibraryUsageDescription']
+          assert a['UIApplicationSceneManifest']
+          PY
+          cd "$GITHUB_WORKSPACE"
+          eas submit --platform ios --profile production --path "$RUNNER_TEMP/journey.ipa" --non-interactive --wait
