@@ -1,0 +1,30 @@
+name: Journey iOS TestFlight preflight
+on:
+  push:
+    branches: [release/journey-testflight-20261226]
+    paths: [.github/workflows/journey-testflight.yml]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: 25.3.0
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+      - name: Check iOS capacity and latest production sources
+        run: |
+          set -eu
+          eas account:usage noxastreet --json --non-interactive > "$RUNNER_TEMP/usage.json"
+          node -e "const x=require(process.env.RUNNER_TEMP+'/usage.json'); for(const q of [x.builds?.ios?.plan,x.builds?.plan])console.log('Plan and remaining',x.account?.plan,q?.limit-q?.used)"
+          eas build:list --platform ios --limit 8 --json --non-interactive > "$RUNNER_TEMP/ios.json"
+          node -e "const x=require(process.env.RUNNER_TEMP+'/ios.json'); for(const b of x.builds??x.data??x)console.log('iOS',b.appVersion,b.appBuildVersion,b.status,b.gitCommitHash,b.buildProfile)"
