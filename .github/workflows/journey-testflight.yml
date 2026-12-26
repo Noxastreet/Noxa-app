@@ -1,14 +1,13 @@
 name: Journey iOS TestFlight preflight
 on:
-  push:
-    branches:
-      - "release/journey-testflight-20261226"
-    paths:
-      - ".github/workflows/journey-testflight.yml"
+  pull_request:
+    branches: ['feat/journey-drive-preview-20261226']
+    paths: ['.github/workflows/journey-testflight.yml']
 permissions:
   contents: read
 jobs:
   preflight:
+    if: github.event.pull_request.number == 469 && github.head_ref == 'release/journey-testflight-20261226' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
