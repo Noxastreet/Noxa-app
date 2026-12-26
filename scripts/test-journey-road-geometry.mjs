@@ -18,8 +18,12 @@ assert.deepEqual(positionAtDistance(r,r.cumulative[1]), corner);
 for(let i=0;i<=100;i++){
   const points=convoyPositions(r,i/100);
   assert.equal(points.length,3);
-  for(const p of points) assert.ok(Math.abs(p[1]-a[1])<1e-10 || Math.abs(p[0]-b[0])<1e-10,'marker never cuts diagonal across the turn');
+  for (const {heading} of points) assert.ok(Number.isFinite(heading) && heading >= 90 && heading <= 180);
+  assert.equal(new Set(points.map(p => p.coordinate.join(','))).size, 3);
+  for(const {coordinate:p} of points) assert.ok(Math.abs(p[1]-a[1])<1e-10 || Math.abs(p[0]-b[0])<1e-10,'marker never cuts diagonal across the turn');
 }
+assert.equal(convoyPositions(r,0)[1].heading,90);
+assert.equal(convoyPositions(r,1)[1].heading,180);
 assert.equal(parseJourneyRoute({...payload,code:'NoRoute'}),null);
 assert.equal(parseJourneyRoute({...payload,routes:[{geometry:{type:'LineString',coordinates:[a,b]},distance:810}]}),null);
 assert.equal(parseJourneyRoute({...payload,waypoints:[{location:[0,0]},{location:b}]}),null);

@@ -59,9 +59,19 @@ export function positionAtDistance(route: JourneyRoute, distance: number): Posit
   const t = length > 0 ? (target - route.cumulative[lo - 1]) / length : 0;
   return [start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t];
 }
-export function convoyPositions(route: JourneyRoute, progress: number): Position[] {
+export function convoyPositions(route: JourneyRoute, progress: number) {
   const fraction = Math.max(0, Math.min(1, progress));
   const lead = (0.18 + fraction * 0.76) * route.length;
-  const spacing = Math.min(35, route.length * 0.06);
-  return [0, 1, 2].map(index => positionAtDistance(route, lead - index * spacing));
+  // Screen-relative separation in the overview, including short portrait previews.
+  const spacing = route.length * 0.085;
+  return [0, 1, 2].map(index => {
+    const distance = lead - index * spacing;
+    const coordinate = positionAtDistance(route, distance);
+    // Smooth only the bearing. The marker stays on the exact street geometry.
+    const a = positionAtDistance(route, distance - 10);
+    const b = positionAtDistance(route, distance + 10);
+    const east = (b[0] - a[0]) * Math.cos(coordinate[1] * Math.PI / 180);
+    const heading = Math.atan2(east, b[1] - a[1]) * 180 / Math.PI;
+    return { coordinate, heading };
+  });
 }
