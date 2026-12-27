@@ -1,4 +1,5 @@
 import type { EventCategory } from "@/src/lib/eventExperience";
+import type { MotionSample } from "@/src/features/social/driveMetrics";
 
 export type LatLng = { latitude: number; longitude: number; timestamp?: number; accuracy?: number | null };
 
@@ -55,6 +56,7 @@ export type MapboxLiveMapProps = {
   onFollowUserLocationChange: (following: boolean) => void;
   onUserPan: () => void;
   onUserLocationChange?: (point: LatLng) => void;
+  onLocalMotion?: (sample: MotionSample) => void;
   onDriverPress: (driverId: string) => void;
   onEventPress: (event: MapboxEvent) => void;
 };

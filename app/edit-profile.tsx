@@ -18,6 +18,7 @@ import {
 
 import { NoxaAvatar, NoxaButton, NoxaHeader, NoxaInput, NoxaScreen } from "@/src/components/ui";
 import { isValidCountryCode } from "@/src/data/countryCatalog";
+import { CityArrival } from "@/src/features/onboarding/CityArrival";
 import { CityField } from "@/src/features/city-picker";
 import { CountryField } from "@/src/features/country-picker";
 import { isMissingColumnError, normalizeProfileCountryCode } from "@/src/features/profile/profileIdentityPersistence";
@@ -173,6 +174,7 @@ export default function EditProfileScreen() {
   const navigation = useNavigation();
   const submittingRef = useRef(false);
   const allowNavigationRef = useRef(false);
+  const [previewCity, setPreviewCity] = useState("");
   const [form, setForm] = useState<ProfileForm>(initialForm);
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [isLoading, setIsLoading] = useState(true);
@@ -498,10 +500,13 @@ export default function EditProfileScreen() {
                   countryCode={form.countryCode}
                   disabled={isLoading || isSubmitting}
                   label={t("City")}
-                  onChange={(value) => setField("city", value)}
+                  onChange={(value) => { setPreviewCity(value); setField("city", value); }}
                   value={form.city}
                 />
                 <Text style={styles.counter}>{form.city.length}/60</Text>
+                {form.countryCode && form.city && form.city === previewCity ? (
+                  <CityArrival city={form.city} country={form.countryCode} />
+                ) : null}
               </FieldError>
             </Section>
 

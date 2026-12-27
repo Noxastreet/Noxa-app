@@ -46,17 +46,17 @@ const styles = StyleSheet.create({
   centeredText: { textAlign: 'center' },
   title: {
     color: colors.text,
-    fontFamily: typography.fontFamily.display,
+    fontFamily: typography.fontFamily.body,
     fontSize: typography.v2.section.fontSize,
     lineHeight: typography.v2.section.lineHeight,
     letterSpacing: typography.v2.section.letterSpacing,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   subtitle: {
     marginTop: 2,
     color: colors.textMuted,
     fontSize: typography.caption,
-    fontWeight: '600',
+    fontWeight: '500',
     lineHeight: 17,
   },
 });

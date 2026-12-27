@@ -9,6 +9,8 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";
+import { HomeEvents } from "@/src/features/mapbox/HomeEvents";
+import { takeLink } from "@/src/features/social/links";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1075,6 +1077,7 @@ export default function LiveMapScreen() {
   const [activeDrivers, setActiveDrivers] = useState<ActiveDriver[]>([]);
   const [activeDriversRequestState, setActiveDriversRequestState] =
     useState<MapDataRequestState>("loading");
+  const [hideHomeEvents, setHideHomeEvents] = useState(false);
   const [currentProfile, setCurrentProfile] = useState<ProfileMarkerRow | null>(null);
   const [myDriverIds, setMyDriverIds] = useState<Set<string>>(() => new Set());
   const [primaryVehicleByUserId, setPrimaryVehicleByUserId] = useState<Map<string, string>>(
@@ -3365,6 +3368,16 @@ export default function LiveMapScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => {
+    const target = takeLink();
+    if (!target || mapObjectSelectionLocked) return;
+    if (target.kind === "vehicle") {
+      router.push({ pathname: "/vehicle-details", params: { id: target.id } });
+    } else {
+      router.setParams({ driveInvitationId: target.id });
+    }
+  }, [mapObjectSelectionLocked]));
+
+  useFocusEffect(useCallback(() => {
     if (!normalizedDriveFriendId) return;
     router.setParams({ driveFriendId: undefined });
     // The existing group-drive composer validates mutual friends server-side.
@@ -3549,6 +3562,8 @@ export default function LiveMapScreen() {
         }
         onMapPress={handleDriveTogetherMapPress}
         onUserLocationChange={handleMapboxUserLocation}
+        onLocalMotion={isMapFocused && isAppForeground && !permissionDenied && !locationError
+          ? driveTogetherNavigation?.onLocalMotion : undefined}
         onUserPan={handleUserPan}
         onDriverPress={openDriverCard}
         onEventPress={selectMapboxEvent}
@@ -3739,6 +3754,14 @@ export default function LiveMapScreen() {
             />
           </View>
         ) : null}
+
+        {isMapFocused && isAppForeground && !hideHomeEvents && !hideRootTabs && !mapObjectSelectionLocked
+          && !isCameraAwayFromUser && !selectedDriverId && !selectedEvent && !visibilityMenuOpen
+          && !isDriveTogetherDestinationPicking && !isVisibleOnMap && !mapDataHasError ? (
+            <HomeEvents rows={events} pins={meetPins} fix={permissionDenied ? null : driverLocation}
+              distance={distanceBetweenMeters} bottom={controlBottom + 56}
+              onSelect={selectMapboxEvent} onClose={() => setHideHomeEvents(true)} />
+          ) : null}
 
         {showRecenter ? (
           <View

@@ -46,11 +46,12 @@ export function useDriveMoments(
       setMoment(null);
       return;
     }
-    const timer = setTimeout(() => setMoment(null), moment.kind === 'departure' ? 2400 : 3400);
+    const timer = setTimeout(() => setMoment(null), moment.kind === 'departure' ? 2400 : moment.kind === 'ended' ? 4600 : 3400);
     return () => clearTimeout(timer);
   }, [moment, roomId, visible]);
 
   return {
+    completedId: visible && !roomId && moment?.kind === 'ended' ? moment.roomId : null,
     departing: Boolean(visible && verified && moment?.kind === 'departure' && moment.roomId === roomId),
     outcome: visible && !roomId && moment && moment.kind !== 'departure' ? moment.kind : null,
     finish,

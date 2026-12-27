@@ -5,10 +5,10 @@ export const radius = {
   lg: 16,
   xl: 20,
   xxl: 24,
-  card: 16,
+  card: 18,
   hero: 20,
-  input: 12,
-  button: 12,
+  input: 14,
+  button: 14,
   avatar: 999,
   pill: 999,
   // Visual Architecture V2 L2 contextual sheet, top corners only

@@ -14,10 +14,10 @@ assert.ok(/displayName: values.displayName.trim\(\) \|\| normalizedUsername/.tes
 assert.ok(/!candidateName.includes\('@'\)/.test(identity), 'Do not publish an email as display name');
 assert.ok(/onPress=\{onSkip\}/.test(city) && /<OnboardingCitySetup[\s\S]{0,300}onContinue=\{openPermissionSetup\} onSkip=\{openPermissionSetup\}/.test(flow), 'City is optional; both choices advance to permission education');
 const permissions = read('src/features/onboarding/OnboardingPermissionSetup.tsx');
-assert.ok(/<OnboardingPermissionSetup[\s\S]{0,300}onContinue=\{openVehicleSetup\}/.test(flow) && /title="Not now"/.test(permissions), 'Permission education advances to optional vehicle setup and allows skipping OS requests');
+assert.ok(/<OnboardingPermissionSetup[\s\S]{0,300}onContinue=\{openVehicleSetup\}/.test(flow) && /<NoxaButton title=\{t\("Not now"\)\}[^>]*onPress=\{next\}/.test(permissions), 'Permission education advances to optional vehicle setup and allows skipping OS requests');
 assert.ok(/matches.length === 1 \? matches\[0\].generationId : null/.test(picker), 'Never guess ambiguous vehicle generation');
 assert.ok(/scrollTo\(\{ y: 0, animated: false \}\)/.test(picker) && /Skip vehicle for now/.test(picker), 'Reset scroll and keep vehicle skip visible');
-assert.ok(/if \(quickSetup\) return/.test(final) && /disabled=\{!selectedColor \|\| isSaving\}/.test(final), 'One final screen with explicit required color and optional photo');
+assert.ok(/if \(quickSetup\) return/.test(final) && /disabled=\{!selectedColor \|\| isSaving \|\| coverFailed\}/.test(final), 'One final screen with explicit required color and optional photo');
 assert.ok(/saving.current = true/.test(final) && /finishState === 'saving'/.test(flow), 'Prevent duplicate vehicle insert on finish retry');
 assert.ok(/router.replace\('\/visibility-setup'\)/.test(flow), 'Do not bypass location consent');
 console.log('Fast account, optional profile details, catalog-safe quick garage and consent: PASS');

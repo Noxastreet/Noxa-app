@@ -1,3 +1,4 @@
+import { InviteShare } from '@/src/features/social/ShareTools';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -115,6 +116,7 @@ function InvitationRow({ invitation, onCancel }: { invitation: DriveInvitation; 
         <Text numberOfLines={1} style={styles.personName}>{name}</Text>
         <Text style={styles.personMeta}>{invitation.status}</Text>
       </View>
+      {onCancel ? <InviteShare id={invitation.id} /> : null}
       {onCancel ? (
         <NoxaMotionPressable accessibilityRole="button" style={styles.invitationCancel} accessibilityLabel={`Cancel invitation for ${name}`} onPress={onCancel} hitSlop={8}>
           <Text style={styles.cancelInvite}>{t("Cancel")}</Text>
@@ -612,7 +614,7 @@ export default function GroupDriveViewScreen() {
         ))}
       </View>
 
-      {isHost && pendingInvitations.length ? (
+      {isHost && preActive && pendingInvitations.length ? (
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>{t("PENDING INVITATIONS")}</Text>

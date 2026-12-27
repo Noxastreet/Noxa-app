@@ -1,3 +1,6 @@
+import { rememberPlan } from '@/src/features/social/storyShape';
+import { observeDriveMotion } from '@/src/features/social/driveMetrics';
+import { useIsFocused } from '@react-navigation/native';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -81,6 +84,7 @@ function connectionLabel(connection: ActiveDriveRealtimeConnection) {
 
 export default function ActiveDriveScreen() {
   const { t } = useLanguage();
+  const focused = useIsFocused();
   const params = useLocalSearchParams<{ id?: string }>();
   const driveSessionId = typeof params.id === 'string' ? params.id : '';
   const insets = useSafeAreaInsets();
@@ -203,6 +207,10 @@ export default function ActiveDriveScreen() {
       loadActiveDriveRealtimeSnapshot(driveSessionId),
     ]).then(([nextDetails, nextSnapshot]) => {
       if (disposed) return;
+      if (nextDetails.status === 'active' && nextDetails.routeGeometry) {
+        rememberPlan(nextDetails.currentUserId, driveSessionId, nextDetails.routeVersion,
+          nextDetails.routeGeometry, nextDetails.routeDistanceMeters, nextDetails.routeDurationSeconds);
+      }
       detailsRef.current = nextDetails;
       setDetails(nextDetails);
       applySnapshot(nextSnapshot);
@@ -415,12 +423,18 @@ export default function ActiveDriveScreen() {
     );
   }
 
+  const canMeasure = focused && !error && details.id === driveSessionId && details.status === 'active'
+    && snapshot.locations.driveSessionId === driveSessionId && snapshot.sessionStatus === 'active'
+    && snapshot.participants.some(person => person.userId === details.currentUserId && person.status === 'active');
   return (
     <View style={styles.root}>
       <MapboxLiveMapCompat
         ref={mapRef}
         initialRegion={initialRegion(details, snapshot)}
         driverLocation={cameraLocation}
+        onLocalMotion={canMeasure
+          ? sample => observeDriveMotion(details.currentUserId, driveSessionId, details.startedAt, sample)
+          : undefined}
         activeDrivers={activeDrivers}
         events={[]}
         route={mapRoute}

@@ -11,7 +11,7 @@ export function NoxaSectionTitle({ label, title }: NoxaSectionTitleProps) {
   return (
     <View style={styles.wrap}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <Text style={styles.title}>{title}</Text>
+      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
     </View>
   );
 }
@@ -23,7 +23,7 @@ const styles = StyleSheet.create({
     fontSize: typography.v2.label.fontSize,
     lineHeight: typography.v2.label.lineHeight,
     letterSpacing: typography.v2.label.letterSpacing,
-    fontWeight: '900',
+    fontWeight: '700',
     textTransform: 'uppercase',
   },
   title: {
@@ -32,6 +32,6 @@ const styles = StyleSheet.create({
     fontSize: typography.v2.section.fontSize,
     lineHeight: typography.v2.section.lineHeight,
     letterSpacing: typography.v2.section.letterSpacing,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

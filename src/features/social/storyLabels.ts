@@ -1,0 +1,40 @@
+export const storyLabels = {
+  ru: {
+    layer: 'Прозрачный', photo: 'С фото', dark: 'Графит', background: 'Фон карточки',
+    pick: 'Выбрать фото', replace: 'Заменить фото', pickError: 'Не удалось открыть фото. Выбери другое.',
+    export: 'Поделиться PNG', alpha: 'Прозрачный PNG · 1080 × 1920. Наложи его на любое фото в редакторе.',
+    photoHint: 'Фото останется на устройстве до отправки PNG. Проверь, что попало в кадр.',
+    focus: 'Кадрирование', left: 'Слева', center: 'Центр', right: 'Справа', top: 'Сверху', bottom: 'Снизу',
+    route: 'Маршрут', plan: 'План маршрута', recorded: 'Записано GPS', planned: 'По плану', time: 'Время', eta: 'По плану',
+    max: 'Макс.', avg: 'Средняя', people: 'Участники', km: 'км', kph: 'км/ч', speed: 'Показать скорость',
+    privacy: 'Начало и конец пути скрыты. Маршрут можно узнать по форме. Имена участников не публикуются.',
+    missing: 'Нет надёжных замеров скорости. В карточке будет прочерк.',
+    note: 'Скорость и дистанция GPS учитывают только замеры с этого телефона при открытой карте поездки. Линия показывает план маршрута.',
+  },
+  en: {
+    layer: 'Clear PNG', photo: 'Photo', dark: 'Graphite', background: 'Card background',
+    pick: 'Choose photo', replace: 'Replace photo', pickError: 'Could not open this photo. Try a different one.',
+    export: 'Share PNG', alpha: 'Transparent PNG · 1080 × 1920. Place it over any photo in your editor.',
+    photoHint: 'The photo stays on this device until you share the PNG. Check the crop before sharing.',
+    focus: 'Photo crop', left: 'Left', center: 'Center', right: 'Right', top: 'Top', bottom: 'Bottom',
+    route: 'Route', plan: 'Planned route', recorded: 'GPS distance', planned: 'Planned', time: 'Duration', eta: 'Planned',
+    max: 'Max', avg: 'Average', people: 'Drivers', km: 'km', kph: 'km/h', speed: 'Include speed',
+    privacy: 'Both ends are hidden. The route may still be recognisable. Participant names are omitted.',
+    missing: 'No reliable speed readings. The card will show a dash.',
+    note: 'GPS speed and distance cover readings on this device while the drive map was open. The line shows the planned route.',
+  },
+  el: {
+    layer: 'Διαφανές', photo: 'Φωτογραφία', dark: 'Γραφίτης', background: 'Φόντο κάρτας',
+    pick: 'Επιλογή φωτογραφίας', replace: 'Αλλαγή φωτογραφίας', pickError: 'Η φωτογραφία δεν άνοιξε. Δοκίμασε άλλη.',
+    export: 'Κοινοποίηση PNG', alpha: 'Διαφανές PNG · 1080 × 1920. Τοποθέτησέ το πάνω σε όποια φωτογραφία θέλεις.',
+    photoHint: 'Η φωτογραφία μένει στη συσκευή μέχρι να κοινοποιήσεις το PNG. Έλεγξε το κάδρο.',
+    focus: 'Κάδρο', left: 'Αριστερά', center: 'Κέντρο', right: 'Δεξιά', top: 'Πάνω', bottom: 'Κάτω',
+    route: 'Διαδρομή', plan: 'Σχέδιο πορείας', recorded: 'Απόσταση GPS', planned: 'Σχέδιο', time: 'Διάρκεια', eta: 'Πλάνο',
+    max: 'Μέγ.', avg: 'Μέση', people: 'Άτομα', km: 'χλμ.', kph: 'χλμ./ώ.', speed: 'Προβολή ταχύτητας',
+    privacy: 'Η αρχή και το τέλος κρύβονται. Το σχήμα ίσως αναγνωρίζεται. Δεν φαίνονται ονόματα.',
+    missing: 'Δεν υπάρχουν αξιόπιστες μετρήσεις ταχύτητας. Θα εμφανιστεί παύλα.',
+    note: 'Ταχύτητα και απόσταση GPS μόνο από τη συσκευή σου με ανοιχτό τον χάρτη της διαδρομής. Η γραμμή δείχνει τη σχεδιασμένη διαδρομή.',
+  },
+};
+
+export type StoryLabels = typeof storyLabels.en;

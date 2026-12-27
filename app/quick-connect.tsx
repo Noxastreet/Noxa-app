@@ -1,3 +1,4 @@
+import { stickerId } from '@/src/features/social/links';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -273,6 +274,13 @@ export default function QuickConnectScreen() {
   const handleScan = useCallback((result: BarcodeScanningResult) => {
     if (scannerLocked || resolving) return;
     setScannerLocked(true);
+    const vehicleId = stickerId(result.data);
+    if (vehicleId) {
+      setScannerOpen(false);
+      setScannerLocked(false);
+      router.push({ pathname: '/vehicle-details', params: { id: vehicleId } });
+      return;
+    }
     void resolveValue(result.data);
   }, [resolveValue, resolving, scannerLocked]);
 

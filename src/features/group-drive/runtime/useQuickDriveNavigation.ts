@@ -36,6 +36,7 @@ type Options = {
   active: boolean;
   publishProgressEnabled: boolean;
   location: LocalNavigationLocation | null;
+  onPlan?: (drive: string, version: number, plan: DriveRouteResult) => void;
   onRoomEnded?: () => void;
 };
 
@@ -50,6 +51,7 @@ export function useQuickDriveNavigation({
   publishProgressEnabled,
   location,
   onRoomEnded,
+  onPlan,
 }: Options) {
   // Reconciliation can deliver a new destination object with identical
   // coordinates and version. Only a genuinely changed target owns a new route.
@@ -172,6 +174,8 @@ export function useQuickDriveNavigation({
 
   // Publishing consent changes independently of route identity. Keep the
   // current publisher without making consent changes reset the route.
+  const onPlanRef = useRef(onPlan);
+  useEffect(() => { onPlanRef.current = onPlan; }, [onPlan]);
   const publishProgressRef = useRef(publishProgress);
   useEffect(() => { publishProgressRef.current = publishProgress; }, [publishProgress]);
 
@@ -220,6 +224,7 @@ export function useQuickDriveNavigation({
           lastRerouteAtMs: Date.now(),
         };
         setRoute(nextRoute);
+        onPlanRef.current?.(driveSessionId, target.version, nextRoute);
 
         const latest = locationRef.current;
         const nextProjection = isReliableNavigationFix(latest)
