@@ -9,11 +9,11 @@ import type { MeetPin } from './meetPins';
 import { nearbyEvents, type HomeEvent } from './nearbyEvents';
 
 type Props = {
-  rows: HomeEvent[]; pins: MeetPin[]; fix: LatLng | null; city: string | null; bottom: number;
+  rows: HomeEvent[]; pins: MeetPin[]; fix: LatLng | null; bottom: number;
   distance: (a: LatLng, b: LatLng) => number; onSelect: (event: MapboxEvent) => void; onClose: () => void;
 };
 
-export function HomeEvents({ rows, pins, fix, city, bottom, distance, onSelect, onClose }: Props) {
+export function HomeEvents({ rows, pins, fix, bottom, distance, onSelect, onClose }: Props) {
   const words = useSocialWords();
   const { locale, t } = useLanguage();
   const [now, setNow] = useState(Date.now);
@@ -22,7 +22,11 @@ export function HomeEvents({ rows, pins, fix, city, bottom, distance, onSelect, 
     const timer = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
-  const items = useMemo(() => nearbyEvents(rows, pins, fix, city, now, distance), [rows, pins, fix, city, now, distance]);
+  const items = useMemo(() => {
+    // A GPS update can arrive between the 30-second clock ticks.
+    const checkedAt = fix?.timestamp && fix.timestamp > now ? Date.now() : now;
+    return nearbyEvents(rows, pins, fix, checkedAt, distance);
+  }, [rows, pins, fix, now, distance]);
   const index = Math.max(0, items.findIndex(item => item.event.id === selected));
   if (!items.length) return null;
   const { event, start, km } = items[index];
@@ -30,7 +34,7 @@ export function HomeEvents({ rows, pins, fix, city, bottom, distance, onSelect, 
   const when = start <= now ? words.live : date.toDateString() === new Date(now).toDateString()
     ? words.today + ' ' + date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
     : date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
-  const where = km === null ? city : (km <= 100 ? words.near + ' · ' : '') +
+  const where = words.near + ' · ' +
     km.toLocaleString(locale, { maximumFractionDigits: km < 10 ? 1 : 0 }) + ' ' + words.unit;
   const next = items[(index + 1) % items.length];
   return (

@@ -1,36 +1,35 @@
 import type { LatLng, MapboxEvent } from './types';
 import type { MeetPin } from './meetPins';
 import { getEventLifecycle } from '../../lib/eventExperience';
-import { normalizeForSearch } from '../../utils/textSearch';
+
+const HOME_EVENT_RADIUS_METERS = 50_000;
 
 export type HomeEvent = MapboxEvent & {
-  starts_at: string; ends_at: string | null; status: string; location_name: string | null;
+  starts_at: string; ends_at: string | null; status: string;
 };
-type Suggestion = { event: MapboxEvent; start: number; km: number | null };
+type Suggestion = { event: MapboxEvent; start: number; km: number };
 
-// Only already-authorized map rows and verified website pins. Never send a location for ranking.
-export function nearbyEvents(rows: HomeEvent[], pins: MeetPin[], fix: LatLng | null, city: string | null,
+function validPosition(point: LatLng) {
+  return Number.isFinite(point.latitude) && Math.abs(point.latitude) <= 90
+    && Number.isFinite(point.longitude) && Math.abs(point.longitude) <= 180;
+}
+
+// Only filter automatic suggestions. The map keeps all authorized markers for manual selection.
+export function nearbyEvents(rows: HomeEvent[], pins: MeetPin[], fix: LatLng | null,
   now: number, distance: (a: LatLng, b: LatLng) => number) {
-  const name = normalizeForSearch(city?.trim() ?? '');
-  const point = fix?.timestamp && fix.timestamp >= now - 300000 && fix.timestamp <= now + 5000
-    && fix.accuracy != null && fix.accuracy >= 0 && fix.accuracy <= 200 ? fix : null;
+  if (!fix?.timestamp || !validPosition(fix) || fix.timestamp < now - 300_000 || fix.timestamp > now + 5_000
+    || fix.accuracy == null || !Number.isFinite(fix.accuracy) || fix.accuracy < 0 || fix.accuracy > 200) return [];
+
   const items: Suggestion[] = [];
-  function add(event: MapboxEvent, start: number, where: string | null) {
-    if (!Number.isFinite(start) || !event.title.trim() || !Number.isFinite(event.latitude)
-      || Math.abs(event.latitude) > 90 || !Number.isFinite(event.longitude) || Math.abs(event.longitude) > 180) return;
-    if (point) {
-      const km = distance(point, event) / 1000;
-      if (Number.isFinite(km) && km <= 600) items.push({ event, start, km });
-    } else if (name.length >= 2 && where?.split(/[,·|]/).some(s => normalizeForSearch(s.trim()) === name)) {
-      items.push({ event, start, km: null });
-    }
-  }
+  const add = (event: MapboxEvent, start: number) => {
+    if (!Number.isFinite(start) || !event.title.trim() || !validPosition(event)) return;
+    const meters = distance(fix, event);
+    if (meters >= 0 && meters <= HOME_EVENT_RADIUS_METERS) items.push({ event, start, km: meters / 1000 });
+  };
   for (const row of rows) {
     const state = getEventLifecycle(row, now);
-    if (state === 'live' || state === 'scheduled') add(row, Date.parse(row.starts_at), row.location_name);
+    if (state === 'live' || state === 'scheduled') add(row, Date.parse(row.starts_at));
   }
-  for (const pin of pins) if (pin.until > now) add(pin, pin.start, pin.venue);
-  const local = items.filter(item => item.km === null || item.km <= 100);
-  const ranked = local.length > 0 ? local : items;
-  return ranked.sort((a, b) => (a.km ?? 0) - (b.km ?? 0) || a.start - b.start).slice(0, 3);
+  for (const pin of pins) if (pin.until > now) add(pin, pin.start);
+  return items.sort((a, b) => a.km - b.km || a.start - b.start).slice(0, 3);
 }

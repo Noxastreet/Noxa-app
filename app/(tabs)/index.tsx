@@ -108,7 +108,6 @@ import {
 import { geometry, animations, colors, radius, shadows, spacing, typography } from "@/src/theme";
 
 type ProfileMarkerRow = {
-  city?: string | null;
   id: string;
   display_name: string | null;
   username: string | null;
@@ -1957,7 +1956,7 @@ export default function LiveMapScreen() {
     }
     const { data } = await supabase
       .from("profiles")
-      .select("id,display_name,username,avatar_url,city")
+      .select("id,display_name,username,avatar_url")
       .eq("id", userId)
       .maybeSingle();
     if (isMountedRef.current) {
@@ -3758,7 +3757,7 @@ export default function LiveMapScreen() {
           && !isCameraAwayFromUser && !selectedDriverId && !selectedEvent && !visibilityMenuOpen
           && !isDriveTogetherDestinationPicking && !isVisibleOnMap && !mapDataHasError ? (
             <HomeEvents rows={events} pins={meetPins} fix={permissionDenied ? null : driverLocation}
-              city={currentProfile?.city ?? null} distance={distanceBetweenMeters} bottom={controlBottom + 56}
+              distance={distanceBetweenMeters} bottom={controlBottom + 56}
               onSelect={selectMapboxEvent} onClose={() => setHideHomeEvents(true)} />
           ) : null}
 

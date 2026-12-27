@@ -61,8 +61,8 @@ assert.equal(localPlan('alice', id), null);
 
 const { nearbyEvents } = moduleAt('src/features/mapbox/nearbyEvents.ts', {
   '../../lib/eventExperience': moduleAt('src/lib/eventExperience.ts'),
-  '../../utils/textSearch': moduleAt('src/utils/textSearch.ts'),
 });
+const { createEventFeatureCollection } = moduleAt('src/features/mapbox/geojson.ts');
 const now = Date.parse('2026-12-27T13:00:00Z');
 const fix = { latitude: 40.6, longitude: 22.9, timestamp: now, accuracy: 10 };
 const next = { id, title: 'Gathering', latitude: 40.75, longitude: 23, starts_at: '2026-12-28T15:00:00Z',
@@ -71,8 +71,21 @@ const rows = [next, { ...next, id: 'closed', status: 'cancelled' }, { ...next, i
 const pin = { ...next, id: 'meets:one', latitude: 40.62, venue: 'Venue, Athens', start: now - 1, until: now + 20 };
 const pins = [pin, { ...pin, id: 'ended', until: now - 1 }];
 const distance = (a,b) => Math.abs(a.latitude - b.latitude) * 111000;
-assert.deepEqual(nearbyEvents(rows, pins, fix, '', now, distance).map(r => r.event.id), [pin.id, id]);
-assert.equal(nearbyEvents(rows, pins, null, null, now, distance).length, 0);
-assert.equal(nearbyEvents(rows, pins, { ...fix, timestamp: now - 800000 }, null, now, distance).length, 0);
-assert.deepEqual(nearbyEvents(rows, pins, null, 'θεσσαλονικη', now, distance).map(r => r.event.id), [id]);
-console.log('PASS · link isolation, QR, route redaction, privacy, local ranking and expiry');
+assert.deepEqual(nearbyEvents(rows, pins, fix, now, distance).map(r => r.event.id), [pin.id, id]);
+for (const sample of [null, { ...fix, timestamp: now - 300001 }, { ...fix, timestamp: now + 5001 },
+  { ...fix, accuracy: null }, { ...fix, accuracy: 201 }, { ...fix, latitude: NaN }]) {
+  assert.deepEqual(nearbyEvents(rows, pins, sample, now, distance), [], 'No automatic card without a reliable fix');
+}
+for (const meters of [49_999, 50_000]) {
+  assert.deepEqual(nearbyEvents(rows, pins, fix, now, () => meters).map(r => r.event.id), [pin.id, id]);
+}
+for (const meters of [50_001, 100_000, 308_000, NaN, -1]) {
+  assert.deepEqual(nearbyEvents(rows, pins, fix, now, () => meters), [], 'Never widen the radius');
+}
+const remote = { ...pin, id: 'meets:remote', latitude: fix.latitude - 308 / 111 };
+const remotePins = [remote];
+assert.deepEqual(nearbyEvents([], remotePins, fix, now, distance), []);
+assert.deepEqual(nearbyEvents(rows, remotePins, fix, now, distance).map(r => r.event.id), [id]);
+const markers = createEventFeatureCollection([next, ...remotePins], remote.id);
+assert.deepEqual(markers.features.map(f => [f.id, f.properties.selected]), [[id, false], [remote.id, true]]);
+console.log('PASS · link isolation, QR, route redaction, privacy, 50 km suggestions, manual markers and expiry');
