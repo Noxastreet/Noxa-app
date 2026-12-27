@@ -3562,6 +3562,8 @@ export default function LiveMapScreen() {
         }
         onMapPress={handleDriveTogetherMapPress}
         onUserLocationChange={handleMapboxUserLocation}
+        onLocalMotion={isMapFocused && isAppForeground && !permissionDenied && !locationError
+          ? driveTogetherNavigation?.onLocalMotion : undefined}
         onUserPan={handleUserPan}
         onDriverPress={openDriverCard}
         onEventPress={selectMapboxEvent}

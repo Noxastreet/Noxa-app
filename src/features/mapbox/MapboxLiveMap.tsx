@@ -27,6 +27,7 @@ import {
 } from "react";
 import {
   ActivityIndicator,
+  AppState,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -200,6 +201,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
       onFollowUserLocationChange,
       onUserPan,
       onUserLocationChange,
+      onLocalMotion,
       onDriverPress,
       onEventPress,
     },
@@ -597,7 +599,7 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
             }
 
             if (
-              !onUserLocationChange
+              (!onUserLocationChange && !onLocalMotion)
               || !Number.isFinite(latitude)
               || !Number.isFinite(longitude)
               || latitude < -90
@@ -612,7 +614,12 @@ export const MapboxLiveMap = forwardRef<LiveMapHandle, MapboxLiveMapProps>(
               ? (rawTimestamp < 1e12 ? rawTimestamp * 1000 : rawTimestamp)
               : undefined;
             const accuracy = location.coords.accuracy;
-            onUserLocationChange({ latitude, longitude, timestamp, accuracy });
+            if (onUserLocationChange) onUserLocationChange({ latitude, longitude, timestamp, accuracy });
+            // Keep the device's speed separate from points passed to routing or shared with others.
+            if (onLocalMotion && AppState.currentState === 'active' && timestamp && typeof accuracy === 'number'
+              && typeof location.coords.speed === 'number') {
+              onLocalMotion({ timestamp, accuracy, metersPerSecond: location.coords.speed });
+            }
           }}
           onCameraChanged={(state) => {
             cameraPose.current = state.properties;

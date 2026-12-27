@@ -1,6 +1,7 @@
 import { DriveOutcomeNotice, LobbyLineup, lobbyDrivers } from './components/DriveMoments';
 import { useDriveMoments, type DriveOutcome } from './useDriveMoments';
 import { invalidateChangedDestination, rememberPlan } from '@/src/features/social/storyShape';
+import { observeDriveMotion, type MotionSample } from '@/src/features/social/driveMetrics';
 import { InviteShare } from '@/src/features/social/ShareTools';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
@@ -113,6 +114,7 @@ type StageTransitionDirection = 'forward' | 'back';
 
 export type DriveTogetherNavigationOverlay = {
   driveSessionId: string;
+  onLocalMotion?: (sample: MotionSample) => void;
   voiceSessionKey: string;
   voiceManeuverKey: string | null;
   voiceAvailable: boolean;
@@ -956,7 +958,7 @@ export function DriveTogetherMapLayer({
     onRoomEnded: confirmRouteEnd,
     onPlan: (id, version, plan) => {
       if (verifiedActive && currentUserId && id === roomId && version === destination?.version) {
-        rememberPlan(currentUserId, id, version, plan.geometry, plan.distanceMeters);
+        rememberPlan(currentUserId, id, version, plan.geometry, plan.distanceMeters, plan.durationSeconds);
       }
     },
   });
@@ -981,6 +983,9 @@ export function DriveTogetherMapLayer({
     const voiceManeuver = navigation.projection?.nextManeuver;
     onNavigationChange({
       driveSessionId: roomId,
+      onLocalMotion: verifiedActive && currentUserId && foreground && mapFocused
+        ? sample => observeDriveMotion(currentUserId, roomId, details?.startedAt ?? null, sample)
+        : undefined,
       voiceSessionKey: `${roomId}:${destination.version}`,
       voiceManeuverKey: voiceManeuver ? `${voiceManeuver.latitude}:${voiceManeuver.longitude}:${voiceManeuver.type}:${voiceManeuver.instruction}` : null,
       voiceAvailable: Boolean(navigation.projection && navigation.projection.distanceFromRouteMeters <= QUICK_DRIVE_REROUTE_METERS && (navigation.status === 'navigating' || navigation.status === 'arrived')),
@@ -1009,6 +1014,11 @@ export function DriveTogetherMapLayer({
     destination,
     departing,
     liveParticipantCount,
+    currentUserId,
+    verifiedActive,
+    foreground,
+    mapFocused,
+    details?.startedAt,
     details?.participants,
     navigation.projection,
     navigation.route,

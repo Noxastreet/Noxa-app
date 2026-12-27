@@ -82,13 +82,14 @@ export function storyPath(shape: Shape | null, mode: Crop, hidden: readonly numb
 }
 
 // One per-account, per-session preview in RAM, cleared on sign-out. No track history.
-type Draft = { user: string; drive: string; version: number; shape: Shape | null; meters: number | null; expires: number };
+type Draft = { user: string; drive: string; version: number; shape: Shape | null; meters: number | null; seconds: number | null; expires: number };
 let draft: Draft | null = null;
 export function clearStory() { draft = null; }
-export function rememberPlan(user: string, drive: string, version: number, geometry: unknown, meters: number | null) {
+export function rememberPlan(user: string, drive: string, version: number, geometry: unknown, meters: number | null,
+  seconds: number | null = null) {
   if (!user || !drive) return;
   if (draft && draft.user === user && draft.drive === drive && draft.version === version) return;
-  draft = { user, drive, version, shape: redactPlan(geometry), meters,
+  draft = { user, drive, version, shape: redactPlan(geometry), meters, seconds,
     expires: Date.now() + 12 * 60 * 60 * 1000 };
 }
 export function invalidateChangedDestination(user: string, drive: string, version: number) {
@@ -97,5 +98,5 @@ export function invalidateChangedDestination(user: string, drive: string, versio
 export function localPlan(user: string, drive: string) {
   if (draft && draft.expires <= Date.now()) clearStory();
   return draft && draft.user === user && draft.drive === drive
-    ? { shape: draft.shape, meters: draft.meters } : null;
+    ? { shape: draft.shape, meters: draft.meters, seconds: draft.seconds } : null;
 }

@@ -1,111 +1,202 @@
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as Label } from 'react-native-svg';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, PixelRatio, StyleSheet, Switch, Text, View } from 'react-native';
+import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
 
 import { NoxaButton, NoxaMotionPressable, NoxaSegmentedControl, NoxaSurface } from '@/src/components/ui';
 import { useLanguage } from '@/src/i18n/language';
 import { supabase } from '@/src/lib/supabase';
 import { colors, radius, spacing, typography } from '@/src/theme';
+import { DriveHud, storySize, type StoryBackground } from './DriveHud';
+import { driveMotion, storyMetrics } from './driveMetrics';
 import { useImageShare } from './ShareTools';
+import { storyLabels } from './storyLabels';
 import { localPlan, redactPlan, sectionCount, storyPath, type Crop, type Shape } from './storyShape';
 import { useSocialWords } from './words';
 
-function Poster({ path, participants, distance }: { path: string; participants: number; distance: string }) {
-  const words = useSocialWords();
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 360 640">
-      <Defs>
-        <RadialGradient id="night" cx="82%" cy="28%" rx="95%" ry="62%">
-          <Stop offset="0" stopColor="#47212D" /><Stop offset="0.57" stopColor="#191922" />
-          <Stop offset="1" stopColor="#08080D" />
-        </RadialGradient>
-        <LinearGradient id="lights" x1="0%" y1="0%" x2="95%" y2="100%">
-          <Stop offset="0" stopColor="#FFF1E7" /><Stop offset="0.44" stopColor="#FF556B" />
-          <Stop offset="1" stopColor={colors.routeActive} />
-        </LinearGradient>
-      </Defs>
-      <Rect width={360} height={640} fill="url(#night)" />
-      <G opacity={0.095} stroke={colors.white} strokeWidth={0.7}>
-        {Array.from({ length: 19 }, (_, i) => <Circle key={i} cx={314} cy={198} r={16 + i * 18} fill="none" />)}
-      </G>
-      <Path d="M25 86L36 58H43L54 75L60 60H68L57 88H50L39 71L33 86Z" fill={colors.routeActive} />
-      <Label x={76} y={84} fill={colors.white} fontWeight="900" fontSize={27} letterSpacing={-1}>NOXA</Label>
-      <Label x={334} y={81} textAnchor="end" fill={colors.text} fontSize={11} letterSpacing={1.4}>DRIVE TOGETHER</Label>
-      <Path d="M26 109H334M26 532H334" stroke={colors.white} opacity={0.22} />
-      {path ? (
-        <G strokeLinejoin="round" strokeLinecap="round" fill="none">
-          <Path d={path} stroke={colors.primary} strokeWidth={25} opacity={0.14} />
-          <Path d={path} stroke={colors.routeActive} strokeWidth={11} opacity={0.27} />
-          <Path d={path} stroke="url(#lights)" strokeWidth={4.6} />
-        </G>
-      ) : (
-        <G opacity={0.95}>
-          <Path d="M76 358L139 205H173L231 291L264 211H304L241 365H207L149 279L116 358Z" fill="url(#lights)" />
-          <Path d="M59 373L65 358H76L70 373Z" fill={colors.white} />
-        </G>
-      )}
-      <Label x={25} y={462} fontSize={13} fontWeight="600" fill="#CECBD2">{words.planned}</Label>
-      <Label x={24} y={511} fontSize={distance.length > 10 ? 32 : 46} letterSpacing={-1} fontWeight="800" fill={colors.white}>{distance}</Label>
-      <Label x={26} y={567} fontSize={15} fontWeight="600" fill={colors.text}>{words.crew}</Label>
-      {Array.from({ length: Math.min(8, participants) }, (_, i) => (
-        <Path key={i} d={'M' + (283 - 12 * i) + ' 550l-6 18h8l6-18Z'} fill={i ? colors.text : colors.routeActive} />
-      ))}
-      <Label x={334} y={569} textAnchor="end" fontSize={24} fontWeight="800" fill={colors.white}>{participants}</Label>
-      <Label x={180} y={604} textAnchor="middle" fontSize={11} fill="#C3C2CB" letterSpacing={2.5}>NOXASTREETAPP.COM</Label>
-    </Svg>
-  );
-}
+type Story = {
+  shape: Shape | null; meters: number | null; seconds: number | null;
+  motion: ReturnType<typeof driveMotion>; startedAt: string | null;
+};
+type Props = {
+  id: string; participants: number; completedAt: string | null;
+  planMeters: number | null; planSeconds: number | null;
+};
+type Photo = { uri: string; wide: boolean; key: number };
+type Position = 'start' | 'center' | 'end';
 
-type Plan = { shape: Shape | null; meters: number | null };
-async function loadPlan(id: string): Promise<Plan | null> {
+async function loadStory(id: string, onLocal: (story: Story) => void): Promise<Story | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
   const draft = localPlan(session.user.id, id);
-  if (draft) return draft;
-  const { data } = await supabase.from('drive_sessions')
-    .select('route_geometry,route_distance_meters').eq('id', id).eq('status', 'completed').maybeSingle();
-  return data ? { shape: redactPlan(data.route_geometry), meters: data.route_distance_meters } : null;
+  const motion = driveMotion(session.user.id, id);
+  const startedAt = motion?.startedAt ?? null;
+  onLocal({ motion, startedAt, shape: draft?.shape ?? null, meters: draft?.meters ?? null, seconds: draft?.seconds ?? null });
+  if (draft && startedAt) return { ...draft, motion, startedAt };
+  const query = supabase.from('drive_sessions');
+  if (draft) {
+    const { data } = await query.select('started_at').eq('id', id).eq('status', 'completed').maybeSingle();
+    return { ...draft, motion, startedAt: data?.started_at ?? null };
+  }
+  const { data } = await query.select('started_at,route_geometry,route_distance_meters,route_duration_seconds')
+    .eq('id', id).eq('status', 'completed').maybeSingle();
+  return { motion, startedAt: data?.started_at ?? startedAt, shape: redactPlan(data?.route_geometry),
+    meters: data?.route_distance_meters == null ? null : Number(data.route_distance_meters),
+    seconds: data?.route_duration_seconds == null ? null : Number(data.route_duration_seconds) };
 }
 
-export function DriveStory({ id, participants, distance }: { id: string; participants: number; distance: string }) {
+// Render this behind, never inside, the captured View.
+function TransparencyGrid() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <Pattern id="checker" width={24} height={24} patternUnits="userSpaceOnUse">
+            <Rect width={12} height={12} fill={colors.neutralSoft} />
+            <Rect x={12} y={12} width={12} height={12} fill={colors.neutralSoft} />
+          </Pattern>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#checker)" />
+      </Svg>
+    </View>
+  );
+}
+
+export function DriveStory({ id, participants, completedAt, planMeters, planSeconds }: Props) {
   const words = useSocialWords();
-  const { locale, t } = useLanguage();
-  const [plan, setPlan] = useState<Plan | null | undefined>(undefined);
+  const { locale, language } = useLanguage();
+  const l = storyLabels[language];
+  const [story, setStory] = useState<Story | null | undefined>(undefined);
   const [mode, setMode] = useState<Crop>('trim');
   const [hidden, setHidden] = useState<number[]>([]);
+  const [includeSpeed, setIncludeSpeed] = useState(true);
+  const [background, setBackground] = useState<StoryBackground>('transparent');
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [displayed, setDisplayed] = useState<number | null>(null);
+  const [position, setPosition] = useState<Position>('center');
+  const [previewWidth, setPreviewWidth] = useState(0);
+  const [picking, setPicking] = useState(false);
+  const picker = useRef(false);
+  const serial = useRef(0);
+  const mounted = useRef(false);
   const { canvas, busy, shareImage } = useImageShare();
 
   useEffect(() => {
     let current = true;
-    // Never let a late route replace the image after the user chose to share it.
-    const finish = (next: Plan | null) => {
+    mounted.current = true;
+    let local: Story | null = null;
+    const finish = (result: Story | null) => {
       if (!current) return;
       current = false;
       clearTimeout(timer);
-      setPlan(next);
+      setStory(result);
     };
-    const timer = setTimeout(() => finish(null), 6000);
-    void loadPlan(id).then(finish).catch(() => finish(null));
-    return () => { current = false; clearTimeout(timer); };
+    const timer = setTimeout(() => finish(local), 6000);
+    void loadStory(id, value => { local = value; }).then(finish).catch(() => finish(local));
+    return () => { current = false; clearTimeout(timer); mounted.current = false; };
   }, [id]);
 
-  const path = useMemo(() => storyPath(plan?.shape ?? null, mode, hidden), [plan, mode, hidden]);
-  const meters = plan?.meters;
-  const metric = distance === '—' && meters && Number.isFinite(meters) && meters > 0
-    ? t('{value} km', { value: (meters / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }) }) : distance;
+  async function pickPhoto() {
+    if (busy || picker.current) return;
+    picker.current = true;
+    setPicking(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'], allowsMultipleSelection: false, allowsEditing: false, exif: false, quality: 1,
+      });
+      if (!mounted.current || result.canceled) return;
+      const asset = result.assets[0];
+      if (!asset?.uri || !/^(file|content|ph):\/\//i.test(asset.uri)) throw new Error();
+      setDisplayed(null);
+      setPosition('center');
+      setPhoto({ uri: asset.uri, wide: asset.width * 16 >= asset.height * 9, key: ++serial.current });
+      setBackground('photo');
+    } catch {
+      if (mounted.current) Alert.alert('NOXA', l.pickError);
+    } finally {
+      picker.current = false;
+      if (mounted.current) setPicking(false);
+    }
+  }
+
+  const path = useMemo(() => storyPath(story?.shape ?? null, mode, hidden), [story, mode, hidden]);
+  const data = { path, participants, includeSpeed, ...storyMetrics({
+    motion: story?.motion ?? null, startedAt: story?.startedAt ?? null, completedAt,
+    planMeters: story?.meters ?? planMeters, planSeconds: story?.seconds ?? planSeconds,
+  }, locale) };
+  const photoMode = background === 'photo';
+  const canShare = story !== undefined && previewWidth > 0 && !picking && !busy
+    && (!photoMode || (photo !== null && displayed === photo.key));
+  const size = { width: storySize.width / PixelRatio.get(), height: storySize.height / PixelRatio.get() };
+  const start = photo?.wide ? 'left' : 'top';
+  const end = photo?.wide ? 'right' : 'bottom';
+  const contentPosition = position === 'center' ? 'center' : position === 'start' ? start : end;
+
+  const changeBackground = (value: StoryBackground) => {
+    if (busy || picking) return;
+    if (value === 'photo' && !photo) { void pickPhoto(); return; }
+    if (value !== 'photo') setDisplayed(null);
+    setBackground(value);
+  };
+
   return (
     <NoxaSurface style={styles.editor}>
       <Text style={styles.title}>{words.story}</Text>
-      <View ref={canvas} collapsable={false} style={styles.poster} accessible
-        accessibilityLabel={[words.story, words.planned, metric, words.crew, participants].join(' ')}>
-        <Poster path={path} participants={participants} distance={metric} />
+      <View pointerEvents={busy || picking ? 'none' : 'auto'}>
+        <NoxaSegmentedControl<StoryBackground> value={background} accessibilityLabel={l.background}
+          onChange={changeBackground} options={[
+            { value: 'transparent', label: l.layer }, { value: 'photo', label: l.photo }, { value: 'graphite', label: l.dark },
+          ]} />
       </View>
-      <View pointerEvents={busy ? 'none' : 'auto'} style={styles.controls}>
-        {plan?.shape ? (
-          <NoxaSegmentedControl<Crop> value={mode} accessibilityLabel={words.story} onChange={setMode}
+      <View style={styles.preview} onLayout={e => setPreviewWidth(e.nativeEvent.layout.width)}>
+        {background === 'transparent' ? <TransparencyGrid /> : null}
+        {previewWidth > 0 ? (
+          <View collapsable={false} style={[size, { transform: [{ scale: previewWidth / size.width }] }]}>
+            <View ref={canvas} collapsable={false} style={[size, styles.canvas]} accessible
+              accessibilityLabel={[words.story, data.date, data.recorded ? l.recorded : l.planned, data.distance,
+                l.km, data.plannedTime ? l.eta : l.time, data.duration, l.people, participants,
+                includeSpeed && data.peak !== null ? l.max + ' ' + data.peak + ' ' + l.kph : ''].join(' ')}>
+              {photoMode && photo ? (
+                <Image key={photo.key} source={{ uri: photo.uri }} cachePolicy="none" contentFit="cover"
+                  contentPosition={contentPosition} transition={0} style={StyleSheet.absoluteFill}
+                  onDisplay={() => { if (mounted.current && serial.current === photo.key) setDisplayed(photo.key); }}
+                  onError={() => {
+                    if (!mounted.current || photo.key !== serial.current) return;
+                    serial.current++;
+                    setPhoto(null);
+                    setDisplayed(null);
+                    setBackground('transparent');
+                    Alert.alert('NOXA', l.pickError);
+                  }} />
+              ) : null}
+              <DriveHud data={data} labels={l} background={background} />
+            </View>
+          </View>
+        ) : null}
+      </View>
+      <View pointerEvents={busy || picking ? 'none' : 'auto'} style={styles.controls}>
+        {background === 'transparent' ? <Text style={styles.meta}>{l.alpha}</Text> : null}
+        {photoMode ? (
+          <>
+            <NoxaButton variant="secondary" fullWidth title={l.replace} onPress={() => void pickPhoto()} loading={picking} />
+            <NoxaSegmentedControl<Position> accessibilityLabel={l.focus} value={position} onChange={setPosition}
+              options={[{ value: 'start', label: l[start] }, { value: 'center', label: l.center }, { value: 'end', label: l[end] }]} />
+            <Text style={styles.meta}>{l.photoHint}</Text>
+          </>
+        ) : null}
+        {data.peak !== null ? (
+          <View style={styles.speed}>
+            <Text style={styles.speedLabel}>{l.speed}</Text>
+            <Switch value={includeSpeed} accessibilityLabel={l.speed} onValueChange={setIncludeSpeed}
+              disabled={busy || picking} trackColor={{ true: colors.primary }} />
+          </View>
+        ) : story !== undefined && includeSpeed ? <Text style={styles.meta}>{l.missing}</Text> : null}
+        {story?.shape ? (
+          <NoxaSegmentedControl<Crop> value={mode} accessibilityLabel={l.route} onChange={setMode}
             options={[{ value: 'trim', label: words.crop }, { value: 'middle', label: words.more }, { value: 'hidden', label: words.hidden }]} />
         ) : null}
-        {plan?.shape && mode !== 'hidden' ? (
+        {story?.shape && mode !== 'hidden' ? (
           <>
             <Text style={styles.meta}>{words.hide}</Text>
             <View style={styles.sections}>
@@ -124,9 +215,11 @@ export function DriveStory({ id, participants, distance }: { id: string; partici
             </View>
           </>
         ) : null}
-        {plan !== undefined ? <Text style={styles.meta}>{path ? words.privacy : words.noPath}</Text> : null}
+        {story !== undefined ? <Text style={styles.meta}>{path ? l.privacy : words.noPath}</Text> : null}
+        {data.peak !== null ? <Text style={styles.meta}>{l.note}</Text> : null}
       </View>
-      <NoxaButton fullWidth loading={busy || plan === undefined} title={words.storyAction} onPress={() => void shareImage(words.story, 1080, 1920)} />
+      <NoxaButton fullWidth loading={busy || story === undefined} disabled={!canShare} title={l.export}
+        onPress={() => { if (canShare) void shareImage(words.story, storySize.width, storySize.height); }} />
     </NoxaSurface>
   );
 }
@@ -134,9 +227,13 @@ export function DriveStory({ id, participants, distance }: { id: string; partici
 const styles = StyleSheet.create({
   editor: { padding: spacing.md, gap: spacing.md },
   title: { ...typography.v2.section, color: colors.text, fontWeight: '700' },
-  poster: { width: '100%', maxWidth: 290, aspectRatio: 9 / 16, alignSelf: 'center', backgroundColor: colors.background },
+  preview: { width: '100%', maxWidth: 305, aspectRatio: 9 / 16, alignSelf: 'center', justifyContent: 'center',
+    alignItems: 'center', overflow: 'hidden', backgroundColor: colors.surfaceRaised, borderRadius: radius.md },
+  canvas: { backgroundColor: 'transparent', overflow: 'hidden' },
   controls: { gap: spacing.xs },
   meta: { ...typography.v2.body, color: colors.textQuiet, fontSize: 14, lineHeight: 20 },
+  speed: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 46, gap: spacing.sm },
+  speedLabel: { ...typography.v2.body, color: colors.text, flex: 1 },
   sections: { flexDirection: 'row', gap: spacing.xxs },
   zone: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryMuted, borderRadius: radius.md },
   off: { backgroundColor: colors.surfaceRaised },

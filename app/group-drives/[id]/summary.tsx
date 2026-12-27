@@ -140,7 +140,8 @@ function DriveSummary({ driveSessionId }: { driveSessionId: string }) {
         {t("NOXA does not infer distance driven, speed, rank or arrival history from this summary. These values describe the route that was planned for the Group Drive.")}</Text>
 
       {completed ? (
-        <DriveStory key={summary.driveSessionId} id={summary.driveSessionId} distance={distance}
+        <DriveStory key={summary.driveSessionId} id={summary.driveSessionId} completedAt={summary.completedAt}
+          planMeters={meters} planSeconds={seconds}
           participants={summary.participants.filter(p => p.status === 'active' || p.status === 'accepted').length} />
       ) : null}
 
