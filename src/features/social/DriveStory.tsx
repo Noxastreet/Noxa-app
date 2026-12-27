@@ -70,15 +70,23 @@ async function loadPlan(id: string): Promise<Plan | null> {
 export function DriveStory({ id, participants, distance }: { id: string; participants: number; distance: string }) {
   const words = useSocialWords();
   const { locale, t } = useLanguage();
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const [plan, setPlan] = useState<Plan | null | undefined>(undefined);
   const [mode, setMode] = useState<Crop>('trim');
   const [hidden, setHidden] = useState<number[]>([]);
   const { canvas, busy, shareImage } = useImageShare();
 
   useEffect(() => {
     let current = true;
-    void loadPlan(id).then(next => { if (current) setPlan(next); }).catch(() => undefined);
-    return () => { current = false; };
+    // Never let a late route replace the image after the user chose to share it.
+    const finish = (next: Plan | null) => {
+      if (!current) return;
+      current = false;
+      clearTimeout(timer);
+      setPlan(next);
+    };
+    const timer = setTimeout(() => finish(null), 6000);
+    void loadPlan(id).then(finish).catch(() => finish(null));
+    return () => { current = false; clearTimeout(timer); };
   }, [id]);
 
   const path = useMemo(() => storyPath(plan?.shape ?? null, mode, hidden), [plan, mode, hidden]);
@@ -116,9 +124,9 @@ export function DriveStory({ id, participants, distance }: { id: string; partici
             </View>
           </>
         ) : null}
-        <Text style={styles.meta}>{path ? words.privacy : words.noPath}</Text>
+        {plan !== undefined ? <Text style={styles.meta}>{path ? words.privacy : words.noPath}</Text> : null}
       </View>
-      <NoxaButton fullWidth loading={busy} title={words.storyAction} onPress={() => void shareImage(words.story, 1080, 1920)} />
+      <NoxaButton fullWidth loading={busy || plan === undefined} title={words.storyAction} onPress={() => void shareImage(words.story, 1080, 1920)} />
     </NoxaSurface>
   );
 }

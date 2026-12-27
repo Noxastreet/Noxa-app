@@ -31,7 +31,7 @@ links.queueLink(links.sharedTarget('drive', id));
 assert.deepEqual(links.takeLink(), { kind: 'drive', id });
 assert.equal(links.takeLink(), null);
 
-const { redactPlan, storyPath, clearStory, localPlan, rememberPlan } = moduleAt('src/features/social/storyShape.ts');
+const { redactPlan, storyPath, clearStory, localPlan, rememberPlan, invalidateChangedDestination } = moduleAt('src/features/social/storyShape.ts');
 const line = points => ({ type: 'LineString', coordinates: points });
 const plan = line([[22.90981, 40.62], [22.925, 40.64], [22.958, 40.61], [22.988, 40.639]]);
 const shape = redactPlan(plan);
@@ -53,6 +53,9 @@ rememberPlan('alice', id, 1, plan, 1000);
 assert.equal(localPlan('alice', id).meters, 5700, 'reroute cannot replace the original planned distance');
 assert.equal(localPlan('bob', id), null);
 assert.equal(localPlan('alice', 'elsewhere'), null);
+invalidateChangedDestination('alice', id, 2);
+assert.equal(localPlan('alice', id), null);
+rememberPlan('alice', id, 2, plan, 2400);
 clearStory();
 assert.equal(localPlan('alice', id), null);
 

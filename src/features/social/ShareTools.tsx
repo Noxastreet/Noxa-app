@@ -64,7 +64,7 @@ function SharePanel({ url, sticker = false }: { url: string; sticker?: boolean }
         <NoxaButton variant="secondary" title={title} onPress={open}
           leadingIcon={<Ionicons name="qr-code-outline" size={20} color={colors.text} />} />
       ) : <NoxaIconButton icon="share-outline" accessibilityLabel={title} onPress={open} variant="ghost" />}
-      <Modal visible={visible} transparent animationType={reduce ? 'none' : 'fade'} onRequestClose={close}>
+      {visible ? <Modal visible transparent animationType={reduce ? 'none' : 'fade'} onRequestClose={close}>
         <ScrollView style={styles.overlay} contentContainerStyle={[styles.modal, { paddingTop: insets.top }]}>
           <NoxaSheet style={{ paddingBottom: spacing.lg + insets.bottom }} title={title}
             subtitle={sticker ? words.stickerHint : words.inviteHint}>
@@ -87,7 +87,7 @@ function SharePanel({ url, sticker = false }: { url: string; sticker?: boolean }
             <NoxaButton fullWidth variant="ghost" title={words.close} onPress={close} />
           </NoxaSheet>
         </ScrollView>
-      </Modal>
+      </Modal> : null}
     </>
   );
 }

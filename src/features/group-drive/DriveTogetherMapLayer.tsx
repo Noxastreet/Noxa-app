@@ -1,6 +1,6 @@
 import { DriveOutcomeNotice, LobbyLineup, lobbyDrivers } from './components/DriveMoments';
 import { useDriveMoments, type DriveOutcome } from './useDriveMoments';
-import { rememberPlan } from '@/src/features/social/storyShape';
+import { invalidateChangedDestination, rememberPlan } from '@/src/features/social/storyShape';
 import { InviteShare } from '@/src/features/social/ShareTools';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
@@ -940,6 +940,12 @@ export function DriveTogetherMapLayer({
   const confirmRouteEnd = useCallback(() => {
     if (roomId) confirmExit(roomId, 'ended');
   }, [confirmExit, roomId]);
+
+  useEffect(() => {
+    if (verifiedActive && roomId && currentUserId && destination) {
+      invalidateChangedDestination(currentUserId, roomId, destination.version);
+    }
+  }, [verifiedActive, roomId, currentUserId, destination]);
 
   const navigation = useQuickDriveNavigation({
     driveSessionId: roomActive ? roomId : null,

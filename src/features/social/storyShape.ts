@@ -91,6 +91,9 @@ export function rememberPlan(user: string, drive: string, version: number, geome
   draft = { user, drive, version, shape: redactPlan(geometry), meters,
     expires: Date.now() + 12 * 60 * 60 * 1000 };
 }
+export function invalidateChangedDestination(user: string, drive: string, version: number) {
+  if (draft && draft.user === user && draft.drive === drive && draft.version !== version) clearStory();
+}
 export function localPlan(user: string, drive: string) {
   if (draft && draft.expires <= Date.now()) clearStory();
   return draft && draft.user === user && draft.drive === drive
