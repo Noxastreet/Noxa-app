@@ -9,8 +9,8 @@ permissions:
 concurrency: noxa-social-testflight-123
 jobs:
   ios:
-    if: github.event.pull_request.number == 471 && github.head_ref == 'feat/noxa-social-showroom-102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.before == '2bffce67218ff0d349afc15fa7d37a717ff5f0b1' && github.run_attempt == 1 && github.event.repository.private == false
-    runs-on: macos-15
+    if: github.event.pull_request.number == 471 && github.head_ref == 'feat/noxa-social-showroom-102' && github.event.pull_request.head.repo.full_name == github.repository && github.event.before == '0e75582dfa0ff25dd9193ad94913eda086850913' && github.run_attempt == 1 && github.event.repository.private == false
+    runs-on: macos-26
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
