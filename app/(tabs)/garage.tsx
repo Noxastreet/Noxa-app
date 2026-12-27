@@ -1,5 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { vehicleSpecifications } from '@/src/features/garage/specifications';
+import { VehicleStudio } from '@/src/features/garage/VehicleStudio';
 import { VehicleLighting, type VehicleLight } from '@/src/features/garage/VehicleLighting';
 import { useLanguage } from '@/src/i18n/language';
 import { createLatestReadGate } from '@/src/lib/latestReadGate';
@@ -275,6 +276,10 @@ function GarageShowroom({ vehicles, busyId, onMakePrimary }: {
             value={light}
             onChange={setLight}
           />
+          {current.cover_image_url ? (
+            <VehicleStudio vehicles={vehicles} id={current.id} name={name} light={light} setLight={setLight}
+              onSelect={id => choose(vehicles.findIndex(v => v.id === id))} />
+          ) : null}
         </View>
         <VehicleSpecifications key={current.id} vehicle={current} />
       </NoxaSurface>

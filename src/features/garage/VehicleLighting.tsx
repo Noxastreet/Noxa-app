@@ -14,8 +14,8 @@ const reveal = FadeIn.duration(animations.lightReveal)
 // Keep the caption legible independently of the light. Only the reflection
 // remounts on a mode change, leaving the image and its signed URL untouched.
 export const VehicleLighting = memo(function VehicleLighting({
-  paint, featured = false, mode = 'studio',
-}: { paint: string | null; featured?: boolean; mode?: VehicleLight }) {
+  paint, featured = false, mode = 'studio', focus,
+}: { paint: string | null; featured?: boolean; mode?: VehicleLight; focus?: number }) {
   const name = paint?.trim().toLowerCase();
   const tint = vehicleColorOptions.find(option => option.id === name)?.hex ?? colors.white;
   const night = mode === 'night';
@@ -25,11 +25,11 @@ export const VehicleLighting = memo(function VehicleLighting({
         <Animated.View key={mode} entering={reveal} style={StyleSheet.absoluteFill}>
           <Svg width="100%" height="100%">
             <Defs>
-              <RadialGradient id="paint" cx={night ? '0%' : '95%'} cy={night ? '56%' : '8%'} rx="82%" ry="62%">
+              <RadialGradient id="paint" cx={focus == null ? (night ? '0%' : '95%') : focus + '%'} cy={focus != null ? '45%' : night ? '56%' : '8%'} rx="82%" ry="62%">
                 <Stop offset="0%" stopColor={night ? colors.primary : tint} stopOpacity={night ? 0.46 : 0.34} />
                 <Stop offset="100%" stopColor={night ? colors.primary : tint} stopOpacity={0} />
               </RadialGradient>
-              <RadialGradient id="rim" cx={night ? '96%' : '28%'} cy="0%" rx="62%" ry="58%">
+              <RadialGradient id="rim" cx={focus == null ? (night ? '96%' : '28%') : (100 - focus) + '%'} cy="0%" rx="62%" ry="58%">
                 <Stop offset="0%" stopColor={colors.white} stopOpacity={night ? 0.14 : 0.34} />
                 <Stop offset="100%" stopColor={colors.white} stopOpacity={0} />
               </RadialGradient>
@@ -40,7 +40,7 @@ export const VehicleLighting = memo(function VehicleLighting({
           </Svg>
         </Animated.View>
       ) : null}
-      <Svg width="100%" height="100%">
+      {focus == null ? <Svg width="100%" height="100%">
         <Defs>
           <LinearGradient id="shade" x1="0%" y1="0%" x2="0%" y2="100%">
             <Stop offset="0%" stopColor={colors.background} stopOpacity={0.65} />
@@ -51,7 +51,7 @@ export const VehicleLighting = memo(function VehicleLighting({
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#shade)" />
-      </Svg>
+      </Svg> : null}
     </View>
   );
 });

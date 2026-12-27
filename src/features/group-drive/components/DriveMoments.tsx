@@ -5,6 +5,8 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 
+import { NoxaButton } from '@/src/components/ui';
+import { useSocialWords } from '@/src/features/social/words';
 import { useLanguage } from '@/src/i18n/language';
 import { animations, colors, radius, shadows, spacing, typography } from '@/src/theme';
 import type { DriveParticipant } from '../types';
@@ -94,16 +96,22 @@ export function DriveStatusLine({ arrived, departing, count }: {
   );
 }
 
-export function DriveOutcomeNotice({ outcome, top }: { outcome: DriveOutcome; top: number }) {
+function StoryButton({ onPress }: { onPress: () => void }) {
+  const words = useSocialWords();
+  return <NoxaButton title={words.show} size="sm" onPress={onPress} />;
+}
+
+export function DriveOutcomeNotice({ outcome, top, onStory }: { outcome: DriveOutcome; top: number; onStory?: () => void }) {
   const { t } = useLanguage();
   const ended = outcome === 'ended';
   const label = ended ? t('Group drive ended') : outcome === 'left' ? t('You left the group')
     : outcome === 'cancelled' ? t('Lobby cancelled') : t('Group session closed');
   return (
-    <Animated.View pointerEvents="none" entering={enter} exiting={exit} style={[styles.notice, { top }]}>
+    <Animated.View pointerEvents={onStory ? 'auto' : 'none'} entering={enter} exiting={exit} style={[styles.notice, { top }]}>
       {ended ? <DriveLight finish /> : null}
       <Ionicons name={ended ? 'flag' : outcome === 'left' ? 'exit-outline' : 'people-outline'}
         size={21} color={ended ? colors.success : colors.textQuiet} />
+      {onStory ? <StoryButton onPress={onStory} /> : null}
       <Text accessibilityLiveRegion="polite" style={styles.noticeTitle}>{label}</Text>
     </Animated.View>
   );

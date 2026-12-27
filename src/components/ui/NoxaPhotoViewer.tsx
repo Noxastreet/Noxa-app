@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Modal, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from './NoxaMotionPressable';
 import { remoteImageCachePolicy } from './remoteImageCachePolicy';
-import { animations } from '@/src/theme';
+import { animations, colors, typography, radius } from '@/src/theme';
 
 export type ViewerPhoto = { id: string; uri: string; postId?: string };
 
@@ -17,10 +17,14 @@ type Props = {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onClose: () => void;
+  overlay?: ReactNode;
+  tools?: ReactNode;
+  title?: string;
   onOpenPost?: (id: string) => void;
 };
 
-function ZoomablePhoto({ photo, width, height, onStep }: {
+function ZoomablePhoto({ photo, width, height, onStep, overlay }: {
+  overlay?: ReactNode;
   photo: ViewerPhoto; width: number; height: number; onStep: (offset: number) => void;
 }) {
   const { t } = useLanguage();
@@ -96,6 +100,7 @@ function ZoomablePhoto({ photo, width, height, onStep }: {
               </Animated.View>
             </View>
           </GestureDetector>
+          {overlay}
           <View style={styles.zoomActions}>
             <NoxaMotionPressable accessibilityRole="button" accessibilityLabel={t('Zoom in')} onPress={() => {
               scale.value = withTiming(Math.min(4, scale.value + 0.75), { duration });
@@ -109,11 +114,12 @@ function ZoomablePhoto({ photo, width, height, onStep }: {
   );
 }
 
-export function NoxaPhotoViewer({ photos, selectedId, onSelect, onClose, onOpenPost }: Props) {
+export function NoxaPhotoViewer({ photos, selectedId, onSelect, onClose, onOpenPost, overlay, tools, title }: Props) {
   const { t } = useLanguage();
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const [toolsHeight, setToolsHeight] = useState(0);
   const index = photos.findIndex(photo => photo.id === selectedId);
   const photo = photos[index];
   if (!photo) return null;
@@ -134,13 +140,16 @@ export function NoxaPhotoViewer({ photos, selectedId, onSelect, onClose, onOpenP
         <View accessibilityViewIsModal style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
           <View style={styles.header}>
             {button('close', t('Close photo'), onClose)}
-            <Text accessibilityLiveRegion="polite" style={styles.label}>{index + 1} / {photos.length}</Text>
+            <Text numberOfLines={1} accessibilityLiveRegion="polite" style={[styles.label, styles.title]}>
+              {title ? title + '  ·  ' : ''}{index + 1} / {photos.length}
+            </Text>
             <View style={styles.spacer} />
           </View>
           <View style={styles.stage}>
             <ZoomablePhoto key={photo.id + ':' + photo.uri} photo={photo} width={width}
-              height={Math.max(100, height - insets.top - insets.bottom - 120)} onStep={step} />
+              height={Math.max(100, height - insets.top - insets.bottom - 120 - (tools ? toolsHeight : 0))} overlay={overlay} onStep={step} />
           </View>
+          {tools ? <View onLayout={e => setToolsHeight(e.nativeEvent.layout.height)}>{tools}</View> : null}
           <View style={styles.footer}>
             {button('chevron-back', t('Previous photo'), () => step(-1), index === 0)}
             {photo.postId && onOpenPost ? (
@@ -156,7 +165,8 @@ export function NoxaPhotoViewer({ photos, selectedId, onSelect, onClose, onOpenP
   );
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#08080B' },
+  root: { flex: 1, backgroundColor: colors.background },
+  title: { flex: 1, ...typography.v2.row, fontWeight: '700' },
   header: { height: 56, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   footer: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
   stage: { flex: 1, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
@@ -165,9 +175,9 @@ const styles = StyleSheet.create({
   zoomActions: { position: 'absolute', right: 12, bottom: 12, flexDirection: 'row', gap: 8 },
   photo: { width: '100%', height: '100%' },
   failure: { alignItems: 'center', gap: 12 },
-  label: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', textAlign: 'center' },
-  hint: { flex: 1, color: '#A1A1AA', fontSize: 12, textAlign: 'center', paddingHorizontal: 8 },
-  control: { minWidth: 48, minHeight: 48, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#202026' },
+  label: { color: colors.text, fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  hint: { flex: 1, color: colors.textQuiet, fontSize: typography.caption, textAlign: 'center', paddingHorizontal: 8 },
+  control: { minWidth: 48, minHeight: 48, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.surfaceRaised },
   spacer: { width: 48 },
   disabled: { opacity: 0.3 },
 });

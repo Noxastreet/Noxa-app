@@ -1,5 +1,6 @@
 import { vehicleSpecifications } from '@/src/features/garage/specifications';
 import { VehicleLighting } from '@/src/features/garage/VehicleLighting';
+import { VehicleSticker } from '@/src/features/social/ShareTools';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { NoxaPhotoViewer, type ViewerPhoto } from '@/src/components/ui/NoxaPhotoViewer';
@@ -448,6 +449,7 @@ export default function VehicleDetailsScreen() {
         {!isLoading && !error && vehicle ? (
           <NoxaDetailReveal style={styles.loadedContent}>
             <VehicleHero vehicle={vehicle} onOpenPhoto={() => setSelectedPhotoId('cover:' + vehicle.id)} />
+            {ownsVehicle ? <VehicleSticker id={vehicle.id} isPublic={vehicle.is_public === true} /> : null}
             {owner ? <OwnerCard owner={owner} /> : null}
             {photos.length > 0 || (galleryMatches && gallery?.error) ? (
                <View style={styles.gallerySection}>

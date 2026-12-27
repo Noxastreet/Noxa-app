@@ -1,3 +1,4 @@
+import { DriveStory } from '@/src/features/social/DriveStory';
 import { useLanguage } from '@/src/i18n/language';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -137,6 +138,11 @@ function DriveSummary({ driveSessionId }: { driveSessionId: string }) {
       </View>
       <Text style={styles.truthNote}>
         {t("NOXA does not infer distance driven, speed, rank or arrival history from this summary. These values describe the route that was planned for the Group Drive.")}</Text>
+
+      {completed ? (
+        <DriveStory key={summary.driveSessionId} id={summary.driveSessionId} distance={distance}
+          participants={summary.participants.filter(p => p.status === 'active' || p.status === 'accepted').length} />
+      ) : null}
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>

@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { NoxaButton } from '@/src/components/ui';
+import { CityArrival } from './CityArrival';
 import { CityField } from '@/src/features/city-picker';
 import { CountryField } from '@/src/features/country-picker';
 import {
@@ -43,6 +44,7 @@ export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCi
   const [values, setValues] = useState<ProfileIdentityValues>(initialValues);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [errors, setErrors] = useState<ProfileIdentityErrors>({});
+  const [previewCity, setPreviewCity] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -107,6 +109,7 @@ export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCi
   };
 
   const setCity = (city: string) => {
+    setPreviewCity(city);
     setValues((current) => ({ ...current, city }));
     setErrors((current) => ({ ...current, city: undefined, form: undefined }));
   };
@@ -191,6 +194,9 @@ export function OnboardingCitySetup({ onBack, onContinue, onSkip }: OnboardingCi
                   value={values.city}
                 />
                 <Text style={styles.helper}>{t("City only — never your precise address.")}</Text>
+                {values.countryCode && values.city && previewCity === values.city ? (
+                  <CityArrival city={values.city} country={values.countryCode} />
+                ) : null}
                 {errors.city ? <Text style={styles.errorText}>{errors.city}</Text> : null}
               </View>
             </View>

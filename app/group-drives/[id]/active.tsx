@@ -1,3 +1,4 @@
+import { rememberPlan } from '@/src/features/social/storyShape';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -203,6 +204,10 @@ export default function ActiveDriveScreen() {
       loadActiveDriveRealtimeSnapshot(driveSessionId),
     ]).then(([nextDetails, nextSnapshot]) => {
       if (disposed) return;
+      if (nextDetails.status === 'active' && nextDetails.routeGeometry) {
+        rememberPlan(nextDetails.currentUserId, driveSessionId, nextDetails.routeVersion,
+          nextDetails.routeGeometry, nextDetails.routeDistanceMeters);
+      }
       detailsRef.current = nextDetails;
       setDetails(nextDetails);
       applySnapshot(nextSnapshot);

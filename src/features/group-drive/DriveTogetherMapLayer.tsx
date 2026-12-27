@@ -1,5 +1,7 @@
 import { DriveOutcomeNotice, LobbyLineup, lobbyDrivers } from './components/DriveMoments';
 import { useDriveMoments, type DriveOutcome } from './useDriveMoments';
+import { rememberPlan } from '@/src/features/social/storyShape';
+import { InviteShare } from '@/src/features/social/ShareTools';
 import { useLanguage } from '@/src/i18n/language';
 import { NoxaMotionPressable } from '@/src/components/ui/NoxaMotionPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -457,7 +459,7 @@ export function DriveTogetherMapLayer({
   const waitingForStart = !roomActive && details?.id === roomId
     && (details.status === 'draft' || details.status === 'scheduled')
     && lineup.some(driver => driver.userId === details.currentUserId);
-  const { departing, outcome, finish, refineOutcome } = useDriveMoments(
+  const { departing, outcome, completedId, finish, refineOutcome } = useDriveMoments(
     roomId, mapFocused && foreground, waitingForStart, roomActive && verifiedActive,
   );
   const lobbyReady = Boolean(!roomActive && isHost && destination && joinedDrivers >= 2);
@@ -946,6 +948,11 @@ export function DriveTogetherMapLayer({
     publishProgressEnabled: isSharingLocation,
     location: ownNavigationLocation,
     onRoomEnded: confirmRouteEnd,
+    onPlan: (id, version, plan) => {
+      if (verifiedActive && currentUserId && id === roomId && version === destination?.version) {
+        rememberPlan(currentUserId, id, version, plan.geometry, plan.distanceMeters);
+      }
+    },
   });
 
   useEffect(() => {
@@ -2555,6 +2562,7 @@ export function DriveTogetherMapLayer({
                     </Text>
                     <Text style={styles.participantMeta}>{t("Invited")}</Text>
                   </View>
+                  {isHost && !roomActive ? <InviteShare id={pending.id} /> : null}
                 </View>
               ))}
             </View>
@@ -2659,7 +2667,8 @@ export function DriveTogetherMapLayer({
         />
       ) : null}
 
-      {outcome && !sheetPresented && !invite ? <DriveOutcomeNotice outcome={outcome} top={topOffset} /> : null}
+      {outcome && !sheetPresented && !invite ? <DriveOutcomeNotice outcome={outcome} top={topOffset}
+        onStory={completedId ? () => router.push({ pathname: '/group-drives/[id]/summary', params: { id: completedId } }) : undefined} /> : null}
       {toast ? (
         <View pointerEvents="none" style={[styles.toast, { top: topOffset }]}>
           <Ionicons name="git-compare-outline" size={15} color={colors.text} />

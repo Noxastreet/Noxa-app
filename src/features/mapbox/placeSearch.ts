@@ -1,3 +1,4 @@
+import { normalizeForSearch } from '@/src/utils/textSearch';
 import { MAPBOX_ACCESS_TOKEN } from './config';
 import type { LatLng } from './types';
 
@@ -12,6 +13,7 @@ type MapboxFeature = {
   id?: unknown;
   place_name?: unknown;
   text?: unknown;
+  matching_text?: unknown;
   center?: unknown;
   context?: { text?: unknown }[];
 };
@@ -37,7 +39,7 @@ function validCenter(value: unknown): value is [number, number] {
 export async function searchMapboxPlaces(
   query: string,
   proximity?: LatLng | null,
-  options?: { signal?: AbortSignal; language?: 'en' | 'ru' | 'el' },
+  options?: { signal?: AbortSignal; language?: 'en' | 'ru' | 'el'; cityCountry?: string },
 ): Promise<MapboxPlaceResult[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
@@ -54,7 +56,13 @@ export async function searchMapboxPlaces(
     language: options?.language ?? 'en',
     types: 'poi,address,place,locality,neighborhood',
   });
-  if (proximity) {
+  if (options?.cityCountry !== undefined) {
+    if (!/^[a-z]{2}$/i.test(options.cityCountry)) return [];
+    params.set('country', options.cityCountry.toLowerCase());
+    params.set('types', 'place,locality');
+    params.set('autocomplete', 'false');
+    params.set('fuzzyMatch', 'false');
+  } else if (proximity) {
     params.set('proximity', `${proximity.longitude},${proximity.latitude}`);
   }
 
@@ -64,6 +72,8 @@ export async function searchMapboxPlaces(
 
   return (body.features ?? []).flatMap((feature): MapboxPlaceResult[] => {
     if (!validCenter(feature.center)) return [];
+    if (options?.cityCountry && ![feature.text, feature.matching_text].some(name =>
+      typeof name === 'string' && normalizeForSearch(name) === normalizeForSearch(trimmed))) return [];
     const [longitude, latitude] = feature.center;
     const placeName =
       typeof feature.place_name === 'string' ? feature.place_name.trim() : '';

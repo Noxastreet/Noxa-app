@@ -3,6 +3,8 @@ import * as Linking from 'expo-linking';
 import { Stack, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { clearStory } from '@/src/features/social/storyShape';
+import { queueLink } from '@/src/features/social/links';
 import { useEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -56,6 +58,8 @@ function SupabaseAuthLifecycle() {
     const subscription = AppState.addEventListener('change', syncAutoRefresh);
     const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
+        clearStory();
+        queueLink(null);
         void endAllGroupDriveLiveActivities();
       }
     });

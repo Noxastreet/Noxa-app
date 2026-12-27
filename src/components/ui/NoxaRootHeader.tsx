@@ -30,7 +30,10 @@ export function NoxaRootHeader({ title, subtitle, actions, addAction }: Props) {
   return (
     <View style={styles.header}>
       <View style={styles.heading}>
-        <Text accessibilityRole="header" style={[styles.title, compact && styles.compact]}>{title}</Text>
+        <View style={styles.titleRow}>
+          <View style={styles.accent} />
+          <Text accessibilityRole="header" style={[styles.title, compact && styles.compact]}>{title}</Text>
+        </View>
         {controls ? <View style={styles.actions}>{controls}</View> : null}
       </View>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -47,8 +50,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.xs,
   },
+  titleRow: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  accent: { width: 4, height: 24, borderRadius: 2, backgroundColor: colors.routeActive, transform: [{ skewX: '-14deg' }] },
   compact: { ...typography.v2.value },
   title: {
+    flexShrink: 1,
     color: colors.text,
     fontFamily: typography.fontFamily.body,
     fontSize: typography.v2.hero.fontSize,
@@ -58,8 +64,8 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     color: colors.textQuiet,
-    fontSize: typography.caption,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: '500',
   },
   actions: {
